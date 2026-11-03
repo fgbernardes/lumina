@@ -49,7 +49,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Pessoal: `open_tasks` (todo/in_progress atribuídas a mim), `due_soon` (prazo nas próximas 48h), `overdue`, `balance_cents` (= `my_balance`), `points`, `my_shopping_needed` (needed adicionados por mim).
 - Espaço: `zones` com contagens por estado (entrada `zone_id` null para tarefas sem zona); sem `can_see_others_tasks` só conta tarefas atribuídas ou criadas pelo próprio (igual à RLS de tasks). `shopping_needed`, `points_total` (agregado de todos), `ranking` só com opt-in, `balances` só com `can_see_expenses` (admins sempre), senão `null`.
 
-## App Flutter (branch `feat/flutter-skeleton`, por rever, sem merge)
+## App Flutter (`app/`, vinda do branch `feat/flutter-skeleton`)
 - `app/` com Flutter 3.47.9 / Dart 3.13.7; pacotes `supabase_flutter`, `flutter_riverpod`, `go_router`, `intl`, `flutter_localizations`.
 - `lib/core`: `config/env.dart` (`--dart-define SUPABASE_URL / SUPABASE_ANON_KEY`), `router/app_router.dart` (go_router, redirect sem sessão para `/auth`), `theme/app_theme.dart` (Material 3, claro/escuro), `i18n/gen` (gerado, não versionado).
 - `lib/data`: `RpcClient` (abstração testável sobre `rpc`) e repositórios para `accept_invite`, `apply_floorplan_template`, `verify_task`, `set_my_ranking`, `create_expense`, `my_balance`, `luma_propose/approve/reject`, `my_dashboard`, `space_dashboard`.
@@ -59,4 +59,10 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Chaves nunca versionadas: `.env` ignorado, `.env.example` só com o URL.
 - Pastas `android/ios/web` ainda não versionadas (geram-se com `flutter create`, ver `app/README.md`).
 - Local (box, 2026-11-03): `flutter analyze` sem problemas; `flutter test` 14/14.
-- CI `.github/workflows/ci.yml`: job Flutter (format, analyze, test) e job Supabase (CLI local, migrações, seed, `supabase test db`) com `continue-on-error` até ser validado.
+- CI `.github/workflows/ci.yml`: job Flutter (format, analyze, test) e job Supabase (CLI local, migrações, seed, `supabase test db`).
+
+## CI (GitHub Actions)
+- Verde em 2026-11-03 no branch `feat/flutter-skeleton`: run https://github.com/fgbernardes/lumina/actions/runs/41634864821
+  - Flutter: format, `flutter analyze` e `flutter test` passaram.
+  - Supabase: migrações 0001-0007 + seed num Supabase local limpo; 156 testes pgTAP passaram.
+- O job Supabase deixou de ter `continue-on-error`: agora bloqueia quando falha.

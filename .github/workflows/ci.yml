@@ -28,8 +28,6 @@ jobs:
   supabase:
     name: Supabase migrações + pgTAP
     runs-on: ubuntu-latest
-    # Ainda não validado em runner real: não bloqueia o PR até ficar verde.
-    continue-on-error: true
     defaults:
       run:
         working-directory: backend
