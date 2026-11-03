@@ -66,3 +66,15 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
   - Flutter: format, `flutter analyze` e `flutter test` passaram.
   - Supabase: migrações 0001-0007 + seed num Supabase local limpo; 156 testes pgTAP passaram.
 - O job Supabase deixou de ter `continue-on-error`: agora bloqueia quando falha.
+
+## Branch `feat/auth-spaces` (entrada na conta + espaços)
+- Auth Supabase com email e palavra-passe (`AuthRepository`, `SupabaseAuthRepository`): entrar, criar conta (nome vai em `user_metadata.display_name`), sair. Erros do GoTrue traduzidos para PT-PT (`mapAuthCode`). Sem chaves configuradas usa `UnconfiguredAuthRepository` e mostra `configMissing`.
+- Router: `refreshListenable` ligado a `onAuthStateChange`; com sessão `/auth` vai para `/spaces` (ecrã inicial).
+- Espaços (`MySpacesRepository`): lista via `space_members?select=role,spaces(id,name,kind)` do utilizador, ordenada por nome; criar espaço com nome (1 a 80) e tipo (`space_kind`); o trigger `on_space_created` torna o criador admin/owner. Escolha do espaço atual em `currentSpaceProvider` (memória) e segue para o painel.
+- Estados de carregamento, erro (com "Tentar outra vez") e vazio. Todo o texto em ARB PT-PT.
+- Testes Flutter: 28 (fakes de auth e espaços em `test/fakes.dart`). `flutter analyze` limpo, `dart format` sem alterações.
+
+### Lacunas de backend encontradas (sem alterar migrações)
+1. **INSERT em `spaces` com RETURNING é recusado pela RLS** (`42501`), porque `spaces_select` usa `is_member(id)` e o membro só é criado no trigger AFTER. Confirmado no Lumina dev (transação revertida). Contorno na app: id gerado no cliente (`uuidV4`) e insert sem RETURNING. Solução futura sugerida: RPC `create_space(p_name, p_kind) returns uuid` (security definer) numa migração nova com testes.
+2. **Não há perfil criado no registo**: a 0001 não tem trigger em `auth.users`, e `profiles.display_name` é obrigatório. Contorno na app: no primeiro login com sessão cria a linha em `profiles` (política `profiles_insert`). Solução futura sugerida: trigger `handle_new_user` numa migração nova com testes.
+3. Espaço atual só em memória (perde-se ao reiniciar). Falta persistir (ex. `shared_preferences`).
