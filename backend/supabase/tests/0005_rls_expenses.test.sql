@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pt'),
@@ -41,6 +41,11 @@ select is((select sum(amount_cents)::bigint from expense_shares
 select is((select max(amount_cents) - min(amount_cents) from expense_shares
             where expense_id = (select v from ids where k = 'e1')), 1::bigint,
   '10€/3: diferença máxima de 1 cêntimo');
+select is((select amount_cents from expense_shares
+            where expense_id = (select v from ids where k = 'e1')
+              and user_id = '00000000-0000-0000-0000-00000000000a'), 334::bigint,
+  'Cêntimo do resto vai para quem pagou');
+
 
 -- ========== Por pesos ==========
 insert into ids select 'e2', create_expense(
@@ -141,6 +146,14 @@ select is((select balance_cents from expense_balances
 select is((select sum(balance_cents)::bigint from expense_balances
             where space_id = '11111111-1111-1111-1111-111111111111'), 0::bigint,
   'Continua a somar zero');
+
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select is(my_balance('11111111-1111-1111-1111-111111111111'), -333::bigint,
+  'my_balance de C correto mesmo sem flag');
+
+select pg_temp.login('00000000-0000-0000-0000-00000000000d');
+select is(my_balance('11111111-1111-1111-1111-111111111111'), null,
+  'Estranho não obtém saldo');
 
 select * from finish();
 rollback;

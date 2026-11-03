@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pt'),
@@ -43,11 +43,16 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select throws_ok(
   $$ select luma_propose('11111111-1111-1111-1111-111111111111', '2026-11-02', '2026-11-08') $$,
   'P0001', 'Só admins', 'Member não gera propostas');
-insert into task_rules (space_id, title, recurrence) values
-  ('11111111-1111-1111-1111-111111111111', 'Hack', 'daily');
-select is((select count(*)::int from task_rules where title = 'Hack'), 0, 'Member não cria regras')
-  -- insert bloqueado lança 42501; ver nota
-;
+select throws_ok(
+  $$ insert into task_rules (space_id, title, recurrence) values
+     ('11111111-1111-1111-1111-111111111111', 'Hack', 'daily') $$,
+  '42501', null, 'Member não cria regras');
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select throws_ok(
+  $$ insert into task_rules (space_id, title, recurrence, mode, fixed_user_id) values
+     ('11111111-1111-1111-1111-111111111111', 'X', 'daily', 'fixed',
+      '00000000-0000-0000-0000-0000000000ff') $$,
+  'P0001', 'O responsável fixo tem de ser membro do espaço', 'Fixo não-membro bloqueado');
 
 -- ========== Proposta ==========
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
@@ -123,6 +128,19 @@ select is((select count(*)::int from task_rule_members
 select ok((select active from task_rules
             where id = '66666666-6666-6666-6666-666666666662'),
   'Regra fixa de A continua ativa');
+
+-- no fim: regra fixa de C fica inativa quando C sai
+insert into task_rules (id, space_id, title, recurrence, mode, fixed_user_id) values
+  ('66666666-6666-6666-6666-666666666663', '11111111-1111-1111-1111-111111111111',
+   'Plantas', 'weekly', 'fixed', '00000000-0000-0000-0000-00000000000c');
+select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+select lives_ok(
+  $$ delete from space_members where user_id = '00000000-0000-0000-0000-00000000000c' $$,
+  'C sai mesmo sendo responsável fixo');
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select ok(not (select active from task_rules
+                where id = '66666666-6666-6666-6666-666666666663'),
+  'Regra fixa de C fica inativa');
 
 select * from finish();
 rollback;
