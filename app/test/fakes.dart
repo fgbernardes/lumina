@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
@@ -112,8 +113,12 @@ Widget scoped(
   Widget child, {
   AuthRepository? auth,
   MySpacesRepository? spaces,
+  CurrentSpaceStore? store,
 }) => ProviderScope(
   overrides: [
+    currentSpaceStoreProvider.overrideWithValue(
+      store ?? MemoryCurrentSpaceStore(),
+    ),
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuth()),
     mySpacesRepositoryProvider.overrideWithValue(spaces ?? FakeSpaces()),
   ],
