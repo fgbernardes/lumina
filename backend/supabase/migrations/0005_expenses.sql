@@ -74,7 +74,7 @@ begin
                   coalesce((e->>'weight')::numeric, 1) as w,
                   (e->>'amount_cents')::bigint as exact
              from jsonb_array_elements(p_participants) e
-            order by e->>'user_id'
+            order by ((e->>'user_id')::uuid = p_paid_by), e->>'user_id'  -- pagador no fim
   loop
     i := i + 1;
     part := case p_split
@@ -109,7 +109,8 @@ alter table public.settlements enable row level security;
 create policy expenses_select on public.expenses for select using (
   is_member(space_id) and (
     can_see(space_id, 'expenses') or paid_by = auth.uid()
-    or exists (select 1 from expense_shares s where s.expense_id = id and s.user_id = auth.uid())));
+    or exists (select 1 from expense_shares s
+               where s.expense_id = expenses.id and s.user_id = auth.uid())));
 create policy expenses_update on public.expenses for update
   using (is_admin(space_id) or created_by = auth.uid())
   with check (is_member(space_id));
@@ -128,3 +129,19 @@ create policy settlements_insert on public.settlements for insert with check (
   and (from_user = auth.uid() or to_user = auth.uid() or is_admin(space_id)));
 create policy settlements_delete on public.settlements for delete
   using (is_admin(space_id) or created_by = auth.uid());
+
+-- Saldo real do próprio, independente da visibilidade
+create function public.my_balance(p_space uuid) returns bigint
+language sql stable security definer set search_path = public as $$
+  select case when not is_member(p_space) then null else coalesce(sum(delta), 0)::bigint end
+  from (
+    select amount_cents as delta from expenses
+     where space_id = p_space and paid_by = auth.uid()
+    union all select -amount_cents from expense_shares
+     where space_id = p_space and user_id = auth.uid()
+    union all select amount_cents from settlements
+     where space_id = p_space and from_user = auth.uid()
+    union all select -amount_cents from settlements
+     where space_id = p_space and to_user = auth.uid()
+  ) x;
+$$;

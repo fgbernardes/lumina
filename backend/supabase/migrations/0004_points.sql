@@ -8,7 +8,7 @@ alter table public.tasks
 alter table public.space_members
   add column show_in_ranking boolean not null default false;
 
-create type points_reason as enum ('task_done', 'on_time_bonus', 'manual_adjust');
+create type points_reason as enum ('task_done', 'on_time_bonus', 'task_reopened', 'manual_adjust');
 
 -- Registo de eventos (append-only)
 create table public.points_events (
@@ -20,10 +20,10 @@ create table public.points_events (
   points int not null,
   note text,
   created_by uuid references auth.users(id),
-  created_at timestamptz not null default now(),
-  unique (task_id, reason)   -- uma vez por tarefa e motivo
+  created_at timestamptz not null default now()
 );
 create index on public.points_events (space_id, user_id);
+create index on public.points_events (task_id);
 
 -- Confirmar tarefa: admin ou outro membro (nunca o próprio executor)
 create function public.verify_task(p_task uuid) returns void
@@ -60,10 +60,17 @@ end $$;
 
 -- Reabrir uma tarefa retira a confirmação (os eventos ficam no histórico)
 create function public.reset_verification() returns trigger
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
+declare net int; uid uuid;
 begin
-  if old.status = 'done' and new.status <> 'done' then
-    new.verified_by := null; new.verified_at := null;
+  if old.status = 'done' and new.status <> 'done' and old.verified_at is not null then
+    select coalesce(sum(points), 0) into net
+      from points_events where task_id = old.id and reason <> 'manual_adjust';
+    if net <> 0 then
+      insert into points_events (space_id, user_id, task_id, reason, points, created_by)
+      values (old.space_id, old.executed_by, old.id, 'task_reopened', -net, auth.uid());
+    end if;
+    new.verified_by := null; new.verified_at := null; new.executed_by := null;
   end if;
   return new;
 end $$;
@@ -96,3 +103,12 @@ create policy points_select on public.points_events for select using (
     or exists (select 1 from space_members m where m.space_id = points_events.space_id
                and m.user_id = points_events.user_id and m.show_in_ranking)));
 -- sem insert/update/delete diretos: só através das funções
+
+-- Opt-in no ranking decidido por cada pessoa
+create function public.set_my_ranking(p_space uuid, p_show boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update space_members set show_in_ranking = p_show
+   where space_id = p_space and user_id = auth.uid();
+  if not found then raise exception 'Não és membro deste espaço'; end if;
+end $$;

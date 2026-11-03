@@ -26,8 +26,6 @@ begin
   return new;
 end $$;
 alter table public.tasks alter column created_by drop not null;  -- Luma pode criar sem JWT
-alter table public.tasks add constraint created_by_or_rule
-  check (created_by is not null or rule_id is not null) not valid;  -- validada após add rule_id
 
 -- ===== Correção 2 (0003): só admins reatribuem =====
 create function public.protect_task_assignment() returns trigger
@@ -61,8 +59,25 @@ create table public.task_rules (
   active boolean not null default true,
   conceived_by uuid references auth.users(id),
   created_at timestamptz not null default now(),
-  check (mode <> 'fixed' or fixed_user_id is not null)
+  check (mode <> 'fixed' or fixed_user_id is not null or not active)
 );
+
+create function public.validate_task_rule() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.fixed_user_id is not null and not exists (
+    select 1 from space_members
+    where space_id = new.space_id and user_id = new.fixed_user_id) then
+    raise exception 'O responsável fixo tem de ser membro do espaço';
+  end if;
+  if new.zone_id is not null and new.space_id <>
+     (select space_id from zones where id = new.zone_id) then
+    raise exception 'Zona não pertence ao espaço';
+  end if;
+  return new;
+end $$;
+create trigger validate_task_rule before insert or update on public.task_rules
+  for each row execute function public.validate_task_rule();
 
 -- Ordem da rotação
 create table public.task_rule_members (
@@ -74,7 +89,8 @@ create table public.task_rule_members (
 );
 
 alter table public.tasks add column rule_id uuid references public.task_rules(id) on delete set null;
-alter table public.tasks validate constraint created_by_or_rule;
+alter table public.tasks add constraint created_by_or_rule
+  check (created_by is not null or rule_id is not null);
 
 -- ===== Propostas da Luma (aprovação do admin) =====
 create table public.luma_proposals (
