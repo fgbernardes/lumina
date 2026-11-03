@@ -1,14 +1,223 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
-import '../../shared/widgets/placeholder_screen.dart';
+import '../../core/router/app_router.dart';
+import '../../data/repositories/providers.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/space.dart';
 
-class SpacesScreen extends StatelessWidget {
+String spaceKindLabel(AppLocalizations t, SpaceKind k) => switch (k) {
+  SpaceKind.house => t.kindHouse,
+  SpaceKind.garage => t.kindGarage,
+  SpaceKind.warehouse => t.kindWarehouse,
+  SpaceKind.storage => t.kindStorage,
+  SpaceKind.sharedOffice => t.kindSharedOffice,
+  SpaceKind.other => t.kindOther,
+};
+
+class SpacesScreen extends ConsumerWidget {
   const SpacesScreen({super.key});
 
+  void _select(BuildContext context, WidgetRef ref, String id) {
+    ref.read(currentSpaceProvider.notifier).select(id);
+    GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
+  }
+
+  Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (_) => const CreateSpaceDialog(),
+    );
+    if (id == null || !context.mounted) return;
+    ref.invalidate(mySpacesProvider);
+    ref.read(currentSpaceProvider.notifier).select(id);
+  }
+
   @override
-  Widget build(BuildContext context) => PlaceholderScreen(
-    title: AppLocalizations.of(context).navSpaces,
-    icon: Icons.home_work,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final spaces = ref.watch(mySpacesProvider);
+    final current = ref.watch(currentSpaceProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.navSpaces),
+        actions: [
+          IconButton(
+            tooltip: t.signOut,
+            icon: const Icon(Icons.logout),
+            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('space-create'),
+        onPressed: () => _create(context, ref),
+        icon: const Icon(Icons.add),
+        label: Text(t.spaceCreate),
+      ),
+      body: spaces.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(t.spacesLoadError),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => ref.invalidate(mySpacesProvider),
+                child: Text(t.retry),
+              ),
+            ],
+          ),
+        ),
+        data: (list) => list.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(t.spacesEmpty, textAlign: TextAlign.center),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: () => ref.refresh(mySpacesProvider.future),
+                child: ListView(
+                  children: [
+                    for (final s in list)
+                      _SpaceTile(
+                        space: s,
+                        selected: s.id == current,
+                        onTap: () => _select(context, ref, s.id),
+                      ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _SpaceTile extends StatelessWidget {
+  const _SpaceTile({
+    required this.space,
+    required this.selected,
+    required this.onTap,
+  });
+  final SpaceSummary space;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final role = space.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
+    return ListTile(
+      leading: const Icon(Icons.home_work),
+      title: Text(space.name),
+      subtitle: Text('${spaceKindLabel(t, space.kind)} · $role'),
+      selected: selected,
+      trailing: selected
+          ? Icon(Icons.check_circle, semanticLabel: t.spaceSelected)
+          : null,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Devolve o id do espaço criado (ou null se cancelar).
+class CreateSpaceDialog extends ConsumerStatefulWidget {
+  const CreateSpaceDialog({super.key});
+
+  @override
+  ConsumerState<CreateSpaceDialog> createState() => _CreateSpaceDialogState();
+}
+
+class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  SpaceKind _kind = SpaceKind.house;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final t = AppLocalizations.of(context);
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = await ref
+          .read(mySpacesRepositoryProvider)
+          .create(name: _name.text, kind: _kind);
+      if (mounted) Navigator.of(context).pop(id);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.spaceCreateError;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.spaceCreateTitle),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              key: const Key('space-name'),
+              controller: _name,
+              autofocus: true,
+              decoration: InputDecoration(labelText: t.spaceName),
+              validator: (v) {
+                final n = (v ?? '').trim().length;
+                return (n < 1 || n > 80) ? t.spaceNameInvalid : null;
+              },
+            ),
+            DropdownButtonFormField<SpaceKind>(
+              initialValue: _kind,
+              decoration: InputDecoration(labelText: t.spaceKind),
+              items: [
+                for (final k in SpaceKind.values)
+                  DropdownMenuItem(value: k, child: Text(spaceKindLabel(t, k))),
+              ],
+              onChanged: _busy ? null : (k) => setState(() => _kind = k!),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('space-create-submit'),
+          onPressed: _busy ? null : _submit,
+          child: Text(t.create),
+        ),
+      ],
+    );
+  }
 }

@@ -8,6 +8,7 @@
 - `backend/supabase/migrations/0005_expenses.sql` (montada: original + `0005_fixes_patch` + fragmento do loop)
 - `backend/supabase/migrations/0006_luma.sql` (montada: original + `0006_fragments`)
 - `backend/supabase/migrations/0007_dashboards.sql` (RPCs `my_dashboard` e `space_dashboard`)
+- `backend/supabase/migrations/0008_auth_space_rpcs.sql` (RPC `create_space` e trigger `on_auth_user_created` → `handle_new_user`)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -16,16 +17,17 @@
 - `backend/supabase/tests/0005_rls_expenses.test.sql` (plan 22, montado)
 - `backend/supabase/tests/0006_luma.test.sql` (plan 21, montado)
 - `backend/supabase/tests/0007_dashboards.test.sql` (plan 24)
+- `backend/supabase/tests/0008_auth_space_rpcs.test.sql` (plan 19)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0007.
+- Nada nas migrações 0001-0008.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards` (sem erros, 2026-11-03).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -38,6 +40,7 @@ Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); b
 - 0005: 22/22
 - 0006: 21/21
 - 0007: 24/24
+- 0008: 19/19 (total 175)
 
 Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`). A lógica dos testes não foi alterada.
 
@@ -66,3 +69,15 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
   - Flutter: format, `flutter analyze` e `flutter test` passaram.
   - Supabase: migrações 0001-0007 + seed num Supabase local limpo; 156 testes pgTAP passaram.
 - O job Supabase deixou de ter `continue-on-error`: agora bloqueia quando falha.
+
+## Branch `feat/auth-spaces` (entrada na conta + espaços)
+- Auth Supabase com email e palavra-passe (`AuthRepository`, `SupabaseAuthRepository`): entrar, criar conta (nome vai em `user_metadata.display_name`), sair. Erros do GoTrue traduzidos para PT-PT (`mapAuthCode`). Sem chaves configuradas usa `UnconfiguredAuthRepository` e mostra `configMissing`.
+- Router: `refreshListenable` ligado a `onAuthStateChange`; com sessão `/auth` vai para `/spaces` (ecrã inicial).
+- Espaços (`MySpacesRepository`): lista via `space_members?select=role,spaces(id,name,kind)` do utilizador, ordenada por nome; criar espaço pela RPC `create_space` (0008), que valida o nome (1 a 80) e devolve o id; o trigger `on_space_created` torna o criador admin/owner. Escolha do espaço atual em `currentSpaceProvider` (memória) e segue para o painel.
+- Estados de carregamento, erro (com "Tentar outra vez") e vazio. Todo o texto em ARB PT-PT.
+- Testes Flutter: 28 (fakes de auth e espaços em `test/fakes.dart`). `flutter analyze` limpo, `dart format` sem alterações.
+
+### Lacunas de backend encontradas
+1. ~~INSERT em `spaces` com RETURNING recusado pela RLS~~ **Corrigido na 0008**: RPC `create_space(p_name, p_kind) returns uuid` (security definer, exige sessão, nome 1 a 80, só `authenticated`). A app usa a RPC; o `uuidV4` foi removido.
+2. ~~Não há perfil criado no registo~~ **Corrigido na 0008**: trigger `on_auth_user_created` em `auth.users` chama `handle_new_user` (idempotente, `on conflict do nothing`), com `display_name` dos metadados ou, em falta, a parte do email antes do @ (último recurso `Eu`). Perfis em falta de utilizadores antigos criados na própria migração. A app deixou de criar o perfil.
+3. **Em aberto**: espaço atual só em memória (perde-se ao reiniciar). Falta persistir (ex. `shared_preferences`).
