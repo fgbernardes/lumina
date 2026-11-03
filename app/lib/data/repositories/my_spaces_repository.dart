@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/enums.dart';
@@ -9,7 +7,7 @@ import '../../domain/models/space.dart';
 abstract class MySpacesRepository {
   Future<List<SpaceSummary>> listMine();
 
-  /// Cria o espaço; o trigger `on_space_created` torna o criador admin.
+  /// Cria o espaço pela RPC `create_space` (0008); o criador fica admin/owner.
   Future<String> create({required String name, required SpaceKind kind});
 }
 
@@ -34,29 +32,19 @@ class SupabaseMySpacesRepository implements MySpacesRepository {
 
   @override
   Future<String> create({required String name, required SpaceKind kind}) async {
-    // Id gerado aqui e insert sem RETURNING: a política spaces_select usa
-    // is_member(), e o membro só existe depois do trigger AFTER INSERT,
-    // por isso um insert().select() seria recusado pela RLS.
-    final id = uuidV4();
-    await _client.from('spaces').insert({
-      'id': id,
-      'name': name.trim(),
-      'kind': toDbEnum(kind),
-      'created_by': _uid,
-    });
-    return id;
+    final id = await _client.rpc(
+      'create_space',
+      params: createSpaceParams(name: name, kind: kind),
+    );
+    return id as String;
   }
 }
 
+/// Parâmetros da RPC `create_space` (testável sem rede).
+Map<String, dynamic> createSpaceParams({
+  required String name,
+  required SpaceKind kind,
+}) => {'p_name': name.trim(), 'p_kind': toDbEnum(kind)};
+
 List<SpaceSummary> sortSpaces(List<SpaceSummary> list) =>
     list..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-String uuidV4([Random? random]) {
-  final r = random ?? Random.secure();
-  final b = List<int>.generate(16, (_) => r.nextInt(256));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-      '${h.substring(16, 20)}-${h.substring(20)}';
-}

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
@@ -16,14 +14,10 @@ void main() {
     expect(s.role, SpaceRole.member);
   });
 
-  test('uuidV4 tem formato v4', () {
-    final id = uuidV4(Random(1));
-    expect(
-      RegExp(
-        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-      ).hasMatch(id),
-      isTrue,
-    );
-    expect(uuidV4(), isNot(uuidV4()));
+  test('createSpaceParams usa os nomes da RPC create_space', () {
+    expect(createSpaceParams(name: '  Casa  ', kind: SpaceKind.sharedOffice), {
+      'p_name': 'Casa',
+      'p_kind': 'shared_office',
+    });
   });
 }

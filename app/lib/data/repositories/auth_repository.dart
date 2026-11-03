@@ -73,7 +73,6 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signIn({required String email, required String password}) =>
       _guard(() async {
         await _auth.signInWithPassword(email: email, password: password);
-        await _ensureProfile();
       });
 
   @override
@@ -87,34 +86,14 @@ class SupabaseAuthRepository implements AuthRepository {
       password: password,
       data: {'display_name': displayName},
     );
-    if (res.session == null) return SignUpOutcome.confirmEmail;
-    await _ensureProfile();
-    return SignUpOutcome.signedIn;
+    // O perfil é criado na BD pelo trigger on_auth_user_created (0008).
+    return res.session == null
+        ? SignUpOutcome.confirmEmail
+        : SignUpOutcome.signedIn;
   });
 
   @override
   Future<void> signOut() => _auth.signOut();
-
-  /// A 0001 não cria o perfil ao registar (não há trigger em auth.users),
-  /// por isso a app cria-o no primeiro login com o nome dos metadados.
-  Future<void> _ensureProfile() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-    final existing = await _client
-        .from('profiles')
-        .select('id')
-        .eq('id', user.id)
-        .maybeSingle();
-    if (existing != null) return;
-    final meta = user.userMetadata?['display_name'] as String?;
-    final fallback = (user.email ?? '').split('@').first;
-    await _client.from('profiles').insert({
-      'id': user.id,
-      'display_name': (meta == null || meta.trim().isEmpty)
-          ? (fallback.isEmpty ? 'Eu' : fallback)
-          : meta.trim(),
-    });
-  }
 
   Future<T> _guard<T>(Future<T> Function() body) async {
     try {
