@@ -12,13 +12,18 @@
 - `docs/pending/0004_test_original_plan18.sql` (teste original da 0004, plan 18)
 - `docs/pending/0004_test_fragment_ranking_optin.sql` e `docs/pending/0004_test_fragment_reabrir.sql` (fragmentos do teste corrigido)
 - `docs/pending/0003_fix_shopping_bought_proposta.sql` (correção proposta, por aprovar)
+- `backend/supabase/migrations/0005_expenses.sql` (versão original, **sem** as correções)
+- `backend/supabase/tests/0005_rls_expenses.test.sql` (plan 19; versão recebida, pode não refletir as correções)
+- `docs/pending/0005_fixes_patch.sql` (política expenses_select com `expenses.id`, `my_balance`)
+- `docs/pending/0005_fragment_create_expense_loop.sql` (loop do create_expense com o pagador no fim, para o resto dos cêntimos)
 - `docs/estrutura.md`
 - `docs/archive/0001_v1_obsoleta.sql` (versão antiga da 0001, só para referência)
 
 ## Em falta
 - Testes da 0002
 - 0004 completa já corrigida e teste 0004 completo (há só original + patch + fragmentos; falta o Filipe enviar a versão final ou autorizar que se monte a partir destas peças)
-- Migrações 0005 (despesas) e 0006 (Luma) e respetivos testes
+- 0005 completa já corrigida (há original + patch + fragmento; falta versão final ou OK para montar) e confirmação de que o teste 0005 é a versão final
+- Migração 0006 (Luma) e respetivo teste
 
 ## Resultados de testes
 - 0001: 20/20 passaram em Postgres 15 + pgTAP local (emulação de auth/roles do Supabase).
