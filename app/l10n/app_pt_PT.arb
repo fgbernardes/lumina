@@ -1,0 +1,26 @@
+{
+  "@@locale": "pt_PT",
+  "appTitle": "Lumina",
+  "navAuth": "Entrar",
+  "navOnboarding": "Boas-vindas",
+  "navSpaces": "Espaços",
+  "navMembers": "Membros",
+  "navFloorplan": "Planta",
+  "navTasks": "Tarefas",
+  "navShopping": "Compras",
+  "navExpenses": "Despesas",
+  "navDashboard": "Painel",
+  "navLuma": "Luma",
+  "navAdminPanel": "Administração",
+  "placeholderSoon": "Em construção",
+  "signInTitle": "Entrar no Lumina",
+  "configMissing": "Falta configurar SUPABASE_URL e SUPABASE_ANON_KEY (--dart-define).",
+  "openTasks": "{count, plural, =0{Sem tarefas abertas} =1{1 tarefa aberta} other{{count} tarefas abertas}}",
+  "@openTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}
