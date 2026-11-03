@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../config/env.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../data/repositories/providers.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
@@ -33,19 +36,21 @@ class AppRoutes {
 }
 
 /// Redirect puro (testável): sem sessão só se veem rotas públicas;
-/// com sessão, /auth manda para o painel.
+/// com sessão, /auth manda para a escolha de espaço.
 String? authRedirect({required bool loggedIn, required String location}) {
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
-  if (loggedIn && location == AppRoutes.auth) return AppRoutes.dashboard;
+  if (loggedIn && location == AppRoutes.auth) return AppRoutes.spaces;
   return null;
 }
 
 GoRouter buildRouter({
   required bool Function() isLoggedIn,
   String? initial,
+  Listenable? refreshListenable,
 }) => GoRouter(
-  initialLocation: initial ?? AppRoutes.dashboard,
+  initialLocation: initial ?? AppRoutes.spaces,
+  refreshListenable: refreshListenable,
   redirect: (_, state) =>
       authRedirect(loggedIn: isLoggedIn(), location: state.matchedLocation),
   routes: [
@@ -81,10 +86,26 @@ GoRouter buildRouter({
   ],
 );
 
-final routerProvider = Provider<GoRouter>(
-  (ref) => buildRouter(
-    isLoggedIn: () =>
-        Env.isConfigured &&
-        Supabase.instance.client.auth.currentSession != null,
-  ),
-);
+/// Notifica o router sempre que a sessão muda (login, logout, refresh).
+class StreamListenable extends ChangeNotifier {
+  StreamListenable(Stream<void> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+  late final StreamSubscription<void> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authRepositoryProvider);
+  final refresh = StreamListenable(auth.authChanges());
+  ref.onDispose(refresh.dispose);
+  return buildRouter(
+    isLoggedIn: () => auth.isSignedIn,
+    refreshListenable: refresh,
+  );
+});
