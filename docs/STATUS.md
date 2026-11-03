@@ -15,4 +15,11 @@
 - Testes da 0004, 0005 e 0006
 
 ## Resultados de testes
-- 0001: 20/20 passaram em Postgres 15 + pgTAP local (emulação de auth/roles do Supabase). Por confirmar com `supabase test db`.
+- 0001: 20/20 passaram em Postgres 15 + pgTAP local (emulação de auth/roles do Supabase).
+- 0001: **20/20 passaram no Supabase real**, projeto `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1), em 2026-11-03.
+  - Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`). A lógica dos testes não foi alterada.
+
+## Projeto Supabase `Lumina dev`
+- Migrações aplicadas: 0001 `spaces_members`, 0002 `floorplan`, 0003 `tasks_shopping` (sem erros).
+- Seed `0002_floorplan_templates` aplicado (sem erros).
+- Extensão `pgtap` ativa no schema `extensions`.
