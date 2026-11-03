@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
+import 'package:lumina/data/repositories/dashboard_repository.dart';
+import 'package:lumina/data/repositories/member_names_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space.dart';
+import 'package:lumina/data/supabase_client.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({this.signedIn = false});
@@ -114,8 +117,14 @@ Widget scoped(
   AuthRepository? auth,
   MySpacesRepository? spaces,
   CurrentSpaceStore? store,
+  RpcClient? rpc,
+  MemberNamesRepository? names,
 }) => ProviderScope(
   overrides: [
+    dashboardRepositoryProvider.overrideWithValue(
+      DashboardRepository(rpc ?? FakeDashRpc()),
+    ),
+    memberNamesRepositoryProvider.overrideWithValue(names ?? FakeNames()),
     currentSpaceStoreProvider.overrideWithValue(
       store ?? MemoryCurrentSpaceStore(),
     ),
@@ -124,3 +133,35 @@ Widget scoped(
   ],
   child: child,
 );
+
+/// RPC falsa por função: devolve [responses], lança [errors] ou espera [gate].
+class FakeDashRpc implements RpcClient {
+  final responses = <String, dynamic>{};
+  final errors = <String, Object>{};
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<dynamic> rpc(String fn, {Map<String, dynamic>? params}) async {
+    calls.add('$fn:${params?['p_space']}');
+    if (gate != null) await gate!.future;
+    final e = errors[fn];
+    if (e != null) throw e;
+    return responses[fn];
+  }
+}
+
+class FakeNames implements MemberNamesRepository {
+  FakeNames([this.names = const {}]);
+  final Map<String, String> names;
+  Object? error;
+
+  @override
+  Future<Map<String, String>> displayNames(List<String> userIds) async {
+    if (error != null) throw error!;
+    return {
+      for (final id in userIds)
+        if (names[id] != null) id: names[id]!,
+    };
+  }
+}
