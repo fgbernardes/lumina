@@ -59,5 +59,86 @@
   "kindOther": "Outro",
   "roleAdmin": "Admin",
   "roleMember": "Membro",
-  "spaceSelected": "Espaço atual"
+  "spaceSelected": "Espaço atual",
+  "dashTabMine": "Eu",
+  "dashTabSpace": "Espaço",
+  "dashNoSpace": "Ainda não escolheste um espaço.",
+  "dashChooseSpace": "Escolher espaço",
+  "dashLoadError": "Não deu para carregar o painel.",
+  "dashOpen": "Tarefas abertas",
+  "dashDueSoon": "A vencer nas próximas 48 h",
+  "dashOverdue": "Atrasadas",
+  "dashBalance": "O teu saldo",
+  "dashPoints": "Os teus pontos",
+  "dashMyShopping": "Compras que adicionaste por comprar",
+  "dashAllClear": "Está tudo em dia.",
+  "dashZones": "Zonas",
+  "dashNoZone": "Sem zona",
+  "dashZonesEmpty": "Ainda não há zonas nem tarefas.",
+  "dashZoneCounts": "Por fazer {todo} · Em curso {inProgress} · Feitas {done} · Canceladas {cancelled}",
+  "@dashZoneCounts": {
+    "placeholders": {
+      "todo": {
+        "type": "int"
+      },
+      "inProgress": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      },
+      "cancelled": {
+        "type": "int"
+      }
+    }
+  },
+  "dashShoppingNeeded": "Por comprar",
+  "dashPointsTotal": "Pontos do espaço",
+  "dashRanking": "Ranking",
+  "dashRankingEmpty": "Ninguém aderiu ao ranking.",
+  "dashBalances": "Saldos",
+  "dashBalancesEmpty": "Ainda não há despesas.",
+  "dashUnknownMember": "Membro",
+  "dashMemberYou": "{name} (tu)",
+  "@dashMemberYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "zoneAisle": "Corredor {id}",
+  "@zoneAisle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "zoneBedroom": "Quarto {n}",
+  "@zoneBedroom": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "zoneGarageBay": "Lugar {n}",
+  "@zoneGarageBay": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "zoneBathroom": "Casa de banho",
+  "zoneHallway": "Hall",
+  "zoneKitchen": "Cozinha",
+  "zoneLaundry": "Lavandaria",
+  "zoneLivingRoom": "Sala",
+  "zoneOffice": "Escritório",
+  "zoneReceiving": "Receção",
+  "zoneRestroom": "WC",
+  "zoneShelving": "Estantes",
+  "zoneWorkbench": "Bancada"
 }
