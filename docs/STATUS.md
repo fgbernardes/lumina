@@ -42,7 +42,7 @@ Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); b
 - 0007: 24/24
 - 0008: 19/19 (total 175)
 
-Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`; o sed também tem de prefixar `isnt(` e `matches(`). A lógica dos testes não foi alterada.
+Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`). A lógica dos testes não foi alterada.
 
 ## Histórico
 - O teste 0003 falhava com a 0003 original (`ERROR: 27000: tuple to be updated was already modified by an operation triggered by the current command`): o BEFORE `shopping_bought` atualizava `task_supplies` e o `sync_supply_to_shopping` voltava a mexer na mesma linha. Corrigido na própria 0003.
