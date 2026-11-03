@@ -4,16 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
 
-Widget _app(bool loggedIn, String initial) => MaterialApp.router(
-  locale: const Locale('pt', 'PT'),
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: const [
-    AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-  ],
-  routerConfig: buildRouter(isLoggedIn: () => loggedIn, initial: initial),
+import 'fakes.dart';
+
+Widget _app(bool loggedIn, String initial) => scoped(
+  MaterialApp.router(
+    locale: const Locale('pt', 'PT'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    routerConfig: buildRouter(isLoggedIn: () => loggedIn, initial: initial),
+  ),
 );
 
 void main() {
@@ -23,8 +27,8 @@ void main() {
       expect(authRedirect(loggedIn: false, location: '/auth'), isNull);
       expect(authRedirect(loggedIn: false, location: '/onboarding'), isNull);
     });
-    test('com sessão, /auth vai para o painel', () {
-      expect(authRedirect(loggedIn: true, location: '/auth'), '/dashboard');
+    test('com sessão, /auth vai para os espaços', () {
+      expect(authRedirect(loggedIn: true, location: '/auth'), '/spaces');
       expect(authRedirect(loggedIn: true, location: '/luma'), isNull);
     });
   });
@@ -32,7 +36,7 @@ void main() {
   testWidgets('sem sessão mostra o ecrã Entrar', (tester) async {
     await tester.pumpWidget(_app(false, '/expenses'));
     await tester.pumpAndSettle();
-    expect(find.text('Entrar'), findsOneWidget);
+    expect(find.text('Entrar no Lumina'), findsOneWidget);
   });
 
   testWidgets('com sessão abre cada feature', (tester) async {
