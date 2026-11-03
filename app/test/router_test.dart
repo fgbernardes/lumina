@@ -24,11 +24,12 @@ void main() {
   group('authRedirect', () {
     test('sem sessão manda rotas privadas para /auth', () {
       expect(authRedirect(loggedIn: false, location: '/tasks'), '/auth');
+      expect(authRedirect(loggedIn: false, location: '/start'), '/auth');
       expect(authRedirect(loggedIn: false, location: '/auth'), isNull);
       expect(authRedirect(loggedIn: false, location: '/onboarding'), isNull);
     });
-    test('com sessão, /auth vai para os espaços', () {
-      expect(authRedirect(loggedIn: true, location: '/auth'), '/spaces');
+    test('com sessão, /auth vai para o arranque', () {
+      expect(authRedirect(loggedIn: true, location: '/auth'), '/start');
       expect(authRedirect(loggedIn: true, location: '/luma'), isNull);
     });
   });
