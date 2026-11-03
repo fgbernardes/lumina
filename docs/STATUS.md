@@ -80,4 +80,20 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ### Lacunas de backend encontradas
 1. ~~INSERT em `spaces` com RETURNING recusado pela RLS~~ **Corrigido na 0008**: RPC `create_space(p_name, p_kind) returns uuid` (security definer, exige sessão, nome 1 a 80, só `authenticated`). A app usa a RPC; o `uuidV4` foi removido.
 2. ~~Não há perfil criado no registo~~ **Corrigido na 0008**: trigger `on_auth_user_created` em `auth.users` chama `handle_new_user` (idempotente, `on conflict do nothing`), com `display_name` dos metadados ou, em falta, a parte do email antes do @ (último recurso `Eu`). Perfis em falta de utilizadores antigos criados na própria migração. A app deixou de criar o perfil.
-3. **Em aberto**: espaço atual só em memória (perde-se ao reiniciar). Falta persistir (ex. `shared_preferences`).
+3. ~~Espaço atual só em memória~~ **Corrigido no branch `feat/dashboards`**: persistido com `shared_preferences` (ver abaixo).
+
+## Branch `feat/dashboards` (espaço persistido + painéis)
+- Espaço atual persistido por utilizador (`CurrentSpaceStore`, chave `current_space.<user_id>`, `shared_preferences`).
+  - Arranque com sessão passa por `/start` (`StartupScreen`): repõe o espaço só se o utilizador ainda for membro (confirma em `listMine`) e vai para `/dashboard`; se já não for membro apaga o valor gravado e vai para `/spaces`; sem rede vai para `/spaces` e mantém o valor.
+  - Sair (`signOutAndClear`) limpa o espaço em memória e no disco antes de fechar a sessão.
+  - Depois de entrar, `/auth` redireciona para `/start`.
+- Painel (`/dashboard`) com dois separadores, ligados às RPCs da 0007 pelo `DashboardRepository`:
+  - **Eu** (`my_dashboard`): tarefas abertas, a vencer em 48 h, atrasadas, saldo em euros pt-PT (`formatEuros`), pontos, compras que adicionei por comprar; mensagem "Está tudo em dia." quando não há nada pendente.
+  - **Espaço** (`space_dashboard`): zonas com contagens por estado (chaves `zone.*` traduzidas por `zoneLabel`; a entrada `zone_id` null aparece como "Sem zona" só quando tem tarefas), por comprar, pontos do espaço, ranking (só opt-in) e saldos (secção escondida quando `balances` é null).
+  - Nomes do ranking e dos saldos lidos de `profiles` (`MemberNamesRepository`); se falhar mostra "Membro". O próprio aparece como "Nome (tu)".
+  - Estados de carregamento, erro com "Tentar outra vez", vazio e puxar para atualizar. Sem retry automático do Riverpod nestes providers.
+- Todo o texto novo em `l10n/app_pt_PT.arb`.
+- Testes Flutter: 54 (store, notifier, arranque, formatadores, ecrãs do painel com fakes). `flutter analyze` limpo, `dart format` sem alterações.
+
+### Lacunas de backend encontradas (não alteradas)
+- `space_dashboard` devolve `ranking` e `balances` só com `user_id`. A app vai buscar os nomes a `profiles` numa segunda leitura. Sugestão para uma migração futura: incluir `display_name` nas duas listas, para poupar o pedido extra.
