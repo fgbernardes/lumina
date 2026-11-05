@@ -105,7 +105,7 @@ select is(pg_temp.zc(null, 'todo'), 1, 'Admin: 1 tarefa sem zona');
 select is((space_dashboard('11111111-1111-1111-1111-111111111111')->>'shopping_needed')::int, 3, 'Lista: 3 por comprar');
 select is((space_dashboard('11111111-1111-1111-1111-111111111111')->>'points_total')::int, 18, 'Total coletivo de pontos');
 select is(space_dashboard('11111111-1111-1111-1111-111111111111')->'ranking',
-  '[{"user_id":"00000000-0000-0000-0000-00000000000b","total":10}]'::jsonb, 'Ranking só com quem fez opt-in');
+  '[{"user_id":"00000000-0000-0000-0000-00000000000b","display_name":"b","total":10}]'::jsonb, 'Ranking só com quem fez opt-in');
 select is(jsonb_array_length(space_dashboard('11111111-1111-1111-1111-111111111111')->'balances'), 3, 'Admin vê saldos');
 select is((select sum((b->>'balance_cents')::int) from
   jsonb_array_elements(space_dashboard('11111111-1111-1111-1111-111111111111')->'balances') b)::int,
