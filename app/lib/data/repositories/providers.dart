@@ -9,7 +9,6 @@ import 'current_space_store.dart';
 import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
 import 'luma_repository.dart';
-import 'member_names_repository.dart';
 import 'my_spaces_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
@@ -98,9 +97,6 @@ final lumaRepositoryProvider = Provider(
 final dashboardRepositoryProvider = Provider(
   (ref) => DashboardRepository(ref.watch(rpcClientProvider)),
 );
-final memberNamesRepositoryProvider = Provider<MemberNamesRepository>(
-  (ref) => SupabaseMemberNamesRepository(ref.watch(supabaseClientProvider)),
-);
 
 /// Painel pessoal (`my_dashboard`). Sem retry automático: o ecrã tem
 /// "Tentar outra vez" e puxar para atualizar.
@@ -110,23 +106,10 @@ final myDashboardProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
-/// Painel do espaço com os nomes de quem aparece no ranking e nos saldos.
-typedef SpaceDashboardView = ({SpaceDashboard data, Map<String, String> names});
-
+/// Painel do espaço. Os nomes do ranking e dos saldos vêm na própria RPC
+/// (`display_name`, migração 0010).
 final spaceDashboardProvider = FutureProvider.autoDispose
-    .family<SpaceDashboardView, String>((ref, spaceId) async {
-      final data = await ref.watch(dashboardRepositoryProvider).space(spaceId);
-      final ids = {
-        ...data.ranking.map((r) => r.userId),
-        ...?data.balances?.map((b) => b.userId),
-      }.toList();
-      var names = const <String, String>{};
-      try {
-        names = await ref
-            .watch(memberNamesRepositoryProvider)
-            .displayNames(ids);
-      } catch (_) {
-        // sem nomes mostra-se "Membro"; o painel não falha por isso
-      }
-      return (data: data, names: names);
-    }, retry: (_, _) => null);
+    .family<SpaceDashboard, String>(
+      (ref, spaceId) => ref.watch(dashboardRepositoryProvider).space(spaceId),
+      retry: (_, _) => null,
+    );

@@ -40,12 +40,12 @@ const spaceJson = {
   'shopping_needed': 3,
   'points_total': 18,
   'ranking': [
-    {'user_id': 'u2', 'total': 12},
-    {'user_id': 'u1', 'total': 6},
+    {'user_id': 'u2', 'display_name': 'Ana', 'total': 12},
+    {'user_id': 'u1', 'display_name': 'Filipe', 'total': 6},
   ],
   'balances': [
-    {'user_id': 'u1', 'balance_cents': 1500},
-    {'user_id': 'u2', 'balance_cents': -1500},
+    {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1500},
+    {'user_id': 'u2', 'display_name': 'Ana', 'balance_cents': -1500},
   ],
 };
 
@@ -62,14 +62,12 @@ Future<void> _pump(
   WidgetTester tester,
   FakeDashRpc rpc, {
   String? space = 's1',
-  FakeNames? names,
 }) async {
   await tester.pumpWidget(
     scoped(
       localized(child: const DashboardScreen()),
       auth: FakeAuth(signedIn: true),
       rpc: rpc,
-      names: names ?? FakeNames({'u1': 'Filipe', 'u2': 'Ana'}),
     ),
   );
   if (space != null) {
@@ -122,6 +120,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Não deu para carregar o painel.'), findsOneWidget);
     rpc.errors.clear();
+    // RPC sem display_name (ou vazio): fallback "Membro"
+    rpc.responses['space_dashboard'] = {
+      ...spaceJson,
+      'ranking': [
+        {'user_id': 'u2', 'total': 12},
+        {'user_id': 'u1', 'display_name': '  ', 'total': 6},
+      ],
+    };
     await tester.tap(find.text('Tentar outra vez'));
     await tester.pumpAndSettle();
     expect(_trailing('my-open', '3'), findsOneWidget);
@@ -214,12 +220,20 @@ void main() {
     tester,
   ) async {
     final rpc = _rpc()..errors['space_dashboard'] = Exception('rede');
-    await _pump(tester, rpc, names: FakeNames()..error = Exception('rls'));
+    await _pump(tester, rpc);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Espaço'));
     await tester.pumpAndSettle();
     expect(find.text('Não deu para carregar o painel.'), findsOneWidget);
     rpc.errors.clear();
+    // RPC sem display_name (ou vazio): fallback "Membro"
+    rpc.responses['space_dashboard'] = {
+      ...spaceJson,
+      'ranking': [
+        {'user_id': 'u2', 'total': 12},
+        {'user_id': 'u1', 'display_name': '  ', 'total': 6},
+      ],
+    };
     await tester.tap(find.text('Tentar outra vez'));
     await tester.pumpAndSettle();
     expect(find.text('Membro'), findsWidgets);

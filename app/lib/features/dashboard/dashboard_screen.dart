@@ -122,15 +122,15 @@ class SpaceDashboardPanel extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final me = ref.watch(authRepositoryProvider).userId;
     final p = spaceDashboardProvider(spaceId);
-    return _AsyncList<SpaceDashboardView>(
+    return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
       onRetry: () => ref.invalidate(p),
       children: (v) {
-        final d = v.data;
-        String who(String id) {
-          final name = v.names[id] ?? t.dashUnknownMember;
-          return id == me ? t.dashMemberYou(name) : name;
+        final d = v;
+        String who(UserAmount u) {
+          final name = u.displayName ?? t.dashUnknownMember;
+          return u.userId == me ? t.dashMemberYou(name) : name;
         }
 
         // a linha "Sem zona" só aparece quando há tarefas sem zona
@@ -176,7 +176,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
               ListTile(
                 key: Key('rank-${r.userId}'),
                 leading: Text('${i + 1}.'),
-                title: Text(who(r.userId)),
+                title: Text(who(r)),
                 trailing: Text('${r.value}'),
               ),
           if (d.balances != null) ...[
@@ -187,7 +187,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
               for (final b in d.balances!)
                 ListTile(
                   key: Key('balance-${b.userId}'),
-                  title: Text(who(b.userId)),
+                  title: Text(who(b)),
                   trailing: Text(formatEuros(b.value)),
                 ),
           ],
