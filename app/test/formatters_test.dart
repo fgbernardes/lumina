@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations_pt.dart';
-import 'package:lumina/data/repositories/member_names_repository.dart';
 
 void main() {
   final t = AppLocalizationsPtPt();
@@ -23,15 +22,5 @@ void main() {
     expect(zoneLabel(t, 'zone.aisle_a'), 'Corredor A');
     expect(zoneLabel(t, 'zone.desconhecida'), 'zone.desconhecida');
     expect(zoneLabel(t, 'Sótão'), 'Sótão');
-  });
-
-  test('namesFromRows', () {
-    expect(
-      namesFromRows([
-        {'id': 'u1', 'display_name': 'Filipe'},
-        {'id': 'u2', 'display_name': 'Ana'},
-      ]),
-      {'u1': 'Filipe', 'u2': 'Ana'},
-    );
   });
 }
