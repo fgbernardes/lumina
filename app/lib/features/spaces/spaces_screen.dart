@@ -47,7 +47,7 @@ class SpacesScreen extends ConsumerWidget {
           IconButton(
             tooltip: t.signOut,
             icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => signOutAndClear(ref),
           ),
         ],
       ),

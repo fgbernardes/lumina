@@ -9,6 +9,8 @@
 - `backend/supabase/migrations/0006_luma.sql` (montada: original + `0006_fragments`)
 - `backend/supabase/migrations/0007_dashboards.sql` (RPCs `my_dashboard` e `space_dashboard`)
 - `backend/supabase/migrations/0008_auth_space_rpcs.sql` (RPC `create_space` e trigger `on_auth_user_created` → `handle_new_user`)
+- `backend/supabase/migrations/0009_security_definer_grants.sql` (search_path fixo e grants das funções SECURITY DEFINER)
+- `backend/supabase/migrations/0010_dashboard_display_names.sql` (`space_dashboard` com `display_name` no ranking e nos saldos)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -18,31 +20,44 @@
 - `backend/supabase/tests/0006_luma.test.sql` (plan 21, montado)
 - `backend/supabase/tests/0007_dashboards.test.sql` (plan 24)
 - `backend/supabase/tests/0008_auth_space_rpcs.test.sql` (plan 19)
+- `backend/supabase/tests/0009_security_definer_grants.test.sql` (plan 12)
+- `backend/supabase/tests/0010_dashboard_display_names.test.sql` (plan 6)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0008.
+- Nada nas migrações 0001-0010.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
 
-## Resultados de testes (Lumina dev, 2026-11-03, captura TAP com rollback)
+## Resultados de testes (Lumina dev, 2026-11-05, captura TAP com rollback)
 - 0001: 20/20
 - 0002: 24/24
 - 0003: 20/20
 - 0004: 25/25
 - 0005: 22/22
 - 0006: 21/21
-- 0007: 24/24
-- 0008: 19/19 (total 175)
+- 0007: 24/24 (teste 16 atualizado: o ranking traz agora `display_name`)
+- 0008: 19/19
+- 0009: 12/12
+- 0010: 6/6 (total 193; antes 175)
 
 Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`). A lógica dos testes não foi alterada.
+
+## 0009 Segurança: funções SECURITY DEFINER
+- Origem: consultor de segurança do Supabase (2026-11-05) apontava 24 funções SECURITY DEFINER executáveis por `anon` (o Postgres dá `EXECUTE` a `PUBLIC` por defeito), triggers executáveis por `authenticated` e 3 funções sem `search_path` fixo (`admin_visibility`, `ensure_admin_left`, `protect_task_points`).
+- Correção: `search_path = public` nas 3; funções de trigger sem `EXECUTE` para `public`, `anon` e `authenticated`; as 16 RPCs da API sem `EXECUTE` para `public` e `anon`, com `EXECUTE` só para `authenticated`.
+- Consultor depois da correção: `anon_security_definer_function_executable` 0, `function_search_path_mutable` 0, `authenticated_security_definer_function_executable` só nas 16 RPCs da API (intencional; nenhuma trigger).
+
+## 0010 Nomes no painel do espaço
+- `space_dashboard` devolve `display_name` em cada entrada de `ranking` e `balances` (junção a `profiles`; sem perfil ou nome vazio dá `Membro`). Grants iguais aos da 0007.
+- A app usa o nome que vem na RPC e deixou de ler `profiles` à parte: `MemberNamesRepository` removido.
 
 ## Histórico
 - O teste 0003 falhava com a 0003 original (`ERROR: 27000: tuple to be updated was already modified by an operation triggered by the current command`): o BEFORE `shopping_bought` atualizava `task_supplies` e o `sync_supply_to_shopping` voltava a mexer na mesma linha. Corrigido na própria 0003.
@@ -80,4 +95,20 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ### Lacunas de backend encontradas
 1. ~~INSERT em `spaces` com RETURNING recusado pela RLS~~ **Corrigido na 0008**: RPC `create_space(p_name, p_kind) returns uuid` (security definer, exige sessão, nome 1 a 80, só `authenticated`). A app usa a RPC; o `uuidV4` foi removido.
 2. ~~Não há perfil criado no registo~~ **Corrigido na 0008**: trigger `on_auth_user_created` em `auth.users` chama `handle_new_user` (idempotente, `on conflict do nothing`), com `display_name` dos metadados ou, em falta, a parte do email antes do @ (último recurso `Eu`). Perfis em falta de utilizadores antigos criados na própria migração. A app deixou de criar o perfil.
-3. **Em aberto**: espaço atual só em memória (perde-se ao reiniciar). Falta persistir (ex. `shared_preferences`).
+3. ~~Espaço atual só em memória~~ **Corrigido no branch `feat/dashboards`**: persistido com `shared_preferences` (ver abaixo).
+
+## Branch `feat/dashboards` (espaço persistido + painéis)
+- Espaço atual persistido por utilizador (`CurrentSpaceStore`, chave `current_space.<user_id>`, `shared_preferences`).
+  - Arranque com sessão passa por `/start` (`StartupScreen`): repõe o espaço só se o utilizador ainda for membro (confirma em `listMine`) e vai para `/dashboard`; se já não for membro apaga o valor gravado e vai para `/spaces`; sem rede vai para `/spaces` e mantém o valor.
+  - Sair (`signOutAndClear`) limpa o espaço em memória e no disco antes de fechar a sessão.
+  - Depois de entrar, `/auth` redireciona para `/start`.
+- Painel (`/dashboard`) com dois separadores, ligados às RPCs da 0007 pelo `DashboardRepository`:
+  - **Eu** (`my_dashboard`): tarefas abertas, a vencer em 48 h, atrasadas, saldo em euros pt-PT (`formatEuros`), pontos, compras que adicionei por comprar; mensagem "Está tudo em dia." quando não há nada pendente.
+  - **Espaço** (`space_dashboard`): zonas com contagens por estado (chaves `zone.*` traduzidas por `zoneLabel`; a entrada `zone_id` null aparece como "Sem zona" só quando tem tarefas), por comprar, pontos do espaço, ranking (só opt-in) e saldos (secção escondida quando `balances` é null).
+  - Nomes do ranking e dos saldos vêm do `display_name` do `space_dashboard` (0010); se vier vazio ou faltar mostra "Membro". O próprio aparece como "Nome (tu)".
+  - Estados de carregamento, erro com "Tentar outra vez", vazio e puxar para atualizar. Sem retry automático do Riverpod nestes providers.
+- Todo o texto novo em `l10n/app_pt_PT.arb`.
+- Testes Flutter: 53 (2026-11-05; saiu o teste de `namesFromRows` com o `MemberNamesRepository`, o parsing de `display_name` ficou coberto nos testes existentes; store, notifier, arranque, formatadores, ecrãs do painel com fakes). `flutter analyze` limpo, `dart format` sem alterações.
+
+### Lacunas de backend encontradas
+- ~~`space_dashboard` devolve `ranking` e `balances` só com `user_id`~~ **Corrigido na 0010**: as duas listas trazem `display_name`.

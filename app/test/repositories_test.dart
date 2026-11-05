@@ -128,7 +128,9 @@ void main() {
         'shopping_needed': 3,
         'points_total': 40,
         'ranking': [
-          {'user_id': 'u1', 'total': 25},
+          {'user_id': 'u1', 'display_name': 'Ana', 'total': 25},
+          {'user_id': 'u2', 'display_name': '  ', 'total': 3},
+          {'user_id': 'u3', 'total': 1},
         ],
         'balances': null,
       }),
@@ -136,7 +138,10 @@ void main() {
     expect(d.zones.first.name, 'Cozinha');
     expect(d.zones.first.inProgress, 1);
     expect(d.zones.last.zoneId, isNull);
-    expect(d.ranking.single.value, 25);
+    expect(d.ranking.first.value, 25);
+    expect(d.ranking.first.displayName, 'Ana');
+    expect(d.ranking[1].displayName, isNull, reason: 'vazio vira null');
+    expect(d.ranking[2].displayName, isNull, reason: 'sem campo vira null');
     expect(d.balances, isNull);
   });
 

@@ -9,6 +9,7 @@ import '../../data/repositories/providers.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
+import '../../features/startup/startup_screen.dart';
 import '../../features/members/members_screen.dart';
 import '../../features/floorplan/floorplan_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
@@ -20,6 +21,7 @@ import '../../features/admin_panel/admin_panel_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
+  static const start = '/start';
   static const auth = '/auth';
   static const onboarding = '/onboarding';
   static const spaces = '/spaces';
@@ -36,11 +38,11 @@ class AppRoutes {
 }
 
 /// Redirect puro (testável): sem sessão só se veem rotas públicas;
-/// com sessão, /auth manda para a escolha de espaço.
+/// com sessão, /auth manda para o arranque (repõe o espaço gravado).
 String? authRedirect({required bool loggedIn, required String location}) {
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
-  if (loggedIn && location == AppRoutes.auth) return AppRoutes.spaces;
+  if (loggedIn && location == AppRoutes.auth) return AppRoutes.start;
   return null;
 }
 
@@ -49,11 +51,12 @@ GoRouter buildRouter({
   String? initial,
   Listenable? refreshListenable,
 }) => GoRouter(
-  initialLocation: initial ?? AppRoutes.spaces,
+  initialLocation: initial ?? AppRoutes.start,
   refreshListenable: refreshListenable,
   redirect: (_, state) =>
       authRedirect(loggedIn: isLoggedIn(), location: state.matchedLocation),
   routes: [
+    GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
     GoRoute(
       path: AppRoutes.onboarding,

@@ -5,10 +5,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/data/repositories/current_space_store.dart';
+import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space.dart';
+import 'package:lumina/data/supabase_client.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({this.signedIn = false});
@@ -112,10 +115,35 @@ Widget scoped(
   Widget child, {
   AuthRepository? auth,
   MySpacesRepository? spaces,
+  CurrentSpaceStore? store,
+  RpcClient? rpc,
 }) => ProviderScope(
   overrides: [
+    dashboardRepositoryProvider.overrideWithValue(
+      DashboardRepository(rpc ?? FakeDashRpc()),
+    ),
+    currentSpaceStoreProvider.overrideWithValue(
+      store ?? MemoryCurrentSpaceStore(),
+    ),
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuth()),
     mySpacesRepositoryProvider.overrideWithValue(spaces ?? FakeSpaces()),
   ],
   child: child,
 );
+
+/// RPC falsa por função: devolve [responses], lança [errors] ou espera [gate].
+class FakeDashRpc implements RpcClient {
+  final responses = <String, dynamic>{};
+  final errors = <String, Object>{};
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<dynamic> rpc(String fn, {Map<String, dynamic>? params}) async {
+    calls.add('$fn:${params?['p_space']}');
+    if (gate != null) await gate!.future;
+    final e = errors[fn];
+    if (e != null) throw e;
+    return responses[fn];
+  }
+}

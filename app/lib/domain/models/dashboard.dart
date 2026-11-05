@@ -52,9 +52,17 @@ class ZoneSummary {
 }
 
 class UserAmount {
-  const UserAmount(this.userId, this.value);
+  const UserAmount(this.userId, this.value, [this.displayName]);
   final String userId;
   final int value;
+
+  /// Nome vindo da RPC (0010). null ou vazio: a UI mostra "Membro".
+  final String? displayName;
+}
+
+String? _name(Object? v) {
+  final s = (v as String?)?.trim();
+  return (s == null || s.isEmpty) ? null : s;
 }
 
 /// Resultado de `space_dashboard(p_space)`. `balances` é null quando
@@ -79,7 +87,13 @@ class SpaceDashboard {
     shoppingNeeded: _int(j['shopping_needed']),
     pointsTotal: _int(j['points_total']),
     ranking: _list(j['ranking'])
-        .map((r) => UserAmount(r['user_id'] as String, _int(r['total'])))
+        .map(
+          (r) => UserAmount(
+            r['user_id'] as String,
+            _int(r['total']),
+            _name(r['display_name']),
+          ),
+        )
         .toList(),
     balances: j['balances'] == null
         ? null
@@ -88,6 +102,7 @@ class SpaceDashboard {
                 (r) => UserAmount(
                   r['user_id'] as String,
                   _int(r['balance_cents']),
+                  _name(r['display_name']),
                 ),
               )
               .toList(),
