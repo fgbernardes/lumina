@@ -112,3 +112,10 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 ### Lacunas de backend encontradas
 - ~~`space_dashboard` devolve `ranking` e `balances` só com `user_id`~~ **Corrigido na 0010**: as duas listas trazem `display_name`.
+
+## Branch `feat/tasks-list` (lista de tarefas)
+- `/tasks` deixa de ser placeholder. Com espaço escolhido: lista em "Por fazer" (`todo` e `in_progress`) e "Feitas" (`done`). Canceladas não aparecem (`sortTasks` é o único sítio que as esconde).
+- Não há RPC de criar nem de concluir nas migrações 0001–0010. A app faz `select` / `insert` / `update` em `tasks`, sob RLS. O trigger `validate_task` preenche `created_by`, `conceived_by` e, ao passar a `done`, `completed_at` e `executed_by`. Sem migração nova.
+- Criar pede só o título (1–120, validado na app antes da rede). Concluir é a checkbox; feitas ficam só de leitura (não reabre). Sem zona, prazo, pontos, materiais, verificação nem realtime.
+- O painel ganha um atalho para `/tasks` (ícone, `push`), senão a rota ficava sem entrada a partir do ecrã que a app abre.
+- Texto novo em `l10n/app_pt_PT.arb`. Estados de carregamento, erro ("Tentar outra vez"), vazio e puxar para atualizar. Sem retry automático do Riverpod.

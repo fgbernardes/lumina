@@ -35,6 +35,11 @@ class DashboardScreen extends ConsumerWidget {
           title: Text(t.navDashboard),
           actions: [
             IconButton(
+              tooltip: t.navTasks,
+              icon: const Icon(Icons.task_alt),
+              onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.tasks),
+            ),
+            IconButton(
               tooltip: t.dashChooseSpace,
               icon: const Icon(Icons.swap_horiz),
               onPressed: toSpaces,

@@ -140,5 +140,15 @@
   "zoneReceiving": "Receção",
   "zoneRestroom": "WC",
   "zoneShelving": "Estantes",
-  "zoneWorkbench": "Bancada"
+  "zoneWorkbench": "Bancada",
+  "tasksEmpty": "Ainda não há tarefas. Cria a primeira.",
+  "tasksLoadError": "Não deu para carregar as tarefas.",
+  "tasksCreate": "Nova tarefa",
+  "tasksCreateTitle": "Nova tarefa",
+  "tasksTitle": "Título",
+  "tasksTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
+  "tasksCreateError": "Não deu para criar a tarefa.",
+  "tasksCompleteError": "Não deu para marcar a tarefa como feita.",
+  "tasksSectionTodo": "Por fazer",
+  "tasksSectionDone": "Feitas"
 }

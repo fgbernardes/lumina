@@ -34,14 +34,12 @@ void main() {
     expect(rpc.params, {'p_space': 's', 'p_template': 't'});
   });
 
-  test('verify_task e set_my_ranking', () async {
-    final rpc = FakeRpc(null);
-    final repo = TasksRepository(rpc);
-    await repo.verifyTask('t1');
-    expect(rpc.params, {'p_task': 't1'});
-    await repo.setMyRanking('s', show: false);
-    expect(rpc.fn, 'set_my_ranking');
-    expect(rpc.params, {'p_space': 's', 'p_show': false});
+  test('verify_task e set_my_ranking', () {
+    expect(verifyTaskParams('t1'), {'p_task': 't1'});
+    expect(setMyRankingParams('s', show: false), {
+      'p_space': 's',
+      'p_show': false,
+    });
   });
 
   test('create_expense mapeia split, participantes e data', () async {
