@@ -115,13 +115,14 @@ class _TaskListState extends ConsumerState<_TaskList> {
             if (task.status == TaskStatus.done) task,
         ];
         return RefreshIndicator(
-          onRefresh: () async {
-            try {
-              await ref.refresh(p.future);
-            } catch (_) {
-              // o erro aparece no próprio ecrã
-            }
-          },
+          onRefresh: () => ref
+              .refresh(p.future)
+              .then<void>(
+                (_) {},
+                onError: (Object _, StackTrace _) {
+                  // o erro aparece no próprio ecrã
+                },
+              ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
