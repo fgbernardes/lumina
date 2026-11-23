@@ -46,18 +46,19 @@ void main() {
     expect(done.completedAt, DateTime.utc(2026, 11, 2, 18, 30));
   });
 
-  test('sortTasks: todo, in_progress, feitas; sem canceladas', () {
+  test('sortTasks: todo, in_progress, feitas, canceladas no fim', () {
     final older = DateTime.utc(2026, 11, 1);
     final newer = DateTime.utc(2026, 11, 3);
     final sorted = sortTasks([
-      _task('c', TaskStatus.cancelled, older),
+      _task('c2', TaskStatus.cancelled, older),
+      _task('c1', TaskStatus.cancelled, newer),
       _task('d2', TaskStatus.done, older, completed: newer),
       _task('p', TaskStatus.inProgress, older),
       _task('d1', TaskStatus.done, newer, completed: older),
       _task('t2', TaskStatus.todo, newer),
       _task('t1', TaskStatus.todo, older),
     ]);
-    expect(sorted.map((t) => t.id), ['t1', 't2', 'p', 'd2', 'd1']);
+    expect(sorted.map((t) => t.id), ['t1', 't2', 'p', 'd2', 'd1', 'c1', 'c2']);
   });
 
   test('createTaskPayload faz trim e não manda status', () {

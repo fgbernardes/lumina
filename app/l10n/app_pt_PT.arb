@@ -150,5 +150,6 @@
   "tasksCreateError": "Não deu para criar a tarefa.",
   "tasksCompleteError": "Não deu para marcar a tarefa como feita.",
   "tasksSectionTodo": "Por fazer",
-  "tasksSectionDone": "Feitas"
+  "tasksSectionDone": "Feitas",
+  "tasksSectionCancelled": "Canceladas"
 }

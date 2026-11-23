@@ -107,4 +107,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lavar a loiça'), findsOneWidget);
   });
+
+  testWidgets('mostra Canceladas e cabeçalhos vazios de Por fazer/Feitas', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      FakeTasks([_task('c1', 'Tarefa morta', TaskStatus.cancelled)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tasks-empty')), findsNothing);
+    expect(find.byKey(const Key('tasks-section-todo')), findsOneWidget);
+    expect(find.byKey(const Key('tasks-section-done')), findsOneWidget);
+    expect(find.byKey(const Key('tasks-section-cancelled')), findsOneWidget);
+    expect(find.text('Canceladas'), findsOneWidget);
+    expect(find.text('Tarefa morta'), findsOneWidget);
+    expect(find.byKey(const Key('task-check-c1')), findsNothing);
+  });
+
+  testWidgets('in_progress aparece em Por fazer', (tester) async {
+    await _pump(
+      tester,
+      FakeTasks([_task('p1', 'A meio', TaskStatus.inProgress)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tasks-section-todo')), findsOneWidget);
+    expect(find.text('A meio'), findsOneWidget);
+    expect(find.byKey(const Key('task-check-p1')), findsOneWidget);
+  });
 }

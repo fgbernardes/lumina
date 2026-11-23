@@ -68,15 +68,12 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
       : DateTime.parse(row['completed_at'] as String),
 );
 
-/// Por fazer (todo, depois in_progress, `created_at` asc) e a seguir feitas
-/// (`completed_at` desc, senão `created_at`). Canceladas ficam de fora:
-/// é o único sítio que as esconde.
+/// Por fazer (todo, depois in_progress, `created_at` asc), feitas
+/// (`completed_at` desc, senão `created_at`), e canceladas no fim
+/// (`created_at` desc). A UI é que decide que secções mostrar.
 List<Task> sortTasks(List<Task> tasks) {
-  final visible = [
-    for (final t in tasks)
-      if (t.status != TaskStatus.cancelled) t,
-  ];
-  visible.sort((a, b) {
+  final sorted = [...tasks];
+  sorted.sort((a, b) {
     final rank = _rank(a.status).compareTo(_rank(b.status));
     if (rank != 0) return rank;
     if (a.status == TaskStatus.done) {
@@ -84,9 +81,12 @@ List<Task> sortTasks(List<Task> tasks) {
       final bd = b.completedAt ?? b.createdAt;
       return bd.compareTo(ad);
     }
+    if (a.status == TaskStatus.cancelled) {
+      return b.createdAt.compareTo(a.createdAt);
+    }
     return a.createdAt.compareTo(b.createdAt);
   });
-  return visible;
+  return sorted;
 }
 
 int _rank(TaskStatus status) => switch (status) {

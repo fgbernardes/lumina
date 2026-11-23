@@ -108,11 +108,17 @@ class _TaskListState extends ConsumerState<_TaskList> {
         }
         final todo = [
           for (final task in tasks)
-            if (task.status != TaskStatus.done) task,
+            if (task.status == TaskStatus.todo ||
+                task.status == TaskStatus.inProgress)
+              task,
         ];
         final done = [
           for (final task in tasks)
             if (task.status == TaskStatus.done) task,
+        ];
+        final cancelled = [
+          for (final task in tasks)
+            if (task.status == TaskStatus.cancelled) task,
         ];
         return RefreshIndicator(
           onRefresh: () => ref
@@ -127,19 +133,23 @@ class _TaskListState extends ConsumerState<_TaskList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
             children: [
-              if (todo.isNotEmpty) ...[
+              _Section(
+                t.tasksSectionTodo,
+                key: const Key('tasks-section-todo'),
+              ),
+              for (final task in todo) _tile(task, kind: _TileKind.open),
+              _Section(
+                t.tasksSectionDone,
+                key: const Key('tasks-section-done'),
+              ),
+              for (final task in done) _tile(task, kind: _TileKind.done),
+              if (cancelled.isNotEmpty) ...[
                 _Section(
-                  t.tasksSectionTodo,
-                  key: const Key('tasks-section-todo'),
+                  t.tasksSectionCancelled,
+                  key: const Key('tasks-section-cancelled'),
                 ),
-                for (final task in todo) _tile(task, done: false),
-              ],
-              if (done.isNotEmpty) ...[
-                _Section(
-                  t.tasksSectionDone,
-                  key: const Key('tasks-section-done'),
-                ),
-                for (final task in done) _tile(task, done: true),
+                for (final task in cancelled)
+                  _tile(task, kind: _TileKind.cancelled),
               ],
             ],
           ),
@@ -148,19 +158,28 @@ class _TaskListState extends ConsumerState<_TaskList> {
     );
   }
 
-  Widget _tile(Task task, {required bool done}) {
+  Widget _tile(Task task, {required _TileKind kind}) {
+    if (kind == _TileKind.cancelled) {
+      return ListTile(
+        key: Key('task-tile-${task.id}'),
+        title: Text(task.title),
+      );
+    }
     final busy = _busy.contains(task.id);
+    final isDone = kind == _TileKind.done;
     return ListTile(
       key: Key('task-tile-${task.id}'),
       leading: Checkbox(
         key: Key('task-check-${task.id}'),
-        value: done,
-        onChanged: done || busy ? null : (_) => _complete(task),
+        value: isDone,
+        onChanged: isDone || busy ? null : (_) => _complete(task),
       ),
       title: Text(task.title),
     );
   }
 }
+
+enum _TileKind { open, done, cancelled }
 
 class _Section extends StatelessWidget {
   const _Section(this.text, {super.key});
