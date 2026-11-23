@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/env.dart';
 import '../../domain/models/dashboard.dart';
 import '../../domain/models/space.dart';
+import '../../domain/models/task.dart';
 import '../supabase_client.dart';
 import 'auth_repository.dart';
 import 'current_space_store.dart';
@@ -85,8 +86,8 @@ Future<void> signOutAndClear(WidgetRef ref) async {
 final spacesRepositoryProvider = Provider(
   (ref) => SpacesRepository(ref.watch(rpcClientProvider)),
 );
-final tasksRepositoryProvider = Provider(
-  (ref) => TasksRepository(ref.watch(rpcClientProvider)),
+final tasksRepositoryProvider = Provider<TasksRepository>(
+  (ref) => SupabaseTasksRepository(ref.watch(supabaseClientProvider)),
 );
 final expensesRepositoryProvider = Provider(
   (ref) => ExpensesRepository(ref.watch(rpcClientProvider)),
@@ -111,5 +112,14 @@ final myDashboardProvider = FutureProvider.autoDispose
 final spaceDashboardProvider = FutureProvider.autoDispose
     .family<SpaceDashboard, String>(
       (ref, spaceId) => ref.watch(dashboardRepositoryProvider).space(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Lista de tarefas do espaço. Sem retry automático: o ecrã tem
+/// "Tentar outra vez" e puxar para atualizar.
+final tasksForSpaceProvider = FutureProvider.autoDispose
+    .family<List<Task>, String>(
+      (ref, spaceId) =>
+          ref.watch(tasksRepositoryProvider).listForSpace(spaceId),
       retry: (_, _) => null,
     );

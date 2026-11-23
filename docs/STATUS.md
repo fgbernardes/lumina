@@ -48,6 +48,8 @@ Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); b
 - 0009: 12/12
 - 0010: 6/6 (total 193; antes 175)
 
+Repetido a 2026-11-23, depois de o projeto voltar da pausa automática: 193/193, sem falhas.
+
 Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supabase/tests/tools/README.md`). A lógica dos testes não foi alterada.
 
 ## 0009 Segurança: funções SECURITY DEFINER
@@ -112,3 +114,12 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 ### Lacunas de backend encontradas
 - ~~`space_dashboard` devolve `ranking` e `balances` só com `user_id`~~ **Corrigido na 0010**: as duas listas trazem `display_name`.
+
+## Branch `feat/tasks-list` (lista de tarefas)
+- `/tasks` deixa de ser placeholder. Com espaço escolhido: lista em "Por fazer" (`todo` e `in_progress`), "Feitas" (`done`) e "Canceladas" (`cancelled`, só leitura, só se houver itens). Com pelo menos uma tarefa, os cabeçalhos Por fazer e Feitas aparecem sempre (mesmo vazios). Lista vazia usa `tasksEmpty`.
+- Não há RPC de criar nem de concluir nas migrações 0001–0010. A app faz `select` / `insert` / `update` em `tasks`, sob RLS. O trigger `validate_task` preenche `created_by`, `conceived_by` e, ao passar a `done`, `completed_at` e `executed_by`. Sem migração nova.
+- Criar pede só o título (1–120, validado na app antes da rede) via FAB. Concluir é a checkbox em Por fazer; feitas ficam só de leitura (não reabre). A UI não cancela. Sem zona, prazo, pontos, materiais, verificação nem realtime.
+- O painel ganha um atalho para `/tasks` (ícone, `push`), senão a rota ficava sem entrada a partir do ecrã que a app abre.
+- Texto novo em `l10n/app_pt_PT.arb` (inclui `tasksSectionCancelled`). Estados de carregamento, erro ("Tentar outra vez"), vazio e puxar para atualizar. Sem retry automático do Riverpod.
+- Spec: `docs/superpowers/specs/2026-11-06-tasks-list-design.md`. Plano: `docs/superpowers/plans/2026-11-06-tasks-list.md`.
+- Testes Flutter: 64/64 (2026-11-23), `flutter analyze` sem avisos.

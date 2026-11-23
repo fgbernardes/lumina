@@ -9,9 +9,11 @@ import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/data/repositories/tasks_repository.dart';
+import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space.dart';
-import 'package:lumina/data/supabase_client.dart';
+import 'package:lumina/domain/models/task.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({this.signedIn = false});
@@ -99,6 +101,66 @@ const garagem = SpaceSummary(
   role: SpaceRole.member,
 );
 
+class FakeTasks implements TasksRepository {
+  FakeTasks([List<Task>? initial]) : tasks = [...?initial];
+  List<Task> tasks;
+  Object? listError;
+  Object? createError;
+  Object? completeError;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<List<Task>> listForSpace(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortTasks(tasks.where((t) => t.spaceId == spaceId).toList());
+  }
+
+  @override
+  Future<Task> create({required String spaceId, required String title}) async {
+    calls.add('create:$spaceId:${title.trim()}');
+    if (createError != null) throw createError!;
+    final task = Task(
+      id: 't${tasks.length + 1}',
+      spaceId: spaceId,
+      title: title.trim(),
+      status: TaskStatus.todo,
+      createdAt: DateTime.utc(2026, 11, 6, tasks.length),
+    );
+    tasks.add(task);
+    return task;
+  }
+
+  @override
+  Future<void> markDone(String taskId) async {
+    calls.add('done:$taskId');
+    if (completeError != null) throw completeError!;
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    final old = tasks[i];
+    tasks[i] = Task(
+      id: old.id,
+      spaceId: old.spaceId,
+      title: old.title,
+      status: TaskStatus.done,
+      createdAt: old.createdAt,
+      completedAt: DateTime.utc(2026, 11, 6, 12),
+    );
+  }
+
+  @override
+  Future<void> verifyTask(String taskId) async {
+    calls.add('verify:$taskId');
+  }
+
+  @override
+  Future<void> setMyRanking(String spaceId, {required bool show}) async {
+    calls.add('rank:$spaceId:$show');
+  }
+}
+
 Widget localized({required Widget child}) => MaterialApp(
   locale: const Locale('pt', 'PT'),
   supportedLocales: AppLocalizations.supportedLocales,
@@ -117,6 +179,7 @@ Widget scoped(
   MySpacesRepository? spaces,
   CurrentSpaceStore? store,
   RpcClient? rpc,
+  TasksRepository? tasks,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -127,6 +190,7 @@ Widget scoped(
     ),
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuth()),
     mySpacesRepositoryProvider.overrideWithValue(spaces ?? FakeSpaces()),
+    tasksRepositoryProvider.overrideWithValue(tasks ?? FakeTasks()),
   ],
   child: child,
 );
