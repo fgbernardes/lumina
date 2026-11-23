@@ -77,7 +77,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - `lib/features/*`: 11 ecrãs placeholder; `lib/shared/widgets/placeholder_screen.dart`.
 - `l10n/app_pt_PT.arb` (+ `app_pt.arb` vazio, exigido pelo gen-l10n como fallback).
 - Chaves nunca versionadas: `.env` ignorado, `.env.example` só com o URL.
-- Pastas `android/ios/web` ainda não versionadas (geram-se com `flutter create`, ver `app/README.md`).
+- Pastas `android/ios/web` versionadas desde o branch `feat/platforms` (ver secção própria).
 - Local (box, 2026-11-03): `flutter analyze` sem problemas; `flutter test` 14/14.
 - CI `.github/workflows/ci.yml`: job Flutter (format, analyze, test) e job Supabase (CLI local, migrações, seed, `supabase test db`).
 
@@ -123,3 +123,14 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Texto novo em `l10n/app_pt_PT.arb` (inclui `tasksSectionCancelled`). Estados de carregamento, erro ("Tentar outra vez"), vazio e puxar para atualizar. Sem retry automático do Riverpod.
 - Spec: `docs/superpowers/specs/2026-11-06-tasks-list-design.md`. Plano: `docs/superpowers/plans/2026-11-06-tasks-list.md`.
 - Testes Flutter: 64/64 (2026-11-23), `flutter analyze` sem avisos.
+
+## Branch `feat/platforms` (pastas Android, iOS e Web)
+- Geradas com `flutter create --platforms android,ios,web --org pt.lumina --project-name lumina .` (Flutter 3.47.9), a org que já estava no `app/README.md`. `lib/`, `test/`, `pubspec.yaml`, `pubspec.lock` e `analysis_options.yaml` ficaram iguais (o `test/widget_test.dart` de exemplo foi apagado).
+- Identificador: `pt.lumina.lumina` (Android `applicationId`/`namespace` e iOS `PRODUCT_BUNDLE_IDENTIFIER`). Provisório até o Filipe decidir o final.
+- Nome visível "Lumina" em Android (`android:label`), iOS (`CFBundleDisplayName`, `CFBundleName`) e Web (`<title>`, `apple-mobile-web-app-title`, manifest).
+- Locale pt-PT: `CFBundleDevelopmentRegion` e `CFBundleLocalizations` no `Info.plist`, `developmentRegion`/`knownRegions` no projeto Xcode, `lang="pt-PT"` no `index.html` e `lang` no `manifest.json`.
+- Web: descrição em pt-PT no `index.html` e no manifest; cor do manifest igual à semente do tema (`#00BFA6`).
+- Android: permissão `INTERNET` no manifest principal (sem ela o release não chegava ao Supabase).
+- Ícones e ecrã de arranque continuam os de origem do Flutter.
+- Sem chaves nem segredos nas pastas de plataforma: as chaves continuam a entrar por `--dart-define`.
+- Local (box, 2026-11-23): `flutter analyze` sem problemas, `flutter test` 64/64, `flutter build web` ok, `flutter build apk --debug` ok (JDK 21, Android SDK 36). iOS não compilado (precisa de macOS com Xcode).
