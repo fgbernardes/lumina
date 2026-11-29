@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b e do F1-E.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E e do passo curto das zonas e prazos nas tarefas.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -111,9 +111,16 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 - `/floorplan` deixa de ser placeholder: vê a grelha e a lista de zonas. Um admin aplica um modelo (`apply_floorplan_template`, que substitui as zonas), começa uma planta em branco, cria, ajusta ou apaga uma zona (nome, tipo e posição na grelha, sem sobreposição).
 - Sem migração nova. Select / insert / update / delete em `floorplans` e `zones` sob RLS; aplicar modelo só pela RPC (só admin).
-- Atalho no painel para `/floorplan`. As tarefas ainda não ganham zona neste passo (incremento curto a seguir, ficou de fora do PR #4 de propósito).
+- Atalho no painel para `/floorplan`. Ligar a tarefa a uma zona e o prazo ficaram no passo curto `feat/task-zone`.
 
-### F1-F. Luma, propostas e aprovação (`feat/luma-proposals`)
+### Zonas e prazo nas tarefas (`feat/task-zone`): feito
+
+- Ao criar uma tarefa, pode escolher-se uma zona da planta e um prazo (data). A lista mostra a zona e «Até …» ou «Atrasada (…)».
+- No detalhe, uma tarefa aberta (`todo` / `in_progress`) deixa mudar ou limpar zona e prazo. Feitas e canceladas são só de leitura neste ponto.
+- Sem migração nova. `zone_id` e `due_at` já existem na tabela `tasks` (validação: a zona tem de ser do mesmo espaço). Update sob RLS (`tasks_update`).
+- Reabrir, verificação e pontos continuam de fora (como o plano já previa para um passo à parte).
+
+### F1-F. Luma, propostas e aprovação (`feat/luma` / `feat/luma-proposals`)
 
 - Regras (responsável fixo ou rotação), gerar proposta (`luma_propose`), o admin aprova ou rejeita.
 - As tarefas criadas na aprovação já levam o CPE (`planned_by` = admin que aprovou).
@@ -127,7 +134,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 ### A seguir, ainda na Fase 1, se o tempo chegar
 
 - Atalhos no painel para Luma e privacidade (os que ainda faltarem). Planta, membros, despesas, tarefas e compras já têm atalho.
-- Nas tarefas: zona, prazo, reabrir, verificação e pontos (foram deixados de fora do PR #4).
+- Nas tarefas: reabrir, verificação e pontos (zona e prazo já estão no `feat/task-zone`; ficaram de fora do PR #4).
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).
 

@@ -8,6 +8,7 @@ Task _task(
   TaskStatus status,
   DateTime created, {
   DateTime? completed,
+  DateTime? due,
   String title = 't',
 }) => Task(
   id: id,
@@ -16,6 +17,7 @@ Task _task(
   status: status,
   createdAt: created,
   completedAt: completed,
+  dueAt: due,
 );
 
 void main() {
@@ -44,6 +46,21 @@ void main() {
     });
     expect(done.status, TaskStatus.done);
     expect(done.completedAt, DateTime.utc(2026, 11, 2, 18, 30));
+    expect(done.zoneId, isNull);
+    expect(done.dueAt, isNull);
+
+    final located = taskFromRow({
+      'id': 't3',
+      'space_id': 's1',
+      'title': 'Loiçar',
+      'status': 'todo',
+      'created_at': '2026-11-01T10:00:00Z',
+      'completed_at': null,
+      'zone_id': 'z-k',
+      'due_at': '2026-12-03T20:00:00.000',
+    });
+    expect(located.zoneId, 'z-k');
+    expect(located.dueAt, DateTime(2026, 12, 3, 20));
   });
 
   test('sortTasks: todo, in_progress, feitas, canceladas no fim', () {
@@ -70,7 +87,46 @@ void main() {
       'space_id': 's',
       'title': 'Loiçar',
     });
+    expect(
+      createTaskPayload(
+        spaceId: 's',
+        title: 'Loiçar',
+        zoneId: 'z-k',
+        dueAt: DateTime(2026, 12, 3, 20),
+      )['zone_id'],
+      'z-k',
+    );
+    expect(updateTaskDetailsPayload(zoneId: null, dueAt: null), {
+      'zone_id': null,
+      'due_at': null,
+    });
     expect(markDonePayload(), {'status': 'done'});
+  });
+
+  test('isTaskOverdue só conta tarefas abertas com o dia já passado', () {
+    final now = DateTime(2026, 12, 4, 9);
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 3, 20)),
+        now,
+      ),
+      isTrue,
+    );
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+        now,
+      ),
+      isFalse,
+    );
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
+        now,
+      ),
+      isFalse,
+    );
+    expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
   });
 
   test('supplyFromRow e payloads de materiais', () {

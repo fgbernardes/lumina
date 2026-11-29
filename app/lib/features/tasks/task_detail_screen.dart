@@ -2,19 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../domain/models/task.dart';
+import 'task_placement.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
-import '../../domain/models/enums.dart';
-import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
 
 /// Materiais de uma tarefa: acrescentar e marcar «em falta» (vai para compras).
 class TaskDetailScreen extends ConsumerWidget {
   const TaskDetailScreen({super.key, required this.task});
   final Task task;
-
-  bool get _canEdit =>
-      task.status == TaskStatus.todo || task.status == TaskStatus.inProgress;
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final created = await showDialog<bool>(
@@ -32,9 +29,13 @@ class TaskDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
+    final list = ref.watch(tasksForSpaceProvider(task.spaceId)).value;
+    final current = [if (list != null) ...list.where((x) => x.id == task.id)];
+    final shown = current.isNotEmpty ? current.first : task;
+    final canEdit = shown.isOpen;
     return Scaffold(
-      appBar: AppBar(title: Text(task.title)),
-      floatingActionButton: _canEdit
+      appBar: AppBar(title: Text(shown.title)),
+      floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               key: const Key('supply-create'),
               onPressed: () => _add(context, ref),
@@ -42,7 +43,67 @@ class TaskDetailScreen extends ConsumerWidget {
               label: Text(t.tasksSupplyAdd),
             )
           : null,
-      body: _SupplyList(task: task, canEdit: _canEdit),
+      body: Column(
+        children: [
+          _TaskDetails(task: shown, canEdit: canEdit),
+          Expanded(
+            child: _SupplyList(task: shown, canEdit: canEdit),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TaskDetails extends ConsumerWidget {
+  const _TaskDetails({required this.task, required this.canEdit});
+  final Task task;
+  final bool canEdit;
+
+  Future<void> _save(
+    BuildContext context,
+    WidgetRef ref, {
+    String? zoneId,
+    bool setZone = false,
+    DateTime? dueAt,
+    bool clearDue = false,
+  }) async {
+    final t = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(tasksRepositoryProvider)
+          .updateDetails(
+            task.id,
+            zoneId: setZone ? zoneId : task.zoneId,
+            dueAt: clearDue
+                ? null
+                : (dueAt != null ? taskDueOn(dueAt) : task.dueAt),
+          );
+      ref.invalidate(tasksForSpaceProvider(task.spaceId));
+      ref.invalidate(myDashboardProvider(task.spaceId));
+      ref.invalidate(spaceDashboardProvider(task.spaceId));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.tasksDetailsError)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zones =
+        ref.watch(zonesForSpaceProvider(task.spaceId)).value ?? const [];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: TaskPlacementFields(
+        zones: zones,
+        zoneId: task.zoneId,
+        dueAt: task.dueAt,
+        readOnly: !canEdit,
+        onZoneId: (v) => _save(context, ref, zoneId: v, setZone: true),
+        onDueAt: (v) => _save(context, ref, dueAt: v, clearDue: v == null),
+      ),
     );
   }
 }

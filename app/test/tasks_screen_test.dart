@@ -8,22 +8,38 @@ import 'package:lumina/features/tasks/tasks_screen.dart';
 
 import 'fakes.dart';
 
-Task _task(String id, String title, TaskStatus status) => Task(
+Task _task(
+  String id,
+  String title,
+  TaskStatus status, {
+  String? zoneId,
+  DateTime? dueAt,
+}) => Task(
   id: id,
   spaceId: 's1',
   title: title,
   status: status,
   createdAt: DateTime.utc(2026, 11, 1),
   completedAt: status == TaskStatus.done ? DateTime.utc(2026, 11, 2) : null,
+  zoneId: zoneId,
+  dueAt: dueAt,
 );
 
 Future<void> _pump(
   WidgetTester tester,
   FakeTasks tasks, {
   String? space = 's1',
+  FakeFloorplan? floorplan,
 }) async {
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    scoped(localized(child: const TasksScreen()), tasks: tasks),
+    scoped(
+      localized(child: const TasksScreen()),
+      tasks: tasks,
+      floorplan: floorplan ?? FakeFloorplan(),
+    ),
   );
   if (space != null) {
     final c = ProviderScope.containerOf(
@@ -31,6 +47,7 @@ Future<void> _pump(
     );
     await c.read(currentSpaceProvider.notifier).select(space);
   }
+  await tester.pump();
   await tester.pump();
 }
 
@@ -170,5 +187,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-supplies-header')), findsOneWidget);
     expect(find.byKey(const Key('supply-create')), findsNothing);
+  });
+
+  testWidgets('mostra zona e prazo na lista', (tester) async {
+    await _pump(
+      tester,
+      FakeTasks([
+        _task(
+          't1',
+          'Loiçar',
+          TaskStatus.todo,
+          zoneId: 'z-k',
+          dueAt: DateTime(2026, 12, 3, 20),
+        ),
+      ]),
+      floorplan: FakeFloorplan(
+        plan: emptyPlan,
+        zones: [kitchenZone, livingZone],
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('task-meta-t1')), findsOneWidget);
+    expect(find.textContaining('Cozinha'), findsWidgets);
+    expect(find.textContaining('Até 3/12/2026'), findsOneWidget);
+  });
+
+  testWidgets('criar com zona mostra a zona na lista', (tester) async {
+    final tasks = FakeTasks();
+    await _pump(
+      tester,
+      tasks,
+      floorplan: FakeFloorplan(
+        plan: emptyPlan,
+        zones: [kitchenZone, livingZone],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tasks-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-title')), 'Loiçar');
+    await tester.tap(find.byKey(const Key('task-zone')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cozinha').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-create-submit')));
+    await tester.pumpAndSettle();
+    expect(tasks.tasks.single.zoneId, 'z-k');
+    expect(find.text('Loiçar'), findsOneWidget);
+    expect(find.text('Cozinha'), findsWidgets);
+  });
+
+  testWidgets('no detalhe o admin muda a zona da tarefa aberta', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([_task('t1', 'Loiçar', TaskStatus.todo)]);
+    await _pump(
+      tester,
+      tasks,
+      floorplan: FakeFloorplan(
+        plan: emptyPlan,
+        zones: [kitchenZone, livingZone],
+      ),
+    );
+    await tester.tap(find.byKey(const Key('task-tile-t1')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('task-zone')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('task-zone')));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Cozinha').last);
+    await tester.pump();
+    await tester.pump();
+    expect(tasks.tasks.single.zoneId, 'z-k');
+    expect(tasks.calls.any((c) => c.startsWith('update:t1:z-k:')), isTrue);
+  });
+
+  testWidgets('tarefa feita não deixa mudar zona nem prazo', (tester) async {
+    await _pump(
+      tester,
+      FakeTasks([_task('t2', 'Varrer', TaskStatus.done, zoneId: 'z-k')]),
+      floorplan: FakeFloorplan(plan: emptyPlan, zones: [kitchenZone]),
+    );
+    await tester.tap(find.byKey(const Key('task-tile-t2')));
+    await tester.pump();
+    await tester.pump();
+    final zone = tester.widget<DropdownButtonFormField<String?>>(
+      find.byKey(const Key('task-zone')),
+    );
+    expect(zone.onChanged, isNull);
   });
 }

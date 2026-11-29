@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../domain/models/enums.dart';
+import '../../domain/models/task.dart';
 import 'gen/app_localizations.dart';
 
 final _euros = NumberFormat.currency(
@@ -124,4 +125,26 @@ num? parseShareWeight(String raw) {
   final n = num.tryParse(s);
   if (n == null || n <= 0) return null;
   return n;
+}
+
+/// Linha da lista: zona e/ou prazo. Vazia se não houver nenhum dos dois.
+String taskDetailsLine(
+  AppLocalizations t,
+  Task task, {
+  String? zoneName,
+  DateTime? now,
+}) {
+  final parts = <String>[];
+  if (zoneName != null && zoneName.isNotEmpty) {
+    parts.add(zoneLabel(t, zoneName));
+  }
+  if (task.dueAt != null) {
+    final day = formatDay(task.dueAt!);
+    parts.add(
+      isTaskOverdue(task, now ?? DateTime.now())
+          ? t.tasksDueOverdue(day)
+          : t.tasksDueUntil(day),
+    );
+  }
+  return parts.join(' · ');
 }

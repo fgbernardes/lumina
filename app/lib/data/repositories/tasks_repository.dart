@@ -7,7 +7,13 @@ import '../../domain/models/task_supply.dart';
 /// Tarefas do espaço: tabela `tasks` (0003) mais as RPCs que já existiam.
 abstract class TasksRepository {
   Future<List<Task>> listForSpace(String spaceId);
-  Future<Task> create({required String spaceId, required String title});
+  Future<Task> create({
+    required String spaceId,
+    required String title,
+    String? zoneId,
+    DateTime? dueAt,
+  });
+  Future<void> updateDetails(String taskId, {String? zoneId, DateTime? dueAt});
   Future<void> markDone(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
@@ -26,7 +32,7 @@ class SupabaseTasksRepository implements TasksRepository {
   final SupabaseClient _client;
 
   static const _columns =
-      'id, space_id, title, status, created_at, completed_at';
+      'id, space_id, title, status, created_at, completed_at, zone_id, due_at';
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -38,14 +44,36 @@ class SupabaseTasksRepository implements TasksRepository {
   }
 
   @override
-  Future<Task> create({required String spaceId, required String title}) async {
+  Future<Task> create({
+    required String spaceId,
+    required String title,
+    String? zoneId,
+    DateTime? dueAt,
+  }) async {
     final row = await _client
         .from('tasks')
-        .insert(createTaskPayload(spaceId: spaceId, title: title))
+        .insert(
+          createTaskPayload(
+            spaceId: spaceId,
+            title: title,
+            zoneId: zoneId,
+            dueAt: dueAt,
+          ),
+        )
         .select(_columns)
         .single();
     return taskFromRow(row);
   }
+
+  @override
+  Future<void> updateDetails(
+    String taskId, {
+    String? zoneId,
+    DateTime? dueAt,
+  }) => _client
+      .from('tasks')
+      .update(updateTaskDetailsPayload(zoneId: zoneId, dueAt: dueAt))
+      .eq('id', taskId);
 
   @override
   Future<void> markDone(String taskId) =>
@@ -117,6 +145,10 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
   completedAt: row['completed_at'] == null
       ? null
       : DateTime.parse(row['completed_at'] as String),
+  zoneId: row['zone_id'] as String?,
+  dueAt: row['due_at'] == null
+      ? null
+      : DateTime.parse(row['due_at'] as String).toLocal(),
 );
 
 /// Por fazer (todo, depois in_progress, `created_at` asc), feitas
@@ -151,7 +183,19 @@ int _rank(TaskStatus status) => switch (status) {
 Map<String, dynamic> createTaskPayload({
   required String spaceId,
   required String title,
-}) => {'space_id': spaceId, 'title': title.trim()};
+  String? zoneId,
+  DateTime? dueAt,
+}) => {
+  'space_id': spaceId,
+  'title': title.trim(),
+  'zone_id': ?zoneId,
+  'due_at': ?dueAt?.toUtc().toIso8601String(),
+};
+
+Map<String, dynamic> updateTaskDetailsPayload({
+  String? zoneId,
+  DateTime? dueAt,
+}) => {'zone_id': zoneId, 'due_at': dueAt?.toUtc().toIso8601String()};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
 

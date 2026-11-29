@@ -131,8 +131,15 @@ class FakeTasks implements TasksRepository {
   }
 
   @override
-  Future<Task> create({required String spaceId, required String title}) async {
+  Future<Task> create({
+    required String spaceId,
+    required String title,
+    String? zoneId,
+    DateTime? dueAt,
+  }) async {
     calls.add('create:$spaceId:${title.trim()}');
+    if (zoneId != null) calls.add('create-zone:$zoneId');
+    if (dueAt != null) calls.add('create-due');
     if (createError != null) throw createError!;
     final task = Task(
       id: 't${tasks.length + 1}',
@@ -140,9 +147,30 @@ class FakeTasks implements TasksRepository {
       title: title.trim(),
       status: TaskStatus.todo,
       createdAt: DateTime.utc(2026, 11, 6, tasks.length),
+      zoneId: zoneId,
+      dueAt: dueAt,
     );
     tasks.add(task);
     return task;
+  }
+
+  @override
+  Future<void> updateDetails(
+    String taskId, {
+    String? zoneId,
+    DateTime? dueAt,
+  }) async {
+    calls.add(
+      'update:$taskId:${zoneId ?? ''}:${dueAt == null ? '' : dueAt.toIso8601String()}',
+    );
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(
+      zoneId: zoneId,
+      dueAt: dueAt,
+      clearZone: zoneId == null,
+      clearDue: dueAt == null,
+    );
   }
 
   @override
@@ -152,12 +180,8 @@ class FakeTasks implements TasksRepository {
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
     final old = tasks[i];
-    tasks[i] = Task(
-      id: old.id,
-      spaceId: old.spaceId,
-      title: old.title,
+    tasks[i] = old.copyWith(
       status: TaskStatus.done,
-      createdAt: old.createdAt,
       completedAt: DateTime.utc(2026, 11, 6, 12),
     );
   }

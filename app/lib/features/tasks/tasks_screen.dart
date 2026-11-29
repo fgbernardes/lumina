@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../domain/models/task.dart';
+import 'task_placement.dart';
 import '../../core/router/app_router.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../domain/models/enums.dart';
-import '../../domain/models/task.dart';
 import 'task_detail_screen.dart';
 
 /// Lista do espaço atual: criar com título e passar de `todo` a `done`.
@@ -170,6 +172,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
       return ListTile(
         key: Key('task-tile-${task.id}'),
         title: Text(task.title),
+        subtitle: _subtitle(task),
         onTap: () => _open(task),
       );
     }
@@ -183,8 +186,26 @@ class _TaskListState extends ConsumerState<_TaskList> {
         onChanged: isDone || busy ? null : (_) => _complete(task),
       ),
       title: Text(task.title),
+      subtitle: _subtitle(task),
       onTap: () => _open(task),
     );
+  }
+
+  Widget? _subtitle(Task task) {
+    final t = AppLocalizations.of(context);
+    final zones = ref.watch(zonesForSpaceProvider(widget.spaceId)).value ?? [];
+    String? name;
+    if (task.zoneId != null) {
+      for (final z in zones) {
+        if (z.id == task.zoneId) {
+          name = z.name;
+          break;
+        }
+      }
+    }
+    final line = taskDetailsLine(t, task, zoneName: name);
+    if (line.isEmpty) return null;
+    return Text(line, key: Key('task-meta-${task.id}'));
   }
 }
 
@@ -240,6 +261,8 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   final _title = TextEditingController();
   bool _busy = false;
   String? _error;
+  String? _zoneId;
+  DateTime? _dueAt;
 
   @override
   void dispose() {
@@ -257,7 +280,12 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
     try {
       await ref
           .read(tasksRepositoryProvider)
-          .create(spaceId: widget.spaceId, title: _title.text);
+          .create(
+            spaceId: widget.spaceId,
+            title: _title.text,
+            zoneId: _zoneId,
+            dueAt: _dueAt == null ? null : taskDueOn(_dueAt!),
+          );
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -276,26 +304,40 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
       title: Text(t.tasksCreateTitle),
       content: Form(
         key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const Key('task-title'),
-              controller: _title,
-              autofocus: true,
-              decoration: InputDecoration(labelText: t.tasksTitle),
-              validator: (v) =>
-                  isTaskTitleValid(v ?? '') ? null : t.tasksTitleInvalid,
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('task-title'),
+                controller: _title,
+                autofocus: true,
+                decoration: InputDecoration(labelText: t.tasksTitle),
+                validator: (v) =>
+                    isTaskTitleValid(v ?? '') ? null : t.tasksTitleInvalid,
               ),
-          ],
+              const SizedBox(height: 8),
+              TaskPlacementFields(
+                zones:
+                    ref.watch(zonesForSpaceProvider(widget.spaceId)).value ??
+                    const [],
+                zoneId: _zoneId,
+                dueAt: _dueAt,
+                onZoneId: (v) => setState(() => _zoneId = v),
+                onDueAt: (v) => setState(() => _dueAt = v),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [

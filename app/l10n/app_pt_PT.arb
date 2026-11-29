@@ -329,5 +329,26 @@
   "zoneKindStorageArea": "Arrumos",
   "zoneKindWorkspace": "Área de trabalho",
   "zoneKindOutdoor": "Exterior",
-  "zoneKindOther": "Outra"
+  "zoneKindOther": "Outra",
+  "tasksZone": "Zona",
+  "tasksDue": "Prazo",
+  "tasksNoDue": "Sem prazo",
+  "tasksDueUntil": "Até {date}",
+  "@tasksDueUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksDueOverdue": "Atrasada ({date})",
+  "@tasksDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksDetailsError": "Não deu para atualizar a tarefa.",
+  "tasksClearDue": "Limpar prazo"
 }
