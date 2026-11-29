@@ -9,9 +9,11 @@ import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/domain/models/task.dart';
 
@@ -161,6 +163,62 @@ class FakeTasks implements TasksRepository {
   }
 }
 
+class FakeShopping implements ShoppingRepository {
+  FakeShopping([List<ShoppingItem>? initial]) : items = [...?initial];
+  List<ShoppingItem> items;
+  Object? listError;
+  Object? createError;
+  Object? buyError;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<List<ShoppingItem>> listForSpace(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortShopping(items.where((i) => i.spaceId == spaceId).toList());
+  }
+
+  @override
+  Future<ShoppingItem> create({
+    required String spaceId,
+    required String name,
+  }) async {
+    calls.add('create:$spaceId:${name.trim()}');
+    if (createError != null) throw createError!;
+    final item = ShoppingItem(
+      id: 'i${items.length + 1}',
+      spaceId: spaceId,
+      name: name.trim(),
+      status: ShoppingStatus.needed,
+      createdAt: DateTime.utc(2026, 11, 29, items.length),
+    );
+    items.add(item);
+    return item;
+  }
+
+  @override
+  Future<void> markBought(String itemId) async {
+    calls.add('bought:$itemId');
+    if (buyError != null) throw buyError!;
+    final i = items.indexWhere((it) => it.id == itemId);
+    if (i < 0) return;
+    final old = items[i];
+    items[i] = ShoppingItem(
+      id: old.id,
+      spaceId: old.spaceId,
+      name: old.name,
+      status: ShoppingStatus.bought,
+      createdAt: old.createdAt,
+      quantity: old.quantity,
+      unit: old.unit,
+      sourceTaskId: old.sourceTaskId,
+      boughtAt: DateTime.utc(2026, 11, 29, 12),
+    );
+  }
+}
+
 Widget localized({required Widget child}) => MaterialApp(
   locale: const Locale('pt', 'PT'),
   supportedLocales: AppLocalizations.supportedLocales,
@@ -180,6 +238,7 @@ Widget scoped(
   CurrentSpaceStore? store,
   RpcClient? rpc,
   TasksRepository? tasks,
+  ShoppingRepository? shopping,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -191,6 +250,7 @@ Widget scoped(
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuth()),
     mySpacesRepositoryProvider.overrideWithValue(spaces ?? FakeSpaces()),
     tasksRepositoryProvider.overrideWithValue(tasks ?? FakeTasks()),
+    shoppingRepositoryProvider.overrideWithValue(shopping ?? FakeShopping()),
   ],
   child: child,
 );

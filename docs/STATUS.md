@@ -137,3 +137,15 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 - Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
 - Redirect URLs no Supabase Lumina dev: o MCP não altera a config de Auth. Falta o Filipe pôr no painel (Authentication > URL Configuration) o Site URL `com.culturagratis.lumina://login-callback` (para deixar de apontar para localhost:3000) e o mesmo URI em Additional Redirect URLs. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
+
+## Plano de incrementos da Fase 1 (2026-11-29)
+- Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
+- Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
+- Ordem: compras (F1-A), materiais da tarefa (F1-B), despesas (F1-C), membros e convites (F1-D), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+
+## Branch `feat/shopping-list` (lista de compras)
+- `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
+- Sem migração nova. A app faz `select` / `insert` / `update` em `shopping_items`, sob RLS. O trigger `shopping_bought` preenche `bought_at` e `bought_by` ao passar a `bought`. Se o item veio de um material da tarefa, o trigger `shopping_bought_sync` limpa `is_missing`.
+- Criar pede só o nome (1–80, validado na app antes da rede) via FAB; a quantidade fica 1 por defeito. Marcar comprado é a checkbox em Por comprar; comprados ficam só de leitura. A UI não cancela. Os materiais da tarefa (ligação completa) ficam no incremento F1-B.
+- O painel ganha um atalho para `/shopping`.
+- Texto novo em `l10n/app_pt_PT.arb`. Sem retry automático do Riverpod.

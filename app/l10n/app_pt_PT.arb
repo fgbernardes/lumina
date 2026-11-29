@@ -151,5 +151,16 @@
   "tasksCompleteError": "Não deu para marcar a tarefa como feita.",
   "tasksSectionTodo": "Por fazer",
   "tasksSectionDone": "Feitas",
-  "tasksSectionCancelled": "Canceladas"
+  "tasksSectionCancelled": "Canceladas",
+  "shoppingEmpty": "Ainda não há nada para comprar. Acrescenta o primeiro item.",
+  "shoppingLoadError": "Não deu para carregar a lista de compras.",
+  "shoppingCreate": "Novo item",
+  "shoppingCreateTitle": "Novo item",
+  "shoppingName": "Nome",
+  "shoppingNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
+  "shoppingCreateError": "Não deu para acrescentar o item.",
+  "shoppingBuyError": "Não deu para marcar o item como comprado.",
+  "shoppingSectionNeeded": "Por comprar",
+  "shoppingSectionBought": "Comprados",
+  "shoppingSectionCancelled": "Cancelados"
 }

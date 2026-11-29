@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/env.dart';
 import '../../domain/models/dashboard.dart';
 import '../../domain/models/space.dart';
+import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
 import '../supabase_client.dart';
 import 'auth_repository.dart';
@@ -11,6 +12,7 @@ import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
 import 'luma_repository.dart';
 import 'my_spaces_repository.dart';
+import 'shopping_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
 
@@ -89,6 +91,9 @@ final spacesRepositoryProvider = Provider(
 final tasksRepositoryProvider = Provider<TasksRepository>(
   (ref) => SupabaseTasksRepository(ref.watch(supabaseClientProvider)),
 );
+final shoppingRepositoryProvider = Provider<ShoppingRepository>(
+  (ref) => SupabaseShoppingRepository(ref.watch(supabaseClientProvider)),
+);
 final expensesRepositoryProvider = Provider(
   (ref) => ExpensesRepository(ref.watch(rpcClientProvider)),
 );
@@ -121,5 +126,14 @@ final tasksForSpaceProvider = FutureProvider.autoDispose
     .family<List<Task>, String>(
       (ref, spaceId) =>
           ref.watch(tasksRepositoryProvider).listForSpace(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Lista de compras do espaço. Sem retry automático: o ecrã tem
+/// "Tentar outra vez" e puxar para atualizar.
+final shoppingForSpaceProvider = FutureProvider.autoDispose
+    .family<List<ShoppingItem>, String>(
+      (ref, spaceId) =>
+          ref.watch(shoppingRepositoryProvider).listForSpace(spaceId),
       retry: (_, _) => null,
     );
