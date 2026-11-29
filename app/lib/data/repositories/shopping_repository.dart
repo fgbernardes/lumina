@@ -108,11 +108,11 @@ Map<String, dynamic> createShoppingPayload({
   required String spaceId,
   required String name,
   String? addedBy,
-}) => {
-  'space_id': spaceId,
-  'name': name.trim(),
-  if (addedBy != null) 'added_by': addedBy,
-};
+}) {
+  final payload = <String, dynamic>{'space_id': spaceId, 'name': name.trim()};
+  if (addedBy != null) payload['added_by'] = addedBy;
+  return payload;
+}
 
 Map<String, dynamic> markBoughtPayload() => {'status': 'bought'};
 
