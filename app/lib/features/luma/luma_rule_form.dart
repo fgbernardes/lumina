@@ -20,6 +20,7 @@ Future<void> showLumaRuleForm(
 }) async {
   await showDialog<void>(
     context: context,
+    barrierDismissible: false,
     builder: (_) =>
         LumaRuleFormDialog(spaceId: spaceId, members: members, rule: rule),
   );
@@ -172,170 +173,177 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
         ref.watch(zonesForSpaceProvider(widget.spaceId)).value ??
         const <Zone>[];
     final issue = _issueText(t);
-    return AlertDialog(
-      title: Text(widget.rule == null ? t.lumaAddRule : t.lumaEditRule),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                key: const Key('luma-rule-title'),
-                controller: _title,
-                enabled: !_busy,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: t.lumaRuleTitle),
-              ),
-              TextField(
-                key: const Key('luma-rule-points'),
-                controller: _points,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: t.lumaRulePoints),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<Recurrence>(
-                key: const Key('luma-rule-recurrence'),
-                // O valor tem de mudar depois de escolher a repetição.
-                // ignore: deprecated_member_use
-                value: _recurrence,
-                decoration: InputDecoration(labelText: t.lumaRuleRecurrence),
-                items: [
-                  for (final r in Recurrence.values)
-                    DropdownMenuItem(
-                      value: r,
-                      child: Text(recurrenceLabel(t, r)),
-                    ),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) {
-                        if (v != null) setState(() => _recurrence = v);
-                      },
-              ),
-              if (_recurrence == Recurrence.weekly)
-                DropdownButtonFormField<int>(
-                  key: const Key('luma-rule-weekday'),
-                  // O valor tem de mudar depois de escolher o dia.
-                  // ignore: deprecated_member_use
-                  value: _weekday,
-                  decoration: InputDecoration(labelText: t.lumaWeekday),
-                  items: [
-                    for (var d = 1; d <= 7; d++)
-                      DropdownMenuItem(
-                        value: d,
-                        child: Text(weekdayLabel(t, d)),
-                      ),
-                  ],
-                  onChanged: _busy ? null : (v) => setState(() => _weekday = v),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(widget.rule == null ? t.lumaAddRule : t.lumaEditRule),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('luma-rule-title'),
+                  controller: _title,
+                  enabled: !_busy,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(labelText: t.lumaRuleTitle),
                 ),
-              const SizedBox(height: 12),
-              Text(t.lumaRuleMode),
-              const SizedBox(height: 8),
-              SegmentedButton<AssignmentMode>(
-                segments: [
-                  ButtonSegment(
-                    value: AssignmentMode.fixed,
-                    label: Text(t.lumaModeFixed),
-                  ),
-                  ButtonSegment(
-                    value: AssignmentMode.rotation,
-                    label: Text(t.lumaModeRotation),
-                  ),
-                ],
-                selected: {_mode},
-                onSelectionChanged: _busy
-                    ? null
-                    : (s) => setState(() => _mode = s.first),
-              ),
-              if (_mode == AssignmentMode.fixed)
-                DropdownButtonFormField<String>(
-                  key: const Key('luma-rule-fixed'),
-                  // O valor tem de mudar depois de escolher a pessoa.
+                TextField(
+                  key: const Key('luma-rule-points'),
+                  controller: _points,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(labelText: t.lumaRulePoints),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<Recurrence>(
+                  key: const Key('luma-rule-recurrence'),
+                  // O valor tem de mudar depois de escolher a repetição.
                   // ignore: deprecated_member_use
-                  value: _fixedUserId,
-                  decoration: InputDecoration(labelText: t.lumaRuleFixedUser),
+                  value: _recurrence,
+                  decoration: InputDecoration(labelText: t.lumaRuleRecurrence),
                   items: [
-                    for (final m in widget.members)
+                    for (final r in Recurrence.values)
                       DropdownMenuItem(
-                        value: m.userId,
-                        child: Text(m.displayName),
+                        value: r,
+                        child: Text(recurrenceLabel(t, r)),
                       ),
                   ],
                   onChanged: _busy
                       ? null
-                      : (v) => setState(() => _fixedUserId = v),
-                )
-              else ...[
-                const SizedBox(height: 8),
-                Text(t.lumaRuleRotation),
-                for (final m in widget.members)
-                  CheckboxListTile(
-                    key: Key('luma-rule-rot-${m.userId}'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(m.displayName),
-                    value: _rotation.contains(m.userId),
+                      : (v) {
+                          if (v != null) setState(() => _recurrence = v);
+                        },
+                ),
+                if (_recurrence == Recurrence.weekly)
+                  DropdownButtonFormField<int>(
+                    key: const Key('luma-rule-weekday'),
+                    // O valor tem de mudar depois de escolher o dia.
+                    // ignore: deprecated_member_use
+                    value: _weekday,
+                    decoration: InputDecoration(labelText: t.lumaWeekday),
+                    items: [
+                      for (var d = 1; d <= 7; d++)
+                        DropdownMenuItem(
+                          value: d,
+                          child: Text(weekdayLabel(t, d)),
+                        ),
+                    ],
                     onChanged: _busy
                         ? null
-                        : (v) => _toggleRotation(m.userId, v ?? false),
+                        : (v) => setState(() => _weekday = v),
+                  ),
+                const SizedBox(height: 12),
+                Text(t.lumaRuleMode),
+                const SizedBox(height: 8),
+                SegmentedButton<AssignmentMode>(
+                  segments: [
+                    ButtonSegment(
+                      value: AssignmentMode.fixed,
+                      label: Text(t.lumaModeFixed),
+                    ),
+                    ButtonSegment(
+                      value: AssignmentMode.rotation,
+                      label: Text(t.lumaModeRotation),
+                    ),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (s) => setState(() => _mode = s.first),
+                ),
+                if (_mode == AssignmentMode.fixed)
+                  DropdownButtonFormField<String>(
+                    key: const Key('luma-rule-fixed'),
+                    // O valor tem de mudar depois de escolher a pessoa.
+                    // ignore: deprecated_member_use
+                    value: _fixedUserId,
+                    decoration: InputDecoration(labelText: t.lumaRuleFixedUser),
+                    items: [
+                      for (final m in widget.members)
+                        DropdownMenuItem(
+                          value: m.userId,
+                          child: Text(m.displayName),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _fixedUserId = v),
+                  )
+                else ...[
+                  const SizedBox(height: 8),
+                  Text(t.lumaRuleRotation),
+                  for (final m in widget.members)
+                    CheckboxListTile(
+                      key: Key('luma-rule-rot-${m.userId}'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(m.displayName),
+                      value: _rotation.contains(m.userId),
+                      onChanged: _busy
+                          ? null
+                          : (v) => _toggleRotation(m.userId, v ?? false),
+                    ),
+                ],
+                if (zones.isNotEmpty)
+                  DropdownButtonFormField<String?>(
+                    key: const Key('luma-rule-zone'),
+                    // O valor tem de mudar depois de escolher a zona.
+                    // ignore: deprecated_member_use
+                    value: _zoneId,
+                    decoration: InputDecoration(labelText: t.tasksZone),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t.dashNoZone),
+                      ),
+                      for (final z in zones)
+                        DropdownMenuItem<String?>(
+                          value: z.id,
+                          child: Text(zoneLabel(t, z.name)),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _zoneId = v),
+                  ),
+                SwitchListTile(
+                  key: const Key('luma-rule-active'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.lumaRuleActive),
+                  value: _active,
+                  onChanged: _busy ? null : (v) => setState(() => _active = v),
+                ),
+                if (issue.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      issue,
+                      key: const Key('luma-rule-issue'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ),
               ],
-              if (zones.isNotEmpty)
-                DropdownButtonFormField<String?>(
-                  key: const Key('luma-rule-zone'),
-                  // O valor tem de mudar depois de escolher a zona.
-                  // ignore: deprecated_member_use
-                  value: _zoneId,
-                  decoration: InputDecoration(labelText: t.tasksZone),
-                  items: [
-                    DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text(t.dashNoZone),
-                    ),
-                    for (final z in zones)
-                      DropdownMenuItem<String?>(
-                        value: z.id,
-                        child: Text(zoneLabel(t, z.name)),
-                      ),
-                  ],
-                  onChanged: _busy ? null : (v) => setState(() => _zoneId = v),
-                ),
-              SwitchListTile(
-                key: const Key('luma-rule-active'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(t.lumaRuleActive),
-                value: _active,
-                onChanged: _busy ? null : (v) => setState(() => _active = v),
-              ),
-              if (issue.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    issue,
-                    key: const Key('luma-rule-issue'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: Text(t.lumaCancel),
+          ),
+          FilledButton(
+            key: const Key('luma-rule-save'),
+            onPressed: _busy ? null : _save,
+            child: Text(t.lumaRuleSave),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: Text(t.lumaCancel),
-        ),
-        FilledButton(
-          key: const Key('luma-rule-save'),
-          onPressed: _busy ? null : _save,
-          child: Text(t.lumaRuleSave),
-        ),
-      ],
     );
   }
 }

@@ -143,6 +143,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 - Atalhos no painel: planta, membros, despesas, tarefas, compras, Luma e privacidade já estão.
 - Nas tarefas: zona, prazo, reabrir, verificação e pontos já estão. Cancelar na UI, `in_progress` e realtime continuam de fora.
+- Correção de 2026-11-29 (`feat/fix-deeplink-dialogs`): o handler nativo de links do Flutter fica desligado no Android e no iOS, para não competir com o `app_links`. As janelas que gravam não fecham por toque fora nem pelo botão de voltar enquanto o pedido está a decorrer.
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).
 

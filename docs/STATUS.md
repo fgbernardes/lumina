@@ -219,3 +219,8 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Reabrir põe a tarefa de novo em `todo`. Só quem a pode editar (admin, quem criou, ou o responsável). Se já estava confirmada, o trigger `reset_verification` estorna os pontos e limpa a confirmação.
 - Sem migração nova. O select de `tasks` passa a trazer `points`, `executed_by`, `verified_at`, `created_by` e `assignee_id`. Reabrir é `update` de `status` sob RLS. Confirmar só pela RPC.
 - Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/fix-deeplink-dialogs` (links e janelas de gravação)
+- Branch a partir de `feat/task-verify` (`f7f84ac`). Correção pedida por uma revisão estática, não uma feature nova.
+- Android e iOS passam a desligar o tratamento nativo de links do Flutter (`flutter_deeplinking_enabled` / `FlutterDeepLinkingEnabled` = false). Desde o Flutter 3.27 esse tratamento vem ligado e entra em conflito com o `app_links`, que é quem entrega a confirmação de email e o convite ao Supabase. Não substitui um teste com um email real no telemóvel.
+- Enquanto uma janela grava (compras, tarefas, materiais, despesas, acertos, espaços, convite, zona, regra da Luma), não fecha por toque fora nem pelo botão de voltar. O botão de cancelar continua, mas só antes ou depois da gravação. Assim a lista não fica desatualizada se a gravação acabar depois de a janela ter sido fechada.

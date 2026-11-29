@@ -24,6 +24,7 @@ class ExpensesScreen extends ConsumerWidget {
   ) async {
     final created = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => _CreateExpenseDialog(spaceId: spaceId),
     );
     if (created == true) {
@@ -41,6 +42,7 @@ class ExpensesScreen extends ConsumerWidget {
   ) async {
     final created = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => _CreateSettlementDialog(spaceId: spaceId),
     );
     if (created == true) {
@@ -392,157 +394,167 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
     final membersAsync = ref.watch(
       spaceMembersForSpaceProvider(widget.spaceId),
     );
-    return AlertDialog(
-      title: Text(t.expensesCreateTitle),
-      content: SizedBox(
-        width: 420,
-        child: membersAsync.when(
-          loading: () => const SizedBox(
-            height: 80,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (_, _) => _Message(
-            text: t.expensesMembersError,
-            action: t.retry,
-            onAction: () =>
-                ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
-          ),
-          data: (members) {
-            _ensureMembers(members, myId);
-            return Form(
-              key: _form,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      key: const Key('expenses-title'),
-                      controller: _title,
-                      autofocus: true,
-                      decoration: InputDecoration(labelText: t.expensesTitle),
-                      validator: (v) => isExpenseTitleValid(v ?? '')
-                          ? null
-                          : t.expensesTitleInvalid,
-                    ),
-                    TextFormField(
-                      key: const Key('expenses-amount'),
-                      controller: _amount,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.expensesCreateTitle),
+        content: SizedBox(
+          width: 420,
+          child: membersAsync.when(
+            loading: () => const SizedBox(
+              height: 80,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => _Message(
+              text: t.expensesMembersError,
+              action: t.retry,
+              onAction: () =>
+                  ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
+            ),
+            data: (members) {
+              _ensureMembers(members, myId);
+              return Form(
+                key: _form,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        key: const Key('expenses-title'),
+                        controller: _title,
+                        autofocus: true,
+                        decoration: InputDecoration(labelText: t.expensesTitle),
+                        validator: (v) => isExpenseTitleValid(v ?? '')
+                            ? null
+                            : t.expensesTitleInvalid,
                       ),
-                      decoration: InputDecoration(labelText: t.expensesAmount),
-                      validator: (v) => parseEurosToCents(v ?? '') != null
-                          ? null
-                          : t.expensesAmountInvalid,
-                    ),
-                    ListTile(
-                      key: const Key('expenses-spent-at'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(t.expensesSpentAt),
-                      subtitle: Text(formatDay(_spentAt)),
-                      onTap: _busy ? null : _pickDate,
-                    ),
-                    DropdownButtonFormField<String>(
-                      key: const Key('expenses-paid-by'),
-                      // ignore: deprecated_member_use
-                      value: _paidBy,
-                      decoration: InputDecoration(labelText: t.expensesPaidBy),
-                      items: [
-                        for (final m in members)
-                          DropdownMenuItem(
-                            value: m.userId,
-                            child: Text(
-                              m.userId == myId
-                                  ? t.dashMemberYou(
-                                      memberDisplayName(m, t.dashUnknownMember),
-                                    )
-                                  : memberDisplayName(m, t.dashUnknownMember),
+                      TextFormField(
+                        key: const Key('expenses-amount'),
+                        controller: _amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: t.expensesAmount,
+                        ),
+                        validator: (v) => parseEurosToCents(v ?? '') != null
+                            ? null
+                            : t.expensesAmountInvalid,
+                      ),
+                      ListTile(
+                        key: const Key('expenses-spent-at'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t.expensesSpentAt),
+                        subtitle: Text(formatDay(_spentAt)),
+                        onTap: _busy ? null : _pickDate,
+                      ),
+                      DropdownButtonFormField<String>(
+                        key: const Key('expenses-paid-by'),
+                        // ignore: deprecated_member_use
+                        value: _paidBy,
+                        decoration: InputDecoration(
+                          labelText: t.expensesPaidBy,
+                        ),
+                        items: [
+                          for (final m in members)
+                            DropdownMenuItem(
+                              value: m.userId,
+                              child: Text(
+                                m.userId == myId
+                                    ? t.dashMemberYou(
+                                        memberDisplayName(
+                                          m,
+                                          t.dashUnknownMember,
+                                        ),
+                                      )
+                                    : memberDisplayName(m, t.dashUnknownMember),
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (v) => setState(() => _paidBy = v),
-                    ),
-                    DropdownButtonFormField<SplitMethod>(
-                      key: const Key('expenses-split'),
-                      initialValue: _split,
-                      decoration: InputDecoration(labelText: t.expensesSplit),
-                      items: [
-                        DropdownMenuItem(
-                          value: SplitMethod.equal,
-                          child: Text(t.expensesSplitEqual),
-                        ),
-                        DropdownMenuItem(
-                          value: SplitMethod.shares,
-                          child: Text(t.expensesSplitShares),
-                        ),
-                        DropdownMenuItem(
-                          value: SplitMethod.exact,
-                          child: Text(t.expensesSplitExact),
-                        ),
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (v) {
-                              if (v != null) setState(() => _split = v);
-                            },
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t.expensesParticipants,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    for (final m in members)
-                      _ParticipantRow(
-                        member: m,
-                        myId: myId,
-                        selected: _selected.contains(m.userId),
-                        split: _split,
-                        weight: _ctrl(_weights, m.userId, '1'),
-                        exact: _ctrl(_exacts, m.userId, ''),
+                        ],
                         onChanged: _busy
                             ? null
-                            : (v) => setState(() {
-                                if (v) {
-                                  _selected.add(m.userId);
-                                } else {
-                                  _selected.remove(m.userId);
-                                }
-                              }),
+                            : (v) => setState(() => _paidBy = v),
                       ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _error!,
-                          key: const Key('expenses-create-error'),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                      DropdownButtonFormField<SplitMethod>(
+                        key: const Key('expenses-split'),
+                        initialValue: _split,
+                        decoration: InputDecoration(labelText: t.expensesSplit),
+                        items: [
+                          DropdownMenuItem(
+                            value: SplitMethod.equal,
+                            child: Text(t.expensesSplitEqual),
+                          ),
+                          DropdownMenuItem(
+                            value: SplitMethod.shares,
+                            child: Text(t.expensesSplitShares),
+                          ),
+                          DropdownMenuItem(
+                            value: SplitMethod.exact,
+                            child: Text(t.expensesSplitExact),
+                          ),
+                        ],
+                        onChanged: _busy
+                            ? null
+                            : (v) {
+                                if (v != null) setState(() => _split = v);
+                              },
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        t.expensesParticipants,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      for (final m in members)
+                        _ParticipantRow(
+                          member: m,
+                          myId: myId,
+                          selected: _selected.contains(m.userId),
+                          split: _split,
+                          weight: _ctrl(_weights, m.userId, '1'),
+                          exact: _ctrl(_exacts, m.userId, ''),
+                          onChanged: _busy
+                              ? null
+                              : (v) => setState(() {
+                                  if (v) {
+                                    _selected.add(m.userId);
+                                  } else {
+                                    _selected.remove(m.userId);
+                                  }
+                                }),
+                        ),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            _error!,
+                            key: const Key('expenses-create-error'),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('expenses-create-submit'),
+            onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
+                ? null
+                : _submit,
+            child: Text(t.create),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('expenses-create-submit'),
-          onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
-              ? null
-              : _submit,
-          child: Text(t.create),
-        ),
-      ],
     );
   }
 }
@@ -809,93 +821,100 @@ class _CreateSettlementDialogState
       spaceMembersForSpaceProvider(widget.spaceId),
     );
     final balance = ref.watch(myBalanceProvider(widget.spaceId)).value;
-    return AlertDialog(
-      title: Text(t.expensesSettleTitle),
-      content: SizedBox(
-        width: 420,
-        child: membersAsync.when(
-          loading: () => const SizedBox(
-            height: 80,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (_, _) => _Message(
-            text: t.expensesMembersError,
-            action: t.retry,
-            onAction: () =>
-                ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
-          ),
-          data: (members) {
-            _ensureDefaults(members, myId, balance);
-            return Form(
-              key: _form,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      key: const Key('expenses-settle-from'),
-                      // ignore: deprecated_member_use
-                      value: _from,
-                      decoration: InputDecoration(
-                        labelText: t.expensesSettleFrom,
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.expensesSettleTitle),
+        content: SizedBox(
+          width: 420,
+          child: membersAsync.when(
+            loading: () => const SizedBox(
+              height: 80,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => _Message(
+              text: t.expensesMembersError,
+              action: t.retry,
+              onAction: () =>
+                  ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
+            ),
+            data: (members) {
+              _ensureDefaults(members, myId, balance);
+              return Form(
+                key: _form,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        key: const Key('expenses-settle-from'),
+                        // ignore: deprecated_member_use
+                        value: _from,
+                        decoration: InputDecoration(
+                          labelText: t.expensesSettleFrom,
+                        ),
+                        items: _items(t, members, myId),
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(() => _from = v),
                       ),
-                      items: _items(t, members, myId),
-                      onChanged: _busy
-                          ? null
-                          : (v) => setState(() => _from = v),
-                    ),
-                    DropdownButtonFormField<String>(
-                      key: const Key('expenses-settle-to'),
-                      // ignore: deprecated_member_use
-                      value: _to,
-                      decoration: InputDecoration(
-                        labelText: t.expensesSettleTo,
+                      DropdownButtonFormField<String>(
+                        key: const Key('expenses-settle-to'),
+                        // ignore: deprecated_member_use
+                        value: _to,
+                        decoration: InputDecoration(
+                          labelText: t.expensesSettleTo,
+                        ),
+                        items: _items(t, members, myId),
+                        onChanged: _busy
+                            ? null
+                            : (v) => setState(() => _to = v),
                       ),
-                      items: _items(t, members, myId),
-                      onChanged: _busy ? null : (v) => setState(() => _to = v),
-                    ),
-                    TextFormField(
-                      key: const Key('expenses-settle-amount'),
-                      controller: _amount,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                      TextFormField(
+                        key: const Key('expenses-settle-amount'),
+                        controller: _amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: t.expensesAmount,
+                        ),
+                        validator: (v) => parseEurosToCents(v ?? '') != null
+                            ? null
+                            : t.expensesAmountInvalid,
                       ),
-                      decoration: InputDecoration(labelText: t.expensesAmount),
-                      validator: (v) => parseEurosToCents(v ?? '') != null
-                          ? null
-                          : t.expensesAmountInvalid,
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _error!,
-                          key: const Key('expenses-settle-error'),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            _error!,
+                            key: const Key('expenses-settle-error'),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('expenses-settle-submit'),
+            onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
+                ? null
+                : () => _submit(membersAsync.value ?? const <SpaceMember>[]),
+            child: Text(t.expensesSettle),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('expenses-settle-submit'),
-          onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
-              ? null
-              : () => _submit(membersAsync.value ?? const <SpaceMember>[]),
-          child: Text(t.expensesSettle),
-        ),
-      ],
     );
   }
 }

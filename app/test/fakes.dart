@@ -285,6 +285,7 @@ class FakeShopping implements ShoppingRepository {
   Object? createError;
   Object? buyError;
   Completer<void>? gate;
+  Completer<void>? createGate;
   final calls = <String>[];
 
   @override
@@ -301,6 +302,7 @@ class FakeShopping implements ShoppingRepository {
     required String name,
   }) async {
     calls.add('create:$spaceId:${name.trim()}');
+    if (createGate != null) await createGate!.future;
     if (createError != null) throw createError!;
     final item = ShoppingItem(
       id: 'i${items.length + 1}',

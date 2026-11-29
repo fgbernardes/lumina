@@ -428,6 +428,7 @@ Future<void> _editZoneDialog(
   );
   await showDialog<void>(
     context: context,
+    barrierDismissible: false,
     builder: (ctx) => _ZoneDialog(
       plan: plan,
       existing: existing,
@@ -598,117 +599,120 @@ class _ZoneDialogState extends State<_ZoneDialog> {
         : widget.readOnly
         ? zoneLabel(t, widget.initial.name)
         : t.floorplanEdit;
-    return AlertDialog(
-      title: Text(title),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: const Key('floorplan-zone-name'),
-              controller: _name,
-              enabled: !widget.readOnly,
-              decoration: InputDecoration(labelText: t.floorplanZoneName),
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 8),
-            DropdownMenu<ZoneKind>(
-              key: const Key('floorplan-zone-kind'),
-              enabled: !widget.readOnly,
-              initialSelection: _kind,
-              label: Text(t.floorplanZoneKind),
-              onSelected: widget.readOnly
-                  ? null
-                  : (v) {
-                      if (v != null) setState(() => _kind = v);
-                    },
-              dropdownMenuEntries: [
-                for (final k in ZoneKind.values)
-                  DropdownMenuEntry(value: k, label: zoneKindLabel(t, k)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('floorplan-zone-x'),
-                    controller: _x,
-                    enabled: !widget.readOnly,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: t.floorplanZoneX),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    key: const Key('floorplan-zone-y'),
-                    controller: _y,
-                    enabled: !widget.readOnly,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: t.floorplanZoneY),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('floorplan-zone-width'),
-                    controller: _width,
-                    enabled: !widget.readOnly,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: t.floorplanZoneWidth,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    key: const Key('floorplan-zone-height'),
-                    controller: _height,
-                    enabled: !widget.readOnly,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: t.floorplanZoneHeight,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                key: const Key('floorplan-zone-error'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('floorplan-zone-name'),
+                controller: _name,
+                enabled: !widget.readOnly,
+                decoration: InputDecoration(labelText: t.floorplanZoneName),
+                textInputAction: TextInputAction.next,
               ),
+              const SizedBox(height: 8),
+              DropdownMenu<ZoneKind>(
+                key: const Key('floorplan-zone-kind'),
+                enabled: !widget.readOnly,
+                initialSelection: _kind,
+                label: Text(t.floorplanZoneKind),
+                onSelected: widget.readOnly
+                    ? null
+                    : (v) {
+                        if (v != null) setState(() => _kind = v);
+                      },
+                dropdownMenuEntries: [
+                  for (final k in ZoneKind.values)
+                    DropdownMenuEntry(value: k, label: zoneKindLabel(t, k)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-x'),
+                      controller: _x,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: t.floorplanZoneX),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-y'),
+                      controller: _y,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: t.floorplanZoneY),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-width'),
+                      controller: _width,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: t.floorplanZoneWidth,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-height'),
+                      controller: _height,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: t.floorplanZoneHeight,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  key: const Key('floorplan-zone-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-      actions: [
-        if (!widget.isNew && !widget.readOnly && widget.onDelete != null)
+        actions: [
+          if (!widget.isNew && !widget.readOnly && widget.onDelete != null)
+            TextButton(
+              key: const Key('floorplan-zone-delete'),
+              onPressed: _busy ? null : _delete,
+              child: Text(t.floorplanZoneDelete),
+            ),
           TextButton(
-            key: const Key('floorplan-zone-delete'),
-            onPressed: _busy ? null : _delete,
-            child: Text(t.floorplanZoneDelete),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.close),
           ),
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.close),
-        ),
-        if (!widget.readOnly)
-          FilledButton(
-            key: const Key('floorplan-zone-save'),
-            onPressed: _busy ? null : _save,
-            child: Text(t.floorplanZoneSave),
-          ),
-      ],
+          if (!widget.readOnly)
+            FilledButton(
+              key: const Key('floorplan-zone-save'),
+              onPressed: _busy ? null : _save,
+              child: Text(t.floorplanZoneSave),
+            ),
+        ],
+      ),
     );
   }
 }

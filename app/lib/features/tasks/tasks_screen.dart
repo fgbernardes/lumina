@@ -23,6 +23,7 @@ class TasksScreen extends ConsumerWidget {
   ) async {
     final created = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => _CreateTaskDialog(spaceId: spaceId),
     );
     if (created == true) ref.invalidate(tasksForSpaceProvider(spaceId));
@@ -300,57 +301,60 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.tasksCreateTitle),
-      content: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                key: const Key('task-title'),
-                controller: _title,
-                autofocus: true,
-                decoration: InputDecoration(labelText: t.tasksTitle),
-                validator: (v) =>
-                    isTaskTitleValid(v ?? '') ? null : t.tasksTitleInvalid,
-              ),
-              const SizedBox(height: 8),
-              TaskPlacementFields(
-                zones:
-                    ref.watch(zonesForSpaceProvider(widget.spaceId)).value ??
-                    const [],
-                zoneId: _zoneId,
-                dueAt: _dueAt,
-                onZoneId: (v) => setState(() => _zoneId = v),
-                onDueAt: (v) => setState(() => _dueAt = v),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.tasksCreateTitle),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  key: const Key('task-title'),
+                  controller: _title,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: t.tasksTitle),
+                  validator: (v) =>
+                      isTaskTitleValid(v ?? '') ? null : t.tasksTitleInvalid,
+                ),
+                const SizedBox(height: 8),
+                TaskPlacementFields(
+                  zones:
+                      ref.watch(zonesForSpaceProvider(widget.spaceId)).value ??
+                      const [],
+                  zoneId: _zoneId,
+                  dueAt: _dueAt,
+                  onZoneId: (v) => setState(() => _zoneId = v),
+                  onDueAt: (v) => setState(() => _dueAt = v),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('task-create-submit'),
+            onPressed: _busy ? null : _submit,
+            child: Text(t.create),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('task-create-submit'),
-          onPressed: _busy ? null : _submit,
-          child: Text(t.create),
-        ),
-      ],
     );
   }
 }

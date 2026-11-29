@@ -35,6 +35,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- app_links entrega o link ao Supabase. O handler nativo do Flutter entra em conflito. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>

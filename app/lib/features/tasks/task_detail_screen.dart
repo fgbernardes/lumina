@@ -18,6 +18,7 @@ class TaskDetailScreen extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final created = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => _CreateSupplyDialog(task: task),
     );
     if (created == true) {
@@ -265,50 +266,56 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.tasksSupplyAddTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const Key('supply-name'),
-              controller: _name,
-              autofocus: true,
-              decoration: InputDecoration(labelText: t.tasksSupplyName),
-              validator: (v) =>
-                  isSupplyNameValid(v ?? '') ? null : t.tasksSupplyNameInvalid,
-            ),
-            SwitchListTile(
-              key: const Key('supply-missing-new'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.tasksSupplyMissing),
-              value: _missing,
-              onChanged: _busy ? null : (v) => setState(() => _missing = v),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.tasksSupplyAddTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('supply-name'),
+                controller: _name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: t.tasksSupplyName),
+                validator: (v) => isSupplyNameValid(v ?? '')
+                    ? null
+                    : t.tasksSupplyNameInvalid,
               ),
-          ],
+              SwitchListTile(
+                key: const Key('supply-missing-new'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(t.tasksSupplyMissing),
+                value: _missing,
+                onChanged: _busy ? null : (v) => setState(() => _missing = v),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('supply-create-submit'),
+            onPressed: _busy ? null : _submit,
+            child: Text(t.create),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('supply-create-submit'),
-          onPressed: _busy ? null : _submit,
-          child: Text(t.create),
-        ),
-      ],
     );
   }
 }

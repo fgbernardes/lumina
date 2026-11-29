@@ -20,6 +20,7 @@ class ShoppingScreen extends ConsumerWidget {
   ) async {
     final created = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => _CreateItemDialog(spaceId: spaceId),
     );
     if (created == true) {
@@ -274,43 +275,48 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.shoppingCreateTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const Key('shopping-name'),
-              controller: _name,
-              autofocus: true,
-              decoration: InputDecoration(labelText: t.shoppingName),
-              validator: (v) =>
-                  isShoppingNameValid(v ?? '') ? null : t.shoppingNameInvalid,
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.shoppingCreateTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('shopping-name'),
+                controller: _name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: t.shoppingName),
+                validator: (v) =>
+                    isShoppingNameValid(v ?? '') ? null : t.shoppingNameInvalid,
               ),
-          ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('shopping-create-submit'),
+            onPressed: _busy ? null : _submit,
+            child: Text(t.create),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('shopping-create-submit'),
-          onPressed: _busy ? null : _submit,
-          child: Text(t.create),
-        ),
-      ],
     );
   }
 }

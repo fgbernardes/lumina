@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,6 +94,31 @@ void main() {
     expect(shopping.calls, contains('create:s1:Leite'));
     expect(find.text('Leite'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('tocar fora durante a gravação não fecha a janela', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final shopping = FakeShopping()..createGate = gate;
+    await _pump(tester, shopping);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shopping-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('shopping-name')), 'Leite');
+    await tester.tap(find.byKey(const Key('shopping-create-submit')));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Leite'), findsOneWidget);
   });
 
   testWidgets('concluir chama markBought com o id', (tester) async {
