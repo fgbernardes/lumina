@@ -7,6 +7,7 @@ import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/floorplan.dart';
+import '../../domain/models/luma.dart';
 import '../../domain/models/settlement.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
@@ -118,6 +119,12 @@ final spaceInvitesRepositoryProvider = Provider<SpaceInvitesRepository>(
 final lumaRepositoryProvider = Provider(
   (ref) => LumaRepository(ref.watch(rpcClientProvider)),
 );
+final lumaStoreProvider = Provider<LumaStore>(
+  (ref) => SupabaseLumaStore(
+    ref.watch(supabaseClientProvider),
+    ref.watch(lumaRepositoryProvider),
+  ),
+);
 final dashboardRepositoryProvider = Provider(
   (ref) => DashboardRepository(ref.watch(rpcClientProvider)),
 );
@@ -227,5 +234,19 @@ final zonesForSpaceProvider = FutureProvider.autoDispose
 final floorplanTemplatesProvider =
     FutureProvider.autoDispose<List<FloorplanTemplate>>(
       (ref) => ref.watch(floorplanRepositoryProvider).listTemplates(),
+      retry: (_, _) => null,
+    );
+
+/// Propostas da Luma no espaço. Só os admins as vêem (RLS).
+final lumaProposalsForSpaceProvider = FutureProvider.autoDispose
+    .family<List<LumaProposal>, String>(
+      (ref, spaceId) => ref.watch(lumaStoreProvider).listProposals(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Regras de tarefas do espaço. Sem retry automático.
+final lumaRulesForSpaceProvider = FutureProvider.autoDispose
+    .family<List<TaskRule>, String>(
+      (ref, spaceId) => ref.watch(lumaStoreProvider).listRules(spaceId),
       retry: (_, _) => null,
     );

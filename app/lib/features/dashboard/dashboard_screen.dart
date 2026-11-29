@@ -67,6 +67,12 @@ class DashboardScreen extends ConsumerWidget {
                   GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
             ),
             IconButton(
+              key: const Key('dash-luma'),
+              tooltip: t.navLuma,
+              icon: const Icon(Icons.auto_awesome),
+              onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.luma),
+            ),
+            IconButton(
               tooltip: t.dashChooseSpace,
               icon: const Icon(Icons.swap_horiz),
               onPressed: toSpaces,

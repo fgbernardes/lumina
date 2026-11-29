@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
@@ -23,7 +24,9 @@ import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/domain/models/space_invite.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/floorplan.dart';
+import 'package:lumina/domain/models/luma.dart';
 import 'package:lumina/data/repositories/floorplan_repository.dart';
+import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 
@@ -700,6 +703,256 @@ class FakeFloorplan implements FloorplanRepository {
   }
 }
 
+class FakeLumaStore implements LumaStore {
+  FakeLumaStore({List<LumaProposal>? proposals, List<TaskRule>? rules})
+    : proposals = [...?proposals],
+      rules = [...?rules];
+
+  List<LumaProposal> proposals;
+  List<TaskRule> rules;
+  Object? listError;
+  Object? rulesListError;
+  Object? proposeError;
+  Object? approveError;
+  Object? rejectError;
+  Object? saveRuleError;
+  Completer<void>? gate;
+  final calls = <String>[];
+  int _ids = 0;
+
+  String _next(String prefix) {
+    _ids += 1;
+    return '$prefix-$_ids';
+  }
+
+  @override
+  Future<List<LumaProposal>> listProposals(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortProposals([
+      for (final p in proposals)
+        if (p.spaceId == spaceId) p,
+    ]);
+  }
+
+  @override
+  Future<String> propose({
+    required String spaceId,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    calls.add('propose:$spaceId:${formatIsoDate(start)}:${formatIsoDate(end)}');
+    if (proposeError != null) throw proposeError!;
+    if (!isProposalPeriodValid(start, end)) {
+      throw StateError('period');
+    }
+    final id = _next('p');
+    final startDay = DateTime(start.year, start.month, start.day);
+    final items = <LumaProposalItem>[
+      for (final rule in rules)
+        if (rule.spaceId == spaceId && rule.active)
+          LumaProposalItem(
+            id: _next('i'),
+            proposalId: id,
+            ruleId: rule.id,
+            ruleTitle: rule.title,
+            assigneeId: rule.mode == AssignmentMode.fixed
+                ? (rule.fixedUserId ?? 'u1')
+                : (rule.membersInOrder.isNotEmpty
+                      ? rule.membersInOrder.first.userId
+                      : 'u1'),
+            dueAt: DateTime(startDay.year, startDay.month, startDay.day, 20),
+            reason: rule.mode == AssignmentMode.fixed ? 'fixa' : 'rotação',
+          ),
+    ];
+    proposals = [
+      ...proposals,
+      LumaProposal(
+        id: id,
+        spaceId: spaceId,
+        periodStart: startDay,
+        periodEnd: DateTime(end.year, end.month, end.day),
+        status: ProposalStatus.pending,
+        createdAt: DateTime.now(),
+        items: items,
+      ),
+    ];
+    return id;
+  }
+
+  @override
+  Future<int> approve(String proposalId) async {
+    calls.add('approve:$proposalId');
+    if (approveError != null) throw approveError!;
+    final current = proposals.where((p) => p.id == proposalId).firstOrNull;
+    if (current == null || !current.isPending) {
+      throw StateError('proposal');
+    }
+    proposals = [
+      for (final p in proposals)
+        if (p.id == proposalId)
+          LumaProposal(
+            id: p.id,
+            spaceId: p.spaceId,
+            periodStart: p.periodStart,
+            periodEnd: p.periodEnd,
+            status: ProposalStatus.approved,
+            reviewedBy: 'u1',
+            reviewedAt: DateTime.now(),
+            createdAt: p.createdAt,
+            items: p.items,
+          )
+        else
+          p,
+    ];
+    return current.items.length;
+  }
+
+  @override
+  Future<void> reject(String proposalId) async {
+    calls.add('reject:$proposalId');
+    if (rejectError != null) throw rejectError!;
+    final current = proposals.where((p) => p.id == proposalId).firstOrNull;
+    if (current == null || !current.isPending) {
+      throw StateError('proposal');
+    }
+    proposals = [
+      for (final p in proposals)
+        if (p.id == proposalId)
+          LumaProposal(
+            id: p.id,
+            spaceId: p.spaceId,
+            periodStart: p.periodStart,
+            periodEnd: p.periodEnd,
+            status: ProposalStatus.rejected,
+            reviewedBy: 'u1',
+            reviewedAt: DateTime.now(),
+            createdAt: p.createdAt,
+            items: p.items,
+          )
+        else
+          p,
+    ];
+  }
+
+  @override
+  Future<List<TaskRule>> listRules(String spaceId) async {
+    calls.add('rules:$spaceId');
+    if (gate != null) await gate!.future;
+    if (rulesListError != null) throw rulesListError!;
+    return sortRules([
+      for (final r in rules)
+        if (r.spaceId == spaceId) r,
+    ]);
+  }
+
+  @override
+  Future<TaskRule> createRule({
+    required String spaceId,
+    required String title,
+    required int points,
+    required Recurrence recurrence,
+    required AssignmentMode mode,
+    int? weekday,
+    String? zoneId,
+    String? fixedUserId,
+    List<String> rotationUserIds = const [],
+    bool active = true,
+  }) async {
+    calls.add('create-rule:${title.trim()}');
+    if (saveRuleError != null) throw saveRuleError!;
+    final issue = taskRuleIssue(
+      title: title,
+      points: points,
+      recurrence: recurrence,
+      mode: mode,
+      weekday: weekday,
+      fixedUserId: fixedUserId,
+      rotationUserIds: rotationUserIds,
+      active: active,
+    );
+    if (issue != null) throw StateError(issue);
+    final rule = TaskRule(
+      id: _next('r'),
+      spaceId: spaceId,
+      zoneId: zoneId,
+      title: title.trim(),
+      points: points,
+      recurrence: recurrence,
+      weekday: recurrence == Recurrence.weekly ? weekday : null,
+      mode: mode,
+      fixedUserId: mode == AssignmentMode.fixed ? fixedUserId : null,
+      rotationIndex: 0,
+      active: active,
+      conceivedBy: 'u1',
+      createdAt: DateTime.now(),
+      members: [
+        for (var i = 0; i < rotationUserIds.length; i++)
+          TaskRuleMember(userId: rotationUserIds[i], position: i),
+      ],
+    );
+    rules = [...rules, rule];
+    return rule;
+  }
+
+  @override
+  Future<TaskRule> updateRule({
+    required String ruleId,
+    required String title,
+    required int points,
+    required Recurrence recurrence,
+    required AssignmentMode mode,
+    int? weekday,
+    String? zoneId,
+    String? fixedUserId,
+    List<String> rotationUserIds = const [],
+    required bool active,
+  }) async {
+    calls.add('update-rule:$ruleId');
+    if (saveRuleError != null) throw saveRuleError!;
+    final issue = taskRuleIssue(
+      title: title,
+      points: points,
+      recurrence: recurrence,
+      mode: mode,
+      weekday: weekday,
+      fixedUserId: fixedUserId,
+      rotationUserIds: rotationUserIds,
+      active: active,
+    );
+    if (issue != null) throw StateError(issue);
+    TaskRule? updated;
+    rules = [
+      for (final r in rules)
+        if (r.id == ruleId)
+          updated = TaskRule(
+            id: r.id,
+            spaceId: r.spaceId,
+            zoneId: zoneId,
+            title: title.trim(),
+            points: points,
+            recurrence: recurrence,
+            weekday: recurrence == Recurrence.weekly ? weekday : null,
+            mode: mode,
+            fixedUserId: mode == AssignmentMode.fixed ? fixedUserId : null,
+            rotationIndex: r.rotationIndex,
+            active: active,
+            conceivedBy: r.conceivedBy,
+            createdAt: r.createdAt,
+            members: [
+              for (var i = 0; i < rotationUserIds.length; i++)
+                TaskRuleMember(userId: rotationUserIds[i], position: i),
+            ],
+          )
+        else
+          r,
+    ];
+    if (updated == null) throw StateError('rule');
+    return updated;
+  }
+}
+
 Widget scoped(
   Widget child, {
   AuthRepository? auth,
@@ -712,6 +965,7 @@ Widget scoped(
   SpaceMembersRepository? members,
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
+  LumaStore? luma,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -732,6 +986,7 @@ Widget scoped(
       invites ?? FakeSpaceInvites(),
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
+    lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
   ],
   child: child,
 );

@@ -23,6 +23,12 @@ enum ZoneKind {
 
 enum SplitMethod { equal, shares, exact }
 
+enum AssignmentMode { fixed, rotation }
+
+enum ProposalStatus { pending, approved, rejected }
+
+enum Recurrence { daily, weekly, monthly }
+
 /// Converte o nome Dart (camelCase) no valor do enum Postgres (snake_case).
 String toDbEnum(Enum e) =>
     e.name.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');

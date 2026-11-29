@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../domain/models/enums.dart';
+import '../../domain/models/luma.dart';
 import '../../domain/models/task.dart';
 import 'gen/app_localizations.dart';
 
@@ -146,5 +147,62 @@ String taskDetailsLine(
           : t.tasksDueUntil(day),
     );
   }
+  return parts.join(' · ');
+}
+
+String proposalStatusLabel(AppLocalizations t, ProposalStatus status) =>
+    switch (status) {
+      ProposalStatus.pending => t.lumaStatusPending,
+      ProposalStatus.approved => t.lumaStatusApproved,
+      ProposalStatus.rejected => t.lumaStatusRejected,
+    };
+
+String recurrenceLabel(AppLocalizations t, Recurrence recurrence) =>
+    switch (recurrence) {
+      Recurrence.daily => t.lumaRecurrenceDaily,
+      Recurrence.weekly => t.lumaRecurrenceWeekly,
+      Recurrence.monthly => t.lumaRecurrenceMonthly,
+    };
+
+String assignmentModeLabel(AppLocalizations t, AssignmentMode mode) =>
+    switch (mode) {
+      AssignmentMode.fixed => t.lumaModeFixed,
+      AssignmentMode.rotation => t.lumaModeRotation,
+    };
+
+String lumaReasonLabel(AppLocalizations t, String? reason) => switch (reason) {
+  'fixa' => t.lumaReasonFixed,
+  'rotação' => t.lumaReasonRotation,
+  null || '' => '',
+  _ => reason,
+};
+
+String weekdayLabel(AppLocalizations t, int day) => switch (day) {
+  1 => t.lumaWeekday1,
+  2 => t.lumaWeekday2,
+  3 => t.lumaWeekday3,
+  4 => t.lumaWeekday4,
+  5 => t.lumaWeekday5,
+  6 => t.lumaWeekday6,
+  7 => t.lumaWeekday7,
+  _ => '$day',
+};
+
+String proposalPeriodLine(AppLocalizations t, DateTime start, DateTime end) =>
+    t.lumaPeriodRange(formatDay(start), formatDay(end));
+
+/// Linha de um item da proposta: título, pessoa, prazo e motivo.
+String proposalItemLine(
+  AppLocalizations t, {
+  required LumaProposalItem item,
+  String? assigneeName,
+}) {
+  final parts = <String>[
+    if (item.ruleTitle != null && item.ruleTitle!.isNotEmpty) item.ruleTitle!,
+    if (assigneeName != null && assigneeName.isNotEmpty) assigneeName,
+    formatDay(item.dueAt),
+    if (lumaReasonLabel(t, item.reason).isNotEmpty)
+      lumaReasonLabel(t, item.reason),
+  ];
   return parts.join(' · ');
 }

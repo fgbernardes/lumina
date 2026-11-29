@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E e do passo curto das zonas e prazos nas tarefas.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E, do passo curto das zonas e prazos nas tarefas e do F1-F.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas) → `feat/luma` (F1-F).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -37,7 +37,7 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 ### App Flutter (ainda placeholder)
 
-`/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». O repositório da Luma já existe no código, mas não há ecrã a usá-lo de forma completa.
+`/onboarding` e `/admin-panel` mostram só «Em construção».
 
 ## Ideias da caixa (18/11), estado Proposta
 
@@ -120,11 +120,13 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - Sem migração nova. `zone_id` e `due_at` já existem na tabela `tasks` (validação: a zona tem de ser do mesmo espaço). Update sob RLS (`tasks_update`).
 - Reabrir, verificação e pontos continuam de fora (como o plano já previa para um passo à parte).
 
-### F1-F. Luma, propostas e aprovação (`feat/luma` / `feat/luma-proposals`)
+### F1-F. Luma, propostas e aprovação (`feat/luma`): feito
 
-- Regras (responsável fixo ou rotação), gerar proposta (`luma_propose`), o admin aprova ou rejeita.
-- As tarefas criadas na aprovação já levam o CPE (`planned_by` = admin que aprovou).
-- A sugestão «quem contribuiu menos» (ideia 1) não entra aqui; fica para a Fase 2.
+- `/luma` deixa de ser placeholder. Só um admin pede uma proposta (`luma_propose`) para um período (no máximo 31 dias), vê os itens (regra, responsável, prazo e motivo) e aprova ou rejeita. Aprovar cria as tarefas; o CPE já vai na RPC (`planned_by` e `created_by` = admin que aprovou, `conceived_by` da regra).
+- O admin gere regras: título, pontos, repetição (diária, semanal com dia ISO 1–7, mensal no dia 1), responsável fixo ou rotação (ordem dos membros escolhidos), zona opcional, e pode desativar a regra.
+- Sem serviços pagos e sem APIs de IA: só regras locais e as RPCs SQL da migração 0006. A sugestão «quem contribuiu menos» (ideia 1) continua na Fase 2.
+- Sem migração nova. Select / insert / update em `task_rules`, `task_rule_members`, `luma_proposals` e `luma_proposal_items` sob RLS (propostas só o admin vê); gerar, aprovar e rejeitar só pelas RPCs (só admin).
+- Atalho no painel para `/luma`.
 
 ### F1-G. Texto honesto de privacidade (`feat/privacy-text`)
 
@@ -133,7 +135,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 ### A seguir, ainda na Fase 1, se o tempo chegar
 
-- Atalhos no painel para Luma e privacidade (os que ainda faltarem). Planta, membros, despesas, tarefas e compras já têm atalho.
+- Atalho no painel para privacidade (o da Luma já está no F1-F). Planta, membros, despesas, tarefas, compras e Luma já têm atalho.
 - Nas tarefas: reabrir, verificação e pontos (zona e prazo já estão no `feat/task-zone`; ficaram de fora do PR #4).
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).
