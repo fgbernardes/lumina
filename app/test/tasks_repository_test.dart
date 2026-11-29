@@ -46,6 +46,27 @@ void main() {
     });
     expect(done.status, TaskStatus.done);
     expect(done.completedAt, DateTime.utc(2026, 11, 2, 18, 30));
+    expect(done.points, 10);
+    expect(done.verifiedAt, isNull);
+
+    final verified = taskFromRow({
+      'id': 't2b',
+      'space_id': 's1',
+      'title': 'Varrer',
+      'status': 'done',
+      'points': 20,
+      'created_at': '2026-11-01T09:00:00Z',
+      'completed_at': '2026-11-02T18:30:00Z',
+      'executed_by': 'u2',
+      'verified_at': '2026-11-03T12:00:00Z',
+      'created_by': 'u1',
+      'assignee_id': 'u2',
+    });
+    expect(verified.points, 20);
+    expect(verified.executedBy, 'u2');
+    expect(verified.createdBy, 'u1');
+    expect(verified.assigneeId, 'u2');
+    expect(verified.isVerified, isTrue);
     expect(done.zoneId, isNull);
     expect(done.dueAt, isNull);
 
@@ -101,6 +122,103 @@ void main() {
       'due_at': null,
     });
     expect(markDonePayload(), {'status': 'done'});
+    expect(reopenPayload(), {'status': 'todo'});
+  });
+
+  test('canVerifyTask e canReopenTask seguem a RLS e a RPC', () {
+    Task done({
+      String? executedBy,
+      String? createdBy,
+      String? assigneeId,
+      bool verified = false,
+    }) => Task(
+      id: 't',
+      spaceId: 's',
+      title: 'Loiçar',
+      status: TaskStatus.done,
+      createdAt: DateTime.utc(2026, 11, 1),
+      executedBy: executedBy,
+      createdBy: createdBy,
+      assigneeId: assigneeId,
+      verifiedAt: verified ? DateTime.utc(2026, 11, 3) : null,
+    );
+
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u2'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isFalse,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u1'),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isTrue,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u2', verified: true),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isFalse,
+    );
+    expect(canVerifyTask(task: done(), userId: 'u1', isAdmin: true), isFalse);
+    final open = Task(
+      id: 't',
+      spaceId: 's',
+      title: 'Loiçar',
+      status: TaskStatus.todo,
+      createdAt: DateTime.utc(2026, 11, 1),
+      executedBy: 'u2',
+    );
+    expect(canVerifyTask(task: open, userId: 'u1', isAdmin: true), isFalse);
+
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canReopenTask(
+        task: done(assigneeId: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u2'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isFalse,
+    );
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u2'),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isTrue,
+    );
+    expect(canReopenTask(task: open, userId: 'u1', isAdmin: true), isFalse);
   });
 
   test('isTaskOverdue só conta tarefas abertas com o dia já passado', () {

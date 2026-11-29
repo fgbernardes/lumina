@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
-import '../../domain/models/task.dart';
-import 'task_placement.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/space_member.dart';
+import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
+import 'task_placement.dart';
 
 /// Materiais de uma tarefa: acrescentar e marcar «em falta» (vai para compras).
 class TaskDetailScreen extends ConsumerWidget {
@@ -33,6 +35,11 @@ class TaskDetailScreen extends ConsumerWidget {
     final current = [if (list != null) ...list.where((x) => x.id == task.id)];
     final shown = current.isNotEmpty ? current.first : task;
     final canEdit = shown.isOpen;
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members = ref.watch(spaceMembersForSpaceProvider(task.spaceId));
+    final isAdmin = (members.value ?? const <SpaceMember>[]).any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(shown.title)),
       floatingActionButton: canEdit
@@ -46,6 +53,8 @@ class TaskDetailScreen extends ConsumerWidget {
       body: Column(
         children: [
           _TaskDetails(task: shown, canEdit: canEdit),
+          if (shown.status == TaskStatus.done)
+            _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
           Expanded(
             child: _SupplyList(task: shown, canEdit: canEdit),
           ),
@@ -300,6 +309,106 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
           child: Text(t.create),
         ),
       ],
+    );
+  }
+}
+
+class _DoneActions extends ConsumerStatefulWidget {
+  const _DoneActions({
+    required this.task,
+    required this.userId,
+    required this.isAdmin,
+  });
+
+  final Task task;
+  final String? userId;
+  final bool isAdmin;
+
+  @override
+  ConsumerState<_DoneActions> createState() => _DoneActionsState();
+}
+
+class _DoneActionsState extends ConsumerState<_DoneActions> {
+  var _busy = false;
+
+  Future<void> _run(Future<void> Function() action, String error) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final task = widget.task;
+    final verify = canVerifyTask(
+      task: task,
+      userId: widget.userId,
+      isAdmin: widget.isAdmin,
+    );
+    final reopen = canReopenTask(
+      task: task,
+      userId: widget.userId,
+      isAdmin: widget.isAdmin,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.tasksPoints(task.points), key: const Key('task-points')),
+          Text(
+            task.isVerified ? t.tasksVerified : t.tasksPendingVerify,
+            key: Key(task.isVerified ? 'task-verified' : 'task-pending'),
+          ),
+          if (!task.isVerified)
+            Text(t.tasksVerifyHint, key: const Key('task-verify-hint')),
+          if (verify)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('task-verify'),
+                onPressed: _busy
+                    ? null
+                    : () => _run(
+                        () => ref
+                            .read(tasksRepositoryProvider)
+                            .verifyTask(task.id),
+                        t.tasksVerifyError,
+                      ),
+                child: Text(t.tasksVerify),
+              ),
+            ),
+          if (reopen) ...[
+            Text(t.tasksReopenHint, key: const Key('task-reopen-hint')),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('task-reopen'),
+                onPressed: _busy
+                    ? null
+                    : () => _run(
+                        () => ref.read(tasksRepositoryProvider).reopen(task.id),
+                        t.tasksReopenError,
+                      ),
+                child: Text(t.tasksReopen),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

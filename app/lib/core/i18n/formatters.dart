@@ -128,7 +128,7 @@ num? parseShareWeight(String raw) {
   return n;
 }
 
-/// Linha da lista: zona e/ou prazo. Vazia se não houver nenhum dos dois.
+/// Linha da lista: zona, prazo e, se estiver feita, se já foi confirmada.
 String taskDetailsLine(
   AppLocalizations t,
   Task task, {
@@ -146,6 +146,9 @@ String taskDetailsLine(
           ? t.tasksDueOverdue(day)
           : t.tasksDueUntil(day),
     );
+  }
+  if (task.status == TaskStatus.done) {
+    parts.add(task.isVerified ? t.tasksVerified : t.tasksPendingVerify);
   }
   return parts.join(' · ');
 }

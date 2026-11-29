@@ -136,12 +136,12 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Local (box, 2026-11-23): `flutter analyze` sem problemas, `flutter test` 64/64, `flutter build web` ok, `flutter build apk --debug` ok (JDK 21, Android SDK 36). iOS não compilado (precisa de macOS com Xcode).
 
 - Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. No `feat/members-extras` há um segundo intent-filter Android para `host=invite` (o tipo de URL iOS já cobria o esquema). O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
-- Redirect URLs no Supabase Lumina dev: o MCP não altera a config de Auth. Falta o Filipe pôr no painel (Authentication > URL Configuration) o Site URL `com.culturagratis.lumina://login-callback` (para deixar de apontar para localhost:3000) e o mesmo URI em Additional Redirect URLs. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
+- Redirect URLs no Supabase Lumina dev: o Filipe pôs, em 2026-11-29, o Site URL e o Additional Redirect `com.culturagratis.lumina://login-callback`. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
 
 ## Plano de incrementos da Fase 1 (2026-11-29)
 - Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
 - Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
-- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta simbólica (F1-E, `feat/floorplan`), zonas e prazo nas tarefas (`feat/task-zone`), Luma (F1-F, `feat/luma`), texto de privacidade (F1-G, `feat/privacy`). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta simbólica (F1-E, `feat/floorplan`), zonas e prazo nas tarefas (`feat/task-zone`), Luma (F1-F, `feat/luma`), texto de privacidade (F1-G, `feat/privacy`), confirmar e reabrir tarefas (`feat/task-verify`). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
 
 ## Branch `feat/shopping-list` (lista de compras)
 - `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
@@ -194,7 +194,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Branch a partir de `feat/floorplan` (`29d6c23`). Passo curto depois do F1-E.
 - Ao criar uma tarefa, pode escolher-se uma zona da planta e um prazo. A lista mostra a zona e «Até …» ou «Atrasada (…)». No detalhe, uma tarefa aberta deixa mudar ou limpar zona e prazo; feitas e canceladas são só de leitura neste ponto.
 - Sem migração nova. Select / insert / update de `zone_id` e `due_at` em `tasks` sob RLS. A zona tem de pertencer ao espaço (trigger `validate_task`).
-- Reabrir, verificação e pontos continuam de fora.
+- Reabrir, verificação e pontos ficaram para o `feat/task-verify`.
 - Texto novo em `l10n/app_pt_PT.arb`.
 
 ## Branch `feat/luma` (regras, propostas e aprovação)
@@ -211,4 +211,11 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - `/privacy` mostra «Os teus dados» em pt-PT: dados na União Europeia (eu-west-1), isolamento por espaço e RLS, cifra em repouso do fornecedor, sem cifra ponta a ponta, e a promessa de exportar e apagar a conta antes das lojas.
 - Só texto. Sem RPC de exportação e sem prazo de retenção inventado.
 - Atalho «Os teus dados» no painel (ícone na barra).
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/task-verify` (confirmar e reabrir tarefas)
+- Branch a partir de `feat/privacy` (`570cb7e`). O plano deixava reabrir, verificação e pontos para um passo à parte (ficaram de fora do PR #4; zona e prazo já estão no `feat/task-zone`).
+- Uma tarefa feita mostra os pontos e se está por confirmar ou confirmada. Confirmar chama `verify_task`: outra pessoa, ou um admin, é que confirma; quem a fez não confirma a sua, salvo se for admin. A RPC é que escreve os pontos (`task_done` e, se houve prazo e foi a tempo, o bónus).
+- Reabrir põe a tarefa de novo em `todo`. Só quem a pode editar (admin, quem criou, ou o responsável). Se já estava confirmada, o trigger `reset_verification` estorna os pontos e limpa a confirmação.
+- Sem migração nova. O select de `tasks` passa a trazer `points`, `executed_by`, `verified_at`, `created_by` e `assignee_id`. Reabrir é `update` de `status` sob RLS. Confirmar só pela RPC.
 - Texto novo em `l10n/app_pt_PT.arb`.

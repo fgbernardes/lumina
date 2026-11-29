@@ -154,6 +154,22 @@
   "tasksSectionTodo": "Por fazer",
   "tasksSectionDone": "Feitas",
   "tasksSectionCancelled": "Canceladas",
+  "tasksPoints": "{count} pontos",
+  "@tasksPoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksPendingVerify": "Por confirmar",
+  "tasksVerified": "Confirmada",
+  "tasksVerify": "Confirmar",
+  "tasksVerifyHint": "Os pontos só entram quando outra pessoa, ou um admin, confirma. Não confirmas a tua.",
+  "tasksVerifyError": "Não deu para confirmar a tarefa.",
+  "tasksReopen": "Reabrir",
+  "tasksReopenHint": "Volta a Por fazer. Se já estava confirmada, os pontos desta tarefa são estornados.",
+  "tasksReopenError": "Não deu para reabrir a tarefa.",
   "shoppingEmpty": "Ainda não há nada para comprar. Acrescenta o primeiro item.",
   "shoppingLoadError": "Não deu para carregar a lista de compras.",
   "shoppingCreate": "Novo item",

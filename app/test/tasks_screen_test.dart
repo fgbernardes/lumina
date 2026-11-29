@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/features/tasks/tasks_screen.dart';
 
@@ -14,6 +17,11 @@ Task _task(
   TaskStatus status, {
   String? zoneId,
   DateTime? dueAt,
+  String? executedBy,
+  String? createdBy,
+  String? assigneeId,
+  int points = 10,
+  bool verified = false,
 }) => Task(
   id: id,
   spaceId: 's1',
@@ -23,6 +31,11 @@ Task _task(
   completedAt: status == TaskStatus.done ? DateTime.utc(2026, 11, 2) : null,
   zoneId: zoneId,
   dueAt: dueAt,
+  points: points,
+  executedBy: executedBy,
+  createdBy: createdBy,
+  assigneeId: assigneeId,
+  verifiedAt: verified ? DateTime.utc(2026, 11, 3) : null,
 );
 
 Future<void> _pump(
@@ -30,8 +43,10 @@ Future<void> _pump(
   FakeTasks tasks, {
   String? space = 's1',
   FakeFloorplan? floorplan,
+  AuthRepository? auth,
+  SpaceMembersRepository? members,
 }) async {
-  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -39,6 +54,8 @@ Future<void> _pump(
       localized(child: const TasksScreen()),
       tasks: tasks,
       floorplan: floorplan ?? FakeFloorplan(),
+      auth: auth,
+      members: members,
     ),
   );
   if (space != null) {
@@ -276,5 +293,75 @@ void main() {
       find.byKey(const Key('task-zone')),
     );
     expect(zone.onChanged, isNull);
+  });
+
+  testWidgets('outra pessoa confirma uma tarefa feita', (tester) async {
+    final tasks = FakeTasks([
+      _task('t2', 'Varrer', TaskStatus.done, executedBy: 'u2', points: 20),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Por confirmar'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('task-tile-t2')));
+    await tester.pumpAndSettle();
+    expect(find.text('20 pontos'), findsOneWidget);
+    expect(find.byKey(const Key('task-verify')), findsOneWidget);
+    expect(find.byKey(const Key('task-reopen')), findsNothing);
+    await tester.tap(find.byKey(const Key('task-verify')));
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('verify:t2'));
+    expect(find.byKey(const Key('task-verified')), findsOneWidget);
+    expect(find.byKey(const Key('task-verify')), findsNothing);
+  });
+
+  testWidgets('quem fez a tarefa não a confirma, mas pode reabrir', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task('t2', 'Varrer', TaskStatus.done, executedBy: 'u1', createdBy: 'u1'),
+    ]);
+    await _pump(
+      tester,
+      tasks,
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Tu',
+        ),
+      ]),
+    );
+    await tester.tap(find.byKey(const Key('task-tile-t2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-verify')), findsNothing);
+    expect(find.byKey(const Key('task-reopen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('task-reopen')));
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('reopen:t2'));
+    expect(tasks.tasks.single.status, TaskStatus.todo);
+    expect(find.byKey(const Key('supply-create')), findsOneWidget);
+  });
+
+  testWidgets('um admin confirma a própria tarefa', (tester) async {
+    final tasks = FakeTasks([
+      _task('t2', 'Varrer', TaskStatus.done, executedBy: 'u1'),
+    ]);
+    await _pump(
+      tester,
+      tasks,
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Tu',
+        ),
+      ]),
+    );
+    await tester.tap(find.byKey(const Key('task-tile-t2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-verify')), findsOneWidget);
+    expect(find.byKey(const Key('task-reopen')), findsOneWidget);
   });
 }

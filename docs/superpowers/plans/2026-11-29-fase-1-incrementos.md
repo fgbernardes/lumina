@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E, do passo curto das zonas e prazos nas tarefas, do F1-F e do F1-G.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas) → `feat/luma` (F1-F) → `feat/privacy` (F1-G).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E, do passo curto das zonas e prazos nas tarefas, do F1-F, do F1-G e de confirmar e reabrir tarefas.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas) → `feat/luma` (F1-F) → `feat/privacy` (F1-G) → `feat/task-verify` (confirmar e reabrir).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -27,7 +27,7 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 ### App Flutter (o que já se usa)
 
-- Entrar e criar conta, com deep link `com.culturagratis.lumina://login-callback` (ainda falta o Filipe pôr este URI nas Redirect URLs do Lumina dev, no painel).
+- Entrar e criar conta, com deep link `com.culturagratis.lumina://login-callback` (o Filipe já pôs este URI nas Redirect URLs do Lumina dev, em 2026-11-29).
 - Lista e criação de espaços, espaço actual gravado, arranque a repor o espaço.
 - Lista de tarefas: criar só com título, marcar como feita, secções Por fazer / Feitas / Canceladas. No branch `feat/task-materials`, cada tarefa abre os materiais (acrescentar e marcar «em falta»).
 - Lista de compras no branch `feat/shopping-list`: criar item, marcar comprado, atalho no painel. No `feat/task-materials`, os itens vindos de uma tarefa mostram o título da tarefa.
@@ -134,10 +134,15 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - Só texto. Sem RPC de exportação e sem prazo de retenção inventado. O pedido usou a branch `feat/privacy` (o plano previa também `feat/privacy-text`).
 - Atalho «Os teus dados» no painel (ícone na barra).
 
+### Confirmar e reabrir tarefas (`feat/task-verify`): feito
+
+- Uma tarefa feita mostra os pontos e se está por confirmar ou confirmada. Confirmar chama `verify_task` (outra pessoa, ou um admin; quem a fez não confirma a sua). Reabrir volta a `todo`; se já estava confirmada, o trigger estorna os pontos.
+- Sem migração nova. Os pontos continuam a ser só eventos da migração 0004, não um número editável no ecrã.
+
 ### A seguir, ainda na Fase 1, se o tempo chegar
 
 - Atalhos no painel: planta, membros, despesas, tarefas, compras, Luma e privacidade já estão.
-- Nas tarefas: reabrir, verificação e pontos (zona e prazo já estão no `feat/task-zone`; ficaram de fora do PR #4).
+- Nas tarefas: zona, prazo, reabrir, verificação e pontos já estão. Cancelar na UI, `in_progress` e realtime continuam de fora.
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).
 
@@ -158,8 +163,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 ## Decisões que ainda precisam do Filipe
 
-- Pôr as Redirect URLs do Lumina dev (bloqueio do login por email).
-- Quando fundir o `feat/platforms` na main (as plataformas ainda não estão lá).
+- Quando fundir o `feat/platforms` na main (as plataformas ainda não estão lá). O redirect `com.culturagratis.lumina://login-callback` já está no Lumina dev (2026-11-29).
 - Nas ideias 1, 2, 4 e 5, as perguntas em aberto do doc de 18/11 (janela e critério do contributo; quem vê o indicador de equilíbrio e quem define o esforço; preço único para casa e armazém; se o texto de privacidade leva já um prazo de retenção). Até lá, a implementação da Fase 2 não arranca, e o F1-G usa só o que já é verdade, sem prazo de retenção inventado.
 - Se o alvo formal de 30/11 se revê (sugestão: manter a Fase 1 utilizável como prioridade, sem data-compromisso nova até tu a fechares).
 

@@ -15,6 +15,7 @@ abstract class TasksRepository {
   });
   Future<void> updateDetails(String taskId, {String? zoneId, DateTime? dueAt});
   Future<void> markDone(String taskId);
+  Future<void> reopen(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
   Future<List<TaskSupply>> listSupplies(String taskId);
@@ -32,7 +33,8 @@ class SupabaseTasksRepository implements TasksRepository {
   final SupabaseClient _client;
 
   static const _columns =
-      'id, space_id, title, status, created_at, completed_at, zone_id, due_at';
+      'id, space_id, title, status, points, created_at, completed_at, '
+      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id';
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -78,6 +80,10 @@ class SupabaseTasksRepository implements TasksRepository {
   @override
   Future<void> markDone(String taskId) =>
       _client.from('tasks').update(markDonePayload()).eq('id', taskId);
+
+  @override
+  Future<void> reopen(String taskId) =>
+      _client.from('tasks').update(reopenPayload()).eq('id', taskId);
 
   @override
   Future<void> verifyTask(String taskId) =>
@@ -149,6 +155,13 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
   dueAt: row['due_at'] == null
       ? null
       : DateTime.parse(row['due_at'] as String).toLocal(),
+  points: (row['points'] as num?)?.toInt() ?? 10,
+  executedBy: row['executed_by'] as String?,
+  verifiedAt: row['verified_at'] == null
+      ? null
+      : DateTime.parse(row['verified_at'] as String).toLocal(),
+  createdBy: row['created_by'] as String?,
+  assigneeId: row['assignee_id'] as String?,
 );
 
 /// Por fazer (todo, depois in_progress, `created_at` asc), feitas
@@ -198,6 +211,10 @@ Map<String, dynamic> updateTaskDetailsPayload({
 }) => {'zone_id': zoneId, 'due_at': dueAt?.toUtc().toIso8601String()};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
+
+/// Volta a `todo`. O trigger `reset_verification` estorna os pontos se
+/// a tarefa já estava confirmada, e limpa `verified_at` e `executed_by`.
+Map<String, dynamic> reopenPayload() => {'status': 'todo'};
 
 Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};
 

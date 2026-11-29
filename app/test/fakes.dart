@@ -122,6 +122,8 @@ class FakeTasks implements TasksRepository {
   Object? listError;
   Object? createError;
   Object? completeError;
+  Object? verifyError;
+  Object? reopenError;
   Completer<void>? gate;
   final calls = <String>[];
 
@@ -192,6 +194,24 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> verifyTask(String taskId) async {
     calls.add('verify:$taskId');
+    if (verifyError != null) throw verifyError!;
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(verifiedAt: DateTime.utc(2026, 11, 7));
+  }
+
+  @override
+  Future<void> reopen(String taskId) async {
+    calls.add('reopen:$taskId');
+    if (reopenError != null) throw reopenError!;
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(
+      status: TaskStatus.todo,
+      clearCompleted: true,
+      clearVerified: true,
+      clearExecuted: true,
+    );
   }
 
   @override
