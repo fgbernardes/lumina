@@ -11,6 +11,7 @@
   "navExpenses": "Despesas",
   "navDashboard": "Painel",
   "navLuma": "Luma",
+  "navPrivacy": "Os teus dados",
   "navAdminPanel": "Administração",
   "placeholderSoon": "Em construção",
   "signInTitle": "Entrar no Lumina",
@@ -419,5 +420,9 @@
   "lumaRuleFixedInvalid": "Escolhe o responsável fixo.",
   "lumaRuleRotationInvalid": "Escolhe pelo menos uma pessoa para a rotação.",
   "lumaRuleSaveError": "Não deu para guardar a regra.",
-  "lumaRuleInactive": "Inativa"
+  "lumaRuleInactive": "Inativa",
+  "privacyEu": "Os dados da Lumina ficam na União Europeia, na região eu-west-1 do fornecedor.",
+  "privacyRls": "Cada espaço está isolado dos outros. O acesso às linhas na base de dados segue políticas RLS: só os membros vêem o que é do seu espaço. Algumas coisas, como as propostas da Luma, só os administradores as vêem.",
+  "privacyEncryption": "O fornecedor cifra os dados em repouso. Não há cifra ponta a ponta: quem opera a infra-estrutura técnica pode, em princípio, aceder aos dados.",
+  "privacyExport": "Antes de a app ir para as lojas, vais poder exportar os teus dados e apagar a conta. Isso ainda não está disponível nesta versão."
 }

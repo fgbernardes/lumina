@@ -79,6 +79,7 @@ void main() {
       '/expenses': 'Despesas',
       '/dashboard': 'Painel',
       '/luma': 'Luma',
+      '/privacy': 'Os teus dados',
       '/admin-panel': 'Administração',
     };
     for (final e in expected.entries) {

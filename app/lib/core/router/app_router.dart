@@ -19,6 +19,7 @@ import '../../features/shopping/shopping_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/luma/luma_screen.dart';
+import '../../features/privacy/privacy_screen.dart';
 import '../../features/admin_panel/admin_panel_screen.dart';
 
 class AppRoutes {
@@ -35,6 +36,7 @@ class AppRoutes {
   static const expenses = '/expenses';
   static const dashboard = '/dashboard';
   static const luma = '/luma';
+  static const privacy = '/privacy';
   static const adminPanel = '/admin-panel';
 
   static const public = {auth, onboarding};
@@ -110,6 +112,7 @@ GoRouter buildRouter({
       builder: (_, _) => const DashboardScreen(),
     ),
     GoRoute(path: AppRoutes.luma, builder: (_, _) => const LumaScreen()),
+    GoRoute(path: AppRoutes.privacy, builder: (_, _) => const PrivacyScreen()),
     GoRoute(
       path: AppRoutes.adminPanel,
       builder: (_, _) => const AdminPanelScreen(),

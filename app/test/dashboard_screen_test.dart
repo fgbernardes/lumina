@@ -259,5 +259,7 @@ void main() {
     expect(find.byTooltip('Planta'), findsOneWidget);
     expect(find.byKey(const Key('dash-luma')), findsOneWidget);
     expect(find.byTooltip('Luma'), findsOneWidget);
+    expect(find.byKey(const Key('dash-privacy')), findsOneWidget);
+    expect(find.byTooltip('Os teus dados'), findsOneWidget);
   });
 }

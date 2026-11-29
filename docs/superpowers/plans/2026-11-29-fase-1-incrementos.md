@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E, do passo curto das zonas e prazos nas tarefas e do F1-F.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas) → `feat/luma` (F1-F).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b, do F1-E, do passo curto das zonas e prazos nas tarefas, do F1-F e do F1-G.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E) → `feat/task-zone` (zonas e prazo nas tarefas) → `feat/luma` (F1-F) → `feat/privacy` (F1-G).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -128,14 +128,15 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - Sem migração nova. Select / insert / update em `task_rules`, `task_rule_members`, `luma_proposals` e `luma_proposal_items` sob RLS (propostas só o admin vê); gerar, aprovar e rejeitar só pelas RPCs (só admin).
 - Atalho no painel para `/luma`.
 
-### F1-G. Texto honesto de privacidade (`feat/privacy-text`)
+### F1-G. Texto honesto de privacidade (`feat/privacy`): feito
 
-- Ecrã ou página «Os teus dados» em pt-PT: dados na União Europeia (eu-west-1), isolamento por espaço e RLS, cifra em repouso do fornecedor, sem cifra ponta a ponta, e a promessa de exportar e apagar a conta antes das lojas.
-- Esforço S, só texto. Sem RPC de exportação neste passo.
+- `/privacy` mostra «Os teus dados» em pt-PT: dados na União Europeia (eu-west-1), isolamento por espaço e RLS, cifra em repouso do fornecedor, sem cifra ponta a ponta, e a promessa de exportar e apagar a conta antes das lojas.
+- Só texto. Sem RPC de exportação e sem prazo de retenção inventado. O pedido usou a branch `feat/privacy` (o plano previa também `feat/privacy-text`).
+- Atalho «Os teus dados» no painel (ícone na barra).
 
 ### A seguir, ainda na Fase 1, se o tempo chegar
 
-- Atalho no painel para privacidade (o da Luma já está no F1-F). Planta, membros, despesas, tarefas, compras e Luma já têm atalho.
+- Atalhos no painel: planta, membros, despesas, tarefas, compras, Luma e privacidade já estão.
 - Nas tarefas: reabrir, verificação e pontos (zona e prazo já estão no `feat/task-zone`; ficaram de fora do PR #4).
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).
