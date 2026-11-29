@@ -228,5 +228,28 @@
       }
     }
   },
-  "expensesBalanceEven": "Estás em dia."
+  "expensesBalanceEven": "Estás em dia.",
+  "expensesSettle": "Registar acerto",
+  "expensesSettleTitle": "Registar acerto",
+  "expensesSettleFrom": "Quem pagou",
+  "expensesSettleTo": "Quem recebeu",
+  "expensesSettleSamePerson": "O acerto tem de ser entre duas pessoas diferentes.",
+  "expensesSettleNeedTwo": "O acerto precisa de pelo menos duas pessoas no espaço.",
+  "expensesSettleError": "Não deu para registar o acerto.",
+  "expensesSettleLoadError": "Não deu para carregar os acertos.",
+  "expensesSettlements": "Acertos",
+  "expensesSettleLabel": "{from} pagou {amount} a {to}",
+  "@expensesSettleLabel": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  }
 }

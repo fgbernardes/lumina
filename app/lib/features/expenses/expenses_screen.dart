@@ -10,6 +10,7 @@ import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/settlement.dart';
 import '../../domain/models/space_member.dart';
 
 /// Despesas do espaço atual: saldo, lista e criação com rateio.
@@ -27,6 +28,23 @@ class ExpensesScreen extends ConsumerWidget {
     );
     if (created == true) {
       ref.invalidate(expensesForSpaceProvider(spaceId));
+      ref.invalidate(myBalanceProvider(spaceId));
+      ref.invalidate(myDashboardProvider(spaceId));
+      ref.invalidate(spaceDashboardProvider(spaceId));
+    }
+  }
+
+  Future<void> _settle(
+    BuildContext context,
+    WidgetRef ref,
+    String spaceId,
+  ) async {
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (_) => _CreateSettlementDialog(spaceId: spaceId),
+    );
+    if (created == true) {
+      ref.invalidate(settlementsForSpaceProvider(spaceId));
       ref.invalidate(myBalanceProvider(spaceId));
       ref.invalidate(myDashboardProvider(spaceId));
       ref.invalidate(spaceDashboardProvider(spaceId));
@@ -56,19 +74,24 @@ class ExpensesScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: Text(t.expensesCreate),
       ),
-      body: _ExpensesBody(spaceId: spaceId),
+      body: _ExpensesBody(
+        spaceId: spaceId,
+        onSettle: () => _settle(context, ref, spaceId),
+      ),
     );
   }
 }
 
 class _ExpensesBody extends ConsumerWidget {
-  const _ExpensesBody({required this.spaceId});
+  const _ExpensesBody({required this.spaceId, required this.onSettle});
   final String spaceId;
+  final VoidCallback onSettle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final list = ref.watch(expensesForSpaceProvider(spaceId));
+    final settlements = ref.watch(settlementsForSpaceProvider(spaceId));
     final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
     final names = {
       for (final m in members.value ?? const <SpaceMember>[])
@@ -78,10 +101,12 @@ class _ExpensesBody extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(expensesForSpaceProvider(spaceId));
+        ref.invalidate(settlementsForSpaceProvider(spaceId));
         ref.invalidate(myBalanceProvider(spaceId));
         ref.invalidate(spaceMembersForSpaceProvider(spaceId));
         await Future.wait([
           ref.read(expensesForSpaceProvider(spaceId).future),
+          ref.read(settlementsForSpaceProvider(spaceId).future),
           ref.read(myBalanceProvider(spaceId).future),
           ref.read(spaceMembersForSpaceProvider(spaceId).future),
         ]);
@@ -104,10 +129,10 @@ class _ExpensesBody extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
             children: [
-              _BalanceBanner(spaceId: spaceId),
+              _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
               if (items.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 48),
+                  padding: const EdgeInsets.only(top: 24, bottom: 8),
                   child: Text(
                     t.expensesEmpty,
                     key: const Key('expenses-empty'),
@@ -120,6 +145,11 @@ class _ExpensesBody extends ConsumerWidget {
                     expense: e,
                     paidByName: names[e.paidBy] ?? t.dashUnknownMember,
                   ),
+              _SettlementsSection(
+                spaceId: spaceId,
+                value: settlements,
+                names: names,
+              ),
             ],
           );
         },
@@ -129,8 +159,9 @@ class _ExpensesBody extends ConsumerWidget {
 }
 
 class _BalanceBanner extends ConsumerWidget {
-  const _BalanceBanner({required this.spaceId});
+  const _BalanceBanner({required this.spaceId, required this.onSettle});
   final String spaceId;
+  final VoidCallback onSettle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,10 +188,20 @@ class _BalanceBanner extends ConsumerWidget {
             : t.expensesBalanceEven;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            text,
-            key: const Key('expenses-balance'),
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                text,
+                key: const Key('expenses-balance'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              TextButton(
+                key: const Key('expenses-settle'),
+                onPressed: onSettle,
+                child: Text(t.expensesSettle),
+              ),
+            ],
           ),
         );
       },
@@ -565,6 +606,295 @@ class _ParticipantRow extends StatelessWidget {
               decoration: InputDecoration(labelText: t.expensesShareAmount),
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _SettlementsSection extends ConsumerWidget {
+  const _SettlementsSection({
+    required this.spaceId,
+    required this.value,
+    required this.names,
+  });
+  final String spaceId;
+  final AsyncValue<List<Settlement>> value;
+  final Map<String, String> names;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    return value.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => ListTile(
+        key: const Key('expenses-settlements-error'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t.expensesSettleLoadError),
+        trailing: TextButton(
+          onPressed: () => ref.invalidate(settlementsForSpaceProvider(spaceId)),
+          child: Text(t.retry),
+        ),
+      ),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 4),
+              child: Text(
+                t.expensesSettlements,
+                key: const Key('expenses-settlements'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            for (final s in items)
+              _SettlementTile(
+                settlement: s,
+                fromName: names[s.fromUser] ?? t.dashUnknownMember,
+                toName: names[s.toUser] ?? t.dashUnknownMember,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SettlementTile extends StatelessWidget {
+  const _SettlementTile({
+    required this.settlement,
+    required this.fromName,
+    required this.toName,
+  });
+  final Settlement settlement;
+  final String fromName;
+  final String toName;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return ListTile(
+      key: Key('expenses-settlement-${settlement.id}'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        t.expensesSettleLabel(
+          fromName,
+          formatEuros(settlement.amountCents),
+          toName,
+        ),
+      ),
+      subtitle: Text(formatDay(settlement.settledAt)),
+    );
+  }
+}
+
+class _CreateSettlementDialog extends ConsumerStatefulWidget {
+  const _CreateSettlementDialog({required this.spaceId});
+  final String spaceId;
+
+  @override
+  ConsumerState<_CreateSettlementDialog> createState() =>
+      _CreateSettlementDialogState();
+}
+
+class _CreateSettlementDialogState
+    extends ConsumerState<_CreateSettlementDialog> {
+  final _form = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  String? _from;
+  String? _to;
+  bool _busy = false;
+  String? _error;
+  bool _inited = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _ensureDefaults(List<SpaceMember> members, String? myId, int? balance) {
+    if (_inited || members.length < 2) return;
+    _inited = true;
+    final other = members
+        .firstWhere((m) => m.userId != myId, orElse: () => members.last)
+        .userId;
+    final me = (myId != null && members.any((m) => m.userId == myId))
+        ? myId
+        : members.first.userId;
+    if (balance != null && balance > 0) {
+      _from = other;
+      _to = me;
+      _amount.text = _eurosFromCents(balance);
+    } else if (balance != null && balance < 0) {
+      _from = me;
+      _to = other;
+      _amount.text = _eurosFromCents(-balance);
+    } else {
+      _from = me;
+      _to = other;
+    }
+  }
+
+  String _eurosFromCents(int cents) {
+    final euros = cents ~/ 100;
+    final rem = cents % 100;
+    if (rem == 0) return '$euros,00';
+    return '$euros,${rem.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _submit(List<SpaceMember> members) async {
+    final t = AppLocalizations.of(context);
+    setState(() => _error = null);
+    if (members.length < 2) {
+      setState(() => _error = t.expensesSettleNeedTwo);
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
+    if (_from == null || _to == null || !isSettlementPairValid(_from!, _to!)) {
+      setState(() => _error = t.expensesSettleSamePerson);
+      return;
+    }
+    final amount = parseEurosToCents(_amount.text);
+    if (amount == null) {
+      setState(() => _error = t.expensesAmountInvalid);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(expenseStoreProvider)
+          .createSettlement(
+            spaceId: widget.spaceId,
+            fromUser: _from!,
+            toUser: _to!,
+            amountCents: amount,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.expensesSettleError;
+        });
+      }
+    }
+  }
+
+  List<DropdownMenuItem<String>> _items(
+    AppLocalizations t,
+    List<SpaceMember> members,
+    String? myId,
+  ) => [
+    for (final m in members)
+      DropdownMenuItem(
+        value: m.userId,
+        child: Text(
+          m.userId == myId
+              ? t.dashMemberYou(memberDisplayName(m, t.dashUnknownMember))
+              : memberDisplayName(m, t.dashUnknownMember),
+        ),
+      ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final membersAsync = ref.watch(
+      spaceMembersForSpaceProvider(widget.spaceId),
+    );
+    final balance = ref.watch(myBalanceProvider(widget.spaceId)).value;
+    return AlertDialog(
+      title: Text(t.expensesSettleTitle),
+      content: SizedBox(
+        width: 420,
+        child: membersAsync.when(
+          loading: () => const SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, _) => _Message(
+            text: t.expensesMembersError,
+            action: t.retry,
+            onAction: () =>
+                ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
+          ),
+          data: (members) {
+            _ensureDefaults(members, myId, balance);
+            return Form(
+              key: _form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      key: const Key('expenses-settle-from'),
+                      // ignore: deprecated_member_use
+                      value: _from,
+                      decoration: InputDecoration(
+                        labelText: t.expensesSettleFrom,
+                      ),
+                      items: _items(t, members, myId),
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _from = v),
+                    ),
+                    DropdownButtonFormField<String>(
+                      key: const Key('expenses-settle-to'),
+                      // ignore: deprecated_member_use
+                      value: _to,
+                      decoration: InputDecoration(
+                        labelText: t.expensesSettleTo,
+                      ),
+                      items: _items(t, members, myId),
+                      onChanged: _busy ? null : (v) => setState(() => _to = v),
+                    ),
+                    TextFormField(
+                      key: const Key('expenses-settle-amount'),
+                      controller: _amount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(labelText: t.expensesAmount),
+                      validator: (v) => parseEurosToCents(v ?? '') != null
+                          ? null
+                          : t.expensesAmountInvalid,
+                    ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          _error!,
+                          key: const Key('expenses-settle-error'),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('expenses-settle-submit'),
+          onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
+              ? null
+              : () => _submit(membersAsync.value ?? const <SpaceMember>[]),
+          child: Text(t.expensesSettle),
+        ),
       ],
     );
   }

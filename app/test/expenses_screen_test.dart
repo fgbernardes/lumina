@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
+import 'package:lumina/domain/models/settlement.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/features/expenses/expenses_screen.dart';
 
@@ -77,6 +78,7 @@ void main() {
     expect(find.text('Ainda não há despesas neste espaço.'), findsOneWidget);
     expect(find.byKey(const Key('expenses-balance')), findsOneWidget);
     expect(find.text('Estás em dia.'), findsOneWidget);
+    expect(find.byKey(const Key('expenses-settle')), findsOneWidget);
   });
 
   testWidgets('mostra despesa, quem pagou e saldo a dever', (tester) async {
@@ -134,5 +136,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('As partes têm de somar o total.'), findsOneWidget);
     expect(find.text('Gás'), findsOneWidget); // still in the dialog
+  });
+
+  testWidgets('mostra um acerto na lista', (tester) async {
+    await _pump(
+      tester,
+      expenses: FakeExpenseStore(
+        settlements: [
+          Settlement(
+            id: 'st1',
+            spaceId: 's1',
+            fromUser: 'u2',
+            toUser: 'u1',
+            amountCents: 1000,
+            settledAt: DateTime(2026, 11, 4, 12),
+            createdBy: 'u2',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('expenses-settlements')), findsOneWidget);
+    expect(find.byKey(const Key('expenses-settlement-st1')), findsOneWidget);
+    expect(find.textContaining('Ana pagou'), findsOneWidget);
+    expect(find.textContaining('a Filipe'), findsOneWidget);
+    expect(find.textContaining('4/11/2026'), findsOneWidget);
+  });
+
+  testWidgets('regista acerto e atualiza o saldo', (tester) async {
+    final expenses = FakeExpenseStore(items: [_expense()], balance: -2250);
+    await _pump(tester, expenses: expenses);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Deves'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+    await tester.pumpAndSettle();
+    expect(expenses.calls, contains('settle:u1:u2:2250'));
+    expect(find.byKey(const Key('expenses-settlement-st1')), findsOneWidget);
+    expect(find.textContaining('Filipe pagou'), findsOneWidget);
+    expect(find.textContaining('a Ana'), findsOneWidget);
+    expect(find.text('Estás em dia.'), findsOneWidget);
+  });
+
+  testWidgets('acerto entre a mesma pessoa é rejeitado', (tester) async {
+    await _pump(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('expenses-settle-amount')),
+      '10,00',
+    );
+    await tester.tap(find.byKey(const Key('expenses-settle-to')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filipe (tu)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('O acerto tem de ser entre duas pessoas diferentes.'),
+      findsOneWidget,
+    );
   });
 }

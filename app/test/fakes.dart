@@ -16,6 +16,7 @@ import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
+import 'package:lumina/domain/models/settlement.dart';
 import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/domain/models/space_member.dart';
@@ -284,13 +285,21 @@ class FakeShopping implements ShoppingRepository {
 }
 
 class FakeExpenseStore implements ExpenseStore {
-  FakeExpenseStore({List<Expense>? items, this.balance = 0})
-    : items = [...?items];
+  FakeExpenseStore({
+    List<Expense>? items,
+    List<Settlement>? settlements,
+    this.balance = 0,
+  }) : items = [...?items],
+       settlements = [...?settlements];
   List<Expense> items;
+  List<Settlement> settlements;
   int balance;
+  String currentUserId = 'u1';
   Object? listError;
   Object? createError;
   Object? balanceError;
+  Object? settleListError;
+  Object? settleCreateError;
   Completer<void>? gate;
   final calls = <String>[];
 
@@ -348,6 +357,40 @@ class FakeExpenseStore implements ExpenseStore {
     if (gate != null) await gate!.future;
     if (balanceError != null) throw balanceError!;
     return balance;
+  }
+
+  @override
+  Future<List<Settlement>> listSettlements(String spaceId) async {
+    calls.add('settlements:$spaceId');
+    if (gate != null) await gate!.future;
+    if (settleListError != null) throw settleListError!;
+    return sortSettlements(
+      settlements.where((s) => s.spaceId == spaceId).toList(),
+    );
+  }
+
+  @override
+  Future<Settlement> createSettlement({
+    required String spaceId,
+    required String fromUser,
+    required String toUser,
+    required int amountCents,
+  }) async {
+    calls.add('settle:$fromUser:$toUser:$amountCents');
+    if (settleCreateError != null) throw settleCreateError!;
+    final s = Settlement(
+      id: 'st${settlements.length + 1}',
+      spaceId: spaceId,
+      fromUser: fromUser,
+      toUser: toUser,
+      amountCents: amountCents,
+      settledAt: DateTime(2026, 11, 29, 15),
+      createdBy: currentUserId,
+    );
+    settlements.add(s);
+    if (fromUser == currentUserId) balance += amountCents;
+    if (toUser == currentUserId) balance -= amountCents;
+    return s;
   }
 }
 

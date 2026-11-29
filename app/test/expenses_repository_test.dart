@@ -63,4 +63,42 @@ void main() {
       'e1',
     ]);
   });
+
+  test('isSettlementPairValid rejeita a mesma pessoa', () {
+    expect(isSettlementPairValid('u1', 'u2'), isTrue);
+    expect(isSettlementPairValid('u1', 'u1'), isFalse);
+    expect(isSettlementPairValid('', 'u2'), isFalse);
+  });
+
+  test('createSettlementPayload e settlementFromRow', () {
+    expect(
+      createSettlementPayload(
+        spaceId: 's1',
+        fromUser: 'u2',
+        toUser: 'u1',
+        amountCents: 2250,
+        createdBy: 'u2',
+      ),
+      {
+        'space_id': 's1',
+        'from_user': 'u2',
+        'to_user': 'u1',
+        'amount_cents': 2250,
+        'created_by': 'u2',
+      },
+    );
+    final s = settlementFromRow({
+      'id': 'st1',
+      'space_id': 's1',
+      'from_user': 'u2',
+      'to_user': 'u1',
+      'amount_cents': 2250,
+      'settled_at': '2026-11-04T12:00:00.000',
+      'created_by': 'u2',
+    });
+    expect(s.fromUser, 'u2');
+    expect(s.toUser, 'u1');
+    expect(s.amountCents, 2250);
+    expect(s.settledAt, DateTime(2026, 11, 4, 12));
+  });
 }

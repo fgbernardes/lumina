@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B e do F1-C.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C e do F1-C b.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -87,12 +87,13 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - Sem migração nova. Sem acertos (`settlements`) neste passo: fica um passo imediato a seguir, antes ou a par do F1-D.
 - Atalho no painel para `/expenses`. Correção: `ExpenseParticipant.toJson` envia `amount_cents`, como a RPC espera (antes ia `amount`).
 
-### F1-C b. Acertos entre membros (`feat/settlements`): a seguir, se couber
+### F1-C b. Acertos entre membros (`feat/settlements`): feito
 
-- Registar um acerto (`settlements`) entre dois membros e ver o efeito no saldo.
-- Sem migração nova. Pode ir num branch próprio a partir de `feat/expenses`, ou juntar-se ao F1-D se for curto.
+- No ecrã de despesas, «Registar acerto»: quem pagou, quem recebeu e o valor em euros (cêntimos na base). Insert directo em `settlements` sob RLS (quem cria tem de ser um dos dois, ou admin).
+- A lista de acertos aparece abaixo das despesas. O saldo (`my_balance`) atualiza-se a seguir. Com dois membros e saldo diferente de zero, o diálogo pré-preenche o sentido e o valor absoluto.
+- Sem migração nova. Sem apagar acertos neste passo.
 
-### F1-D. Membros e convites (`feat/members-invites`)
+### F1-D. Membros e convites (`feat/members`): próximo
 
 Sem isto a app não é realmente partilhada.
 

@@ -6,6 +6,7 @@ import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/settlement.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task_supply.dart';
 import '../supabase_client.dart';
@@ -173,5 +174,13 @@ final spaceMembersForSpaceProvider = FutureProvider.autoDispose
     .family<List<SpaceMember>, String>(
       (ref, spaceId) =>
           ref.watch(spaceMembersRepositoryProvider).listForSpace(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Acertos do espaço. Sem retry automático.
+final settlementsForSpaceProvider = FutureProvider.autoDispose
+    .family<List<Settlement>, String>(
+      (ref, spaceId) =>
+          ref.watch(expenseStoreProvider).listSettlements(spaceId),
       retry: (_, _) => null,
     );

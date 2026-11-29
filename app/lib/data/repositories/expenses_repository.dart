@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/i18n/formatters.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/settlement.dart';
 import '../supabase_client.dart';
 
 /// Lista, cria e lê o saldo das despesas do espaço.
@@ -20,6 +21,13 @@ abstract class ExpenseStore {
     String? taskId,
   });
   Future<int> myBalance(String spaceId);
+  Future<List<Settlement>> listSettlements(String spaceId);
+  Future<Settlement> createSettlement({
+    required String spaceId,
+    required String fromUser,
+    required String toUser,
+    required int amountCents,
+  });
 }
 
 class SupabaseExpenseStore implements ExpenseStore {
@@ -70,6 +78,46 @@ class SupabaseExpenseStore implements ExpenseStore {
 
   @override
   Future<int> myBalance(String spaceId) => _rpc.myBalance(spaceId);
+
+  static const _settlementColumns =
+      'id, space_id, from_user, to_user, amount_cents, settled_at, created_by';
+
+  @override
+  Future<List<Settlement>> listSettlements(String spaceId) async {
+    final rows = await _client
+        .from('settlements')
+        .select(_settlementColumns)
+        .eq('space_id', spaceId)
+        .order('settled_at', ascending: false);
+    return sortSettlements([for (final row in rows) settlementFromRow(row)]);
+  }
+
+  @override
+  Future<Settlement> createSettlement({
+    required String spaceId,
+    required String fromUser,
+    required String toUser,
+    required int amountCents,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) {
+      throw StateError('Sessão inválida');
+    }
+    final row = await _client
+        .from('settlements')
+        .insert(
+          createSettlementPayload(
+            spaceId: spaceId,
+            fromUser: fromUser,
+            toUser: toUser,
+            amountCents: amountCents,
+            createdBy: uid,
+          ),
+        )
+        .select(_settlementColumns)
+        .single();
+    return settlementFromRow(row);
+  }
 }
 
 class ExpensesRepository {
@@ -163,5 +211,38 @@ List<Expense> sortExpenses(List<Expense> items) {
     if (byDay != 0) return byDay;
     return b.createdAt.compareTo(a.createdAt);
   });
+  return items;
+}
+
+/// Acerto entre duas pessoas diferentes, com valor positivo.
+bool isSettlementPairValid(String fromUser, String toUser) =>
+    fromUser.isNotEmpty && toUser.isNotEmpty && fromUser != toUser;
+
+Map<String, dynamic> createSettlementPayload({
+  required String spaceId,
+  required String fromUser,
+  required String toUser,
+  required int amountCents,
+  required String createdBy,
+}) => {
+  'space_id': spaceId,
+  'from_user': fromUser,
+  'to_user': toUser,
+  'amount_cents': amountCents,
+  'created_by': createdBy,
+};
+
+Settlement settlementFromRow(Map<String, dynamic> row) => Settlement(
+  id: row['id'] as String,
+  spaceId: row['space_id'] as String,
+  fromUser: row['from_user'] as String,
+  toUser: row['to_user'] as String,
+  amountCents: expenseAmountFrom(row['amount_cents']),
+  settledAt: DateTime.parse(row['settled_at'] as String).toLocal(),
+  createdBy: row['created_by'] as String,
+);
+
+List<Settlement> sortSettlements(List<Settlement> items) {
+  items.sort((a, b) => b.settledAt.compareTo(a.settledAt));
   return items;
 }
