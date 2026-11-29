@@ -113,9 +113,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Escolher um modelo'), findsOneWidget);
-    await tester.tap(
-      find.byKey(Key('floorplan-template-${t2Template.id}')),
-    );
+    await tester.tap(find.byKey(Key('floorplan-template-${t2Template.id}')));
     await tester.pump();
     await tester.pump();
     expect(fp.calls, contains('apply:s1:${t2Template.id}'));
