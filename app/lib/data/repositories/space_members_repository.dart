@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
 
-/// Membros do espaço, para o rateio das despesas (e, mais tarde, F1-D).
+/// Membros do espaço, para o rateio das despesas e o ecrã de membros.
 abstract class SpaceMembersRepository {
   Future<List<SpaceMember>> listForSpace(String spaceId);
 }

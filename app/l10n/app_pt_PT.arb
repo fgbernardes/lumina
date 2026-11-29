@@ -50,6 +50,7 @@
   "spaceNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
   "spaceCreateError": "Não deu para criar o espaço.",
   "cancel": "Cancelar",
+  "close": "Fechar",
   "create": "Criar",
   "kindHouse": "Casa",
   "kindGarage": "Garagem",
@@ -251,5 +252,31 @@
         "type": "String"
       }
     }
-  }
+  },
+  "membersEmpty": "Ainda não há ninguém listado neste espaço.",
+  "membersLoadError": "Não deu para carregar os membros.",
+  "membersInvite": "Novo convite",
+  "membersInviteTitle": "Convite criado",
+  "membersInviteHint": "Parte este código com quem queres acrescentar. Essa pessoa entra em Espaços, com sessão iniciada, e cola o código.",
+  "membersInviteCode": "Código",
+  "membersInviteCopyCode": "Copiar código",
+  "membersInviteCopyLink": "Copiar ligação",
+  "membersInviteCopiedCode": "Código copiado.",
+  "membersInviteCopiedLink": "Ligação copiada.",
+  "membersInviteCreateError": "Não deu para criar o convite.",
+  "membersInvites": "Convites por aceitar",
+  "membersInvitesLoadError": "Não deu para carregar os convites.",
+  "membersInviteExpires": "Expira a {date}",
+  "@membersInviteExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesAcceptInvite": "Tenho um convite",
+  "spacesAcceptInviteTitle": "Aceitar convite",
+  "spacesAcceptInviteToken": "Código do convite",
+  "spacesAcceptInviteInvalid": "Cola o código do convite.",
+  "spacesAcceptInviteError": "Não deu para aceitar o convite. Confirma o código e se ainda é válido."
 }

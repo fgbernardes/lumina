@@ -7,6 +7,7 @@ import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/settlement.dart';
+import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task_supply.dart';
 import '../supabase_client.dart';
@@ -14,6 +15,7 @@ import 'auth_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
+import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
 import 'my_spaces_repository.dart';
@@ -108,6 +110,9 @@ final expenseStoreProvider = Provider<ExpenseStore>(
 final spaceMembersRepositoryProvider = Provider<SpaceMembersRepository>(
   (ref) => SupabaseSpaceMembersRepository(ref.watch(supabaseClientProvider)),
 );
+final spaceInvitesRepositoryProvider = Provider<SpaceInvitesRepository>(
+  (ref) => SupabaseSpaceInvitesRepository(ref.watch(supabaseClientProvider)),
+);
 final lumaRepositoryProvider = Provider(
   (ref) => LumaRepository(ref.watch(rpcClientProvider)),
 );
@@ -182,5 +187,13 @@ final settlementsForSpaceProvider = FutureProvider.autoDispose
     .family<List<Settlement>, String>(
       (ref, spaceId) =>
           ref.watch(expenseStoreProvider).listSettlements(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Convites por aceitar do espaço. Só os admins os vêem (RLS).
+final pendingInvitesForSpaceProvider = FutureProvider.autoDispose
+    .family<List<SpaceInvite>, String>(
+      (ref, spaceId) =>
+          ref.watch(spaceInvitesRepositoryProvider).listPending(spaceId),
       retry: (_, _) => null,
     );

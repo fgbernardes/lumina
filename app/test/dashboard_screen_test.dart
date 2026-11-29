@@ -253,5 +253,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('dash-expenses')), findsOneWidget);
     expect(find.byTooltip('Despesas'), findsOneWidget);
+    expect(find.byKey(const Key('dash-members')), findsOneWidget);
+    expect(find.byTooltip('Membros'), findsOneWidget);
   });
 }

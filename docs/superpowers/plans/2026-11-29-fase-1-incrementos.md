@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C e do F1-C b.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b e do F1-D.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -93,12 +93,12 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - A lista de acertos aparece abaixo das despesas. O saldo (`my_balance`) atualiza-se a seguir. Com dois membros e saldo diferente de zero, o diálogo pré-preenche o sentido e o valor absoluto.
 - Sem migração nova. Sem apagar acertos neste passo.
 
-### F1-D. Membros e convites (`feat/members`): próximo
+### F1-D. Membros e convites (`feat/members`): feito
 
-Sem isto a app não é realmente partilhada.
-
-- Ver os membros do espaço, o papel e o convite (criar / copiar o link ou o código, aceitar `accept_invite`).
-- O mínimo das flags de visibilidade que um admin já pode gerir na base de dados, se for simples; senão, só no incremento seguinte.
+- `/members` deixa de ser placeholder: lista os membros com nome e papel. Um admin cria um convite (insert em `space_invites` sob RLS), vê os pendentes e pode copiar o código ou a ligação `com.culturagratis.lumina://invite/…`.
+- Em Espaços, «Tenho um convite» cola o código e chama `accept_invite`; o espaço passa a ser o escolhido. A app ainda não abre sozinha a partir da ligação (fica para um passo curto a seguir, com intent-filter e rota).
+- Sem migração nova. As flags `can_see_expenses` e `can_see_others_tasks` ficam para um passo imediato (o admin já as pode mudar na base).
+- Atalho no painel para `/members`.
 
 ### F1-E. Planta simbólica (`feat/floorplan`)
 

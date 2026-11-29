@@ -11,6 +11,7 @@ import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
+import 'package:lumina/data/repositories/space_invites_repository.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
@@ -19,6 +20,7 @@ import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/settlement.dart';
 import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
+import 'package:lumina/domain/models/space_invite.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
@@ -410,6 +412,51 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   }
 }
 
+class FakeSpaceInvites implements SpaceInvitesRepository {
+  FakeSpaceInvites({List<SpaceInvite>? pending, this.acceptResult = 's-inv'})
+    : pending = [...?pending];
+  List<SpaceInvite> pending;
+  String acceptResult;
+  Object? listError;
+  Object? createError;
+  Object? acceptError;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<List<SpaceInvite>> listPending(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortInvites(
+      pending.where((i) => i.spaceId == spaceId && i.isPending).toList(),
+    );
+  }
+
+  @override
+  Future<SpaceInvite> create({required String spaceId}) async {
+    calls.add('create:$spaceId');
+    if (createError != null) throw createError!;
+    final invite = SpaceInvite(
+      id: 'inv${pending.length + 1}',
+      spaceId: spaceId,
+      token: 'tok-${pending.length + 1}',
+      role: SpaceRole.member,
+      invitedBy: 'u1',
+      expiresAt: DateTime(2026, 12, 6, 12),
+    );
+    pending.add(invite);
+    return invite;
+  }
+
+  @override
+  Future<String> accept(String token) async {
+    calls.add('accept:${token.trim()}');
+    if (acceptError != null) throw acceptError!;
+    return acceptResult;
+  }
+}
+
 Widget localized({required Widget child}) => MaterialApp(
   locale: const Locale('pt', 'PT'),
   supportedLocales: AppLocalizations.supportedLocales,
@@ -432,6 +479,7 @@ Widget scoped(
   ShoppingRepository? shopping,
   ExpenseStore? expenses,
   SpaceMembersRepository? members,
+  SpaceInvitesRepository? invites,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -447,6 +495,9 @@ Widget scoped(
     expenseStoreProvider.overrideWithValue(expenses ?? FakeExpenseStore()),
     spaceMembersRepositoryProvider.overrideWithValue(
       members ?? FakeSpaceMembers(),
+    ),
+    spaceInvitesRepositoryProvider.overrideWithValue(
+      invites ?? FakeSpaceInvites(),
     ),
   ],
   child: child,

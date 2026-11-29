@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/space_invite.dart';
+import 'package:lumina/domain/models/space_member.dart';
+import 'package:lumina/features/members/members_screen.dart';
+
+import 'fakes.dart';
+
+final _members = [
+  const SpaceMember(userId: 'u1', role: SpaceRole.admin, displayName: 'Filipe'),
+  const SpaceMember(userId: 'u2', role: SpaceRole.member, displayName: 'Ana'),
+];
+
+Future<void> _pump(
+  WidgetTester tester, {
+  FakeSpaceMembers? members,
+  FakeSpaceInvites? invites,
+  bool signedIn = true,
+  SpaceRole myRole = SpaceRole.admin,
+  String? space = 's1',
+}) async {
+  var list = members ?? FakeSpaceMembers(_members);
+  if (myRole != SpaceRole.admin && members == null) {
+    list = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.member,
+        displayName: 'Filipe',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Ana',
+      ),
+    ]);
+  }
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    scoped(
+      localized(child: const MembersScreen()),
+      auth: FakeAuth(signedIn: signedIn),
+      members: list,
+      invites: invites ?? FakeSpaceInvites(),
+    ),
+  );
+  if (space != null) {
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(MembersScreen)),
+    );
+    await c.read(currentSpaceProvider.notifier).select(space);
+  }
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('sem espaço pede para escolher um', (tester) async {
+    await _pump(tester, space: null);
+    expect(find.text('Ainda não escolheste um espaço.'), findsOneWidget);
+    expect(find.byKey(const Key('members-invite')), findsNothing);
+  });
+
+  testWidgets('lista membros e o papel', (tester) async {
+    await _pump(tester);
+    await tester.pump();
+    expect(find.byKey(const Key('members-item-u1')), findsOneWidget);
+    expect(find.byKey(const Key('members-item-u2')), findsOneWidget);
+    expect(find.text('Filipe (tu)'), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Admin'), findsOneWidget);
+    expect(find.text('Membro'), findsOneWidget);
+    expect(find.byKey(const Key('members-invite')), findsOneWidget);
+  });
+
+  testWidgets('membro comum não cria convites', (tester) async {
+    await _pump(tester, myRole: SpaceRole.member);
+    await tester.pump();
+    expect(find.byKey(const Key('members-invite')), findsNothing);
+    expect(find.byKey(const Key('members-invites')), findsNothing);
+  });
+
+  testWidgets('admin cria convite e vê o código', (tester) async {
+    final invites = FakeSpaceInvites();
+    await _pump(tester, invites: invites);
+    await tester.tap(find.byKey(const Key('members-invite')));
+    await tester.pump();
+    await tester.pump();
+    expect(invites.calls, contains('create:s1'));
+    expect(find.byKey(const Key('members-invite-token')), findsOneWidget);
+    expect(find.text('tok-1'), findsWidgets);
+    await tester.tap(find.byKey(const Key('members-invite-done')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('members-invite-inv1')), findsOneWidget);
+    expect(find.textContaining('Expira a'), findsOneWidget);
+  });
+
+  testWidgets('mostra convite pendente já existente', (tester) async {
+    await _pump(
+      tester,
+      invites: FakeSpaceInvites(
+        pending: [
+          SpaceInvite(
+            id: 'inv9',
+            spaceId: 's1',
+            token: 'tok-pending',
+            role: SpaceRole.member,
+            invitedBy: 'u1',
+            expiresAt: DateTime(2026, 12, 6, 12),
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('members-invites')), findsOneWidget);
+    expect(find.text('tok-pending'), findsOneWidget);
+  });
+}

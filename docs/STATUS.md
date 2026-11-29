@@ -168,3 +168,10 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - No ecrã de despesas: botão «Registar acerto», lista de acertos e atualização do saldo. Quem pagou, quem recebeu e o valor (euros na UI, cêntimos na base). Insert em `settlements` sob RLS: o autor tem de ser um dos dois, ou admin. Com dois membros e saldo diferente de zero, o diálogo pré-preenche o sentido e o valor.
 - Sem migração nova. Sem apagar acertos neste passo.
 - Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/members` (membros e convites)
+- Branch a partir de `feat/settlements` (`ef11737`). F1-D.
+- `/members` deixa de ser placeholder. Lista nome e papel. Um admin cria convite (insert em `space_invites` sob RLS), vê os pendentes e copia o código ou a ligação. Em Espaços, «Tenho um convite» aceita o código via `accept_invite` e escolhe esse espaço.
+- Sem migração nova. A app ainda não abre sozinha a partir da ligação. As flags de visibilidade (`can_see_expenses`, `can_see_others_tasks`) ficam para o passo seguinte.
+- O painel ganha um atalho para `/members`.
+- Texto novo em `l10n/app_pt_PT.arb`.
