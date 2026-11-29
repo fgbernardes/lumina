@@ -37,6 +37,7 @@ void main() {
     expect(item.unit, 'L');
     expect(item.status, ShoppingStatus.needed);
     expect(item.sourceTaskId, 't9');
+    expect(item.sourceTaskTitle, isNull);
     expect(item.createdAt, DateTime.utc(2026, 11, 1, 10));
     expect(item.boughtAt, isNull);
 
@@ -85,5 +86,29 @@ void main() {
       'added_by': 'u1',
     });
     expect(markBoughtPayload(), {'status': 'bought'});
+  });
+
+  test('shoppingFromRow lê o título da tarefa embutido', () {
+    final item = shoppingFromRow({
+      'id': 'i3',
+      'space_id': 's1',
+      'name': 'Esponja',
+      'quantity': 1,
+      'unit': null,
+      'status': 'needed',
+      'source_task_id': 't9',
+      'tasks': {'title': 'Lavar a loiça'},
+      'bought_at': null,
+      'created_at': '2026-11-01T10:00:00Z',
+    });
+    expect(item.sourceTaskTitle, 'Lavar a loiça');
+    expect(taskTitleFromEmbed({'title': 'X'}), 'X');
+    expect(
+      taskTitleFromEmbed([
+        {'title': 'Y'},
+      ]),
+      'Y',
+    );
+    expect(taskTitleFromEmbed(null), isNull);
   });
 }

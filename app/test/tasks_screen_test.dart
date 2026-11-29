@@ -135,4 +135,40 @@ void main() {
     expect(find.text('A meio'), findsOneWidget);
     expect(find.byKey(const Key('task-check-p1')), findsOneWidget);
   });
+
+  testWidgets('abrir a tarefa mostra materiais e deixa acrescentar em falta', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([_task('t1', 'Lavar a loiça', TaskStatus.todo)]);
+    await _pump(tester, tasks);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-tile-t1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-supplies-header')), findsOneWidget);
+    expect(find.text('Materiais'), findsOneWidget);
+    expect(find.byKey(const Key('task-supplies-empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('supply-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('supply-name')),
+      '  Detergente  ',
+    );
+    await tester.tap(find.byKey(const Key('supply-create-submit')));
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('addSupply:t1:Detergente:true'));
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('setMissing:m1:false'));
+  });
+
+  testWidgets('tarefa feita não deixa acrescentar materiais', (tester) async {
+    await _pump(tester, FakeTasks([_task('t2', 'Varrer', TaskStatus.done)]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-tile-t2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-supplies-header')), findsOneWidget);
+    expect(find.byKey(const Key('supply-create')), findsNothing);
+  });
 }

@@ -72,4 +72,42 @@ void main() {
     });
     expect(markDonePayload(), {'status': 'done'});
   });
+
+  test('supplyFromRow e payloads de materiais', () {
+    final supply = supplyFromRow({
+      'id': 'm1',
+      'task_id': 't1',
+      'space_id': 's1',
+      'name': 'Detergente',
+      'quantity': '1.50',
+      'unit': 'L',
+      'is_missing': true,
+      'created_at': '2026-11-01T10:00:00Z',
+    });
+    expect(supply.taskId, 't1');
+    expect(supply.name, 'Detergente');
+    expect(supply.quantity, 1.5);
+    expect(supply.unit, 'L');
+    expect(supply.isMissing, isTrue);
+    expect(isSupplyNameValid('  '), isFalse);
+    expect(isSupplyNameValid('a'), isTrue);
+    expect(isSupplyNameValid('x' * 80), isTrue);
+    expect(isSupplyNameValid('x' * 81), isFalse);
+    expect(createSupplyPayload(taskId: 't1', spaceId: 's', name: '  Leite  '), {
+      'task_id': 't1',
+      'space_id': 's',
+      'name': 'Leite',
+      'is_missing': true,
+    });
+    expect(
+      createSupplyPayload(
+        taskId: 't1',
+        spaceId: 's',
+        name: 'Leite',
+        isMissing: false,
+      ),
+      {'task_id': 't1', 'space_id': 's', 'name': 'Leite', 'is_missing': false},
+    );
+    expect(setSupplyMissingPayload(isMissing: false), {'is_missing': false});
+  });
 }

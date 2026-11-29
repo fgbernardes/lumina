@@ -141,7 +141,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ## Plano de incrementos da Fase 1 (2026-11-29)
 - Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
 - Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
-- Ordem: compras (F1-A), materiais da tarefa (F1-B), despesas (F1-C), membros e convites (F1-D), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C), membros e convites (F1-D), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
 
 ## Branch `feat/shopping-list` (lista de compras)
 - `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
@@ -149,3 +149,9 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Criar pede só o nome (1–80, validado na app antes da rede) via FAB; a quantidade fica 1 por defeito. Marcar comprado é a checkbox em Por comprar; comprados ficam só de leitura. A UI não cancela. Os materiais da tarefa (ligação completa) ficam no incremento F1-B.
 - O painel ganha um atalho para `/shopping`.
 - Texto novo em `l10n/app_pt_PT.arb`. Sem retry automático do Riverpod.
+
+## Branch `feat/task-materials` (materiais da tarefa)
+- Ao tocar numa tarefa em `/tasks`, abre o ecrã de materiais. Nas tarefas `todo` e `in_progress` pode-se acrescentar um material (nome 1–80) e ligar ou desligar «Em falta (vai para as compras)» (ligado por defeito). Feitas e canceladas são só de leitura.
+- Sem migração nova. `insert` / `update` em `task_supplies` sob RLS. O trigger `sync_supply_to_shopping` cria ou atualiza o item na lista quando `is_missing` passa a verdadeiro, e cancela-o (se ainda estiver `needed`) quando a falta é desmarcada. Marcar o item como comprado já limpava `is_missing` (F1-A).
+- Na lista de compras, um item com tarefa de origem mostra «Da tarefa: {título}» (select com `tasks!source_task_id(title)`). Se o id existir mas o título não for visível, mostra «De uma tarefa».
+- Texto novo em `l10n/app_pt_PT.arb`.

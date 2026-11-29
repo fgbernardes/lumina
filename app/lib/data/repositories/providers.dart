@@ -5,6 +5,7 @@ import '../../domain/models/dashboard.dart';
 import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/task_supply.dart';
 import '../supabase_client.dart';
 import 'auth_repository.dart';
 import 'current_space_store.dart';
@@ -135,5 +136,12 @@ final shoppingForSpaceProvider = FutureProvider.autoDispose
     .family<List<ShoppingItem>, String>(
       (ref, spaceId) =>
           ref.watch(shoppingRepositoryProvider).listForSpace(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Materiais de uma tarefa. Sem retry automático.
+final suppliesForTaskProvider = FutureProvider.autoDispose
+    .family<List<TaskSupply>, String>(
+      (ref, taskId) => ref.watch(tasksRepositoryProvider).listSupplies(taskId),
       retry: (_, _) => null,
     );

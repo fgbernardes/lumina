@@ -11,6 +11,7 @@ class ShoppingItem {
     this.quantity = 1,
     this.unit,
     this.sourceTaskId,
+    this.sourceTaskTitle,
     this.boughtAt,
   });
 
@@ -22,5 +23,6 @@ class ShoppingItem {
   final num quantity;
   final String? unit;
   final String? sourceTaskId;
+  final String? sourceTaskTitle;
   final DateTime? boughtAt;
 }

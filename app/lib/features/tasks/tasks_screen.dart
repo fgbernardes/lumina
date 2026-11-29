@@ -8,6 +8,7 @@ import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
+import 'task_detail_screen.dart';
 
 /// Lista do espaço atual: criar com título e passar de `todo` a `done`.
 class TasksScreen extends ConsumerWidget {
@@ -158,11 +159,18 @@ class _TaskListState extends ConsumerState<_TaskList> {
     );
   }
 
+  void _open(Task task) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(task: task)),
+    );
+  }
+
   Widget _tile(Task task, {required _TileKind kind}) {
     if (kind == _TileKind.cancelled) {
       return ListTile(
         key: Key('task-tile-${task.id}'),
         title: Text(task.title),
+        onTap: () => _open(task),
       );
     }
     final busy = _busy.contains(task.id);
@@ -175,6 +183,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
         onChanged: isDone || busy ? null : (_) => _complete(task),
       ),
       title: Text(task.title),
+      onTap: () => _open(task),
     );
   }
 }

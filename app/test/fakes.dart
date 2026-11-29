@@ -16,6 +16,7 @@ import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/domain/models/task.dart';
+import 'package:lumina/domain/models/task_supply.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({this.signedIn = false});
@@ -161,6 +162,64 @@ class FakeTasks implements TasksRepository {
   Future<void> setMyRanking(String spaceId, {required bool show}) async {
     calls.add('rank:$spaceId:$show');
   }
+
+  final supplies = <TaskSupply>[];
+  Object? suppliesError;
+  Object? addSupplyError;
+  Object? setMissingError;
+
+  @override
+  Future<List<TaskSupply>> listSupplies(String taskId) async {
+    calls.add('supplies:$taskId');
+    if (suppliesError != null) throw suppliesError!;
+    return [
+      for (final s in supplies)
+        if (s.taskId == taskId) s,
+    ];
+  }
+
+  @override
+  Future<TaskSupply> addSupply({
+    required String taskId,
+    required String spaceId,
+    required String name,
+    bool isMissing = true,
+  }) async {
+    calls.add('addSupply:$taskId:${name.trim()}:$isMissing');
+    if (addSupplyError != null) throw addSupplyError!;
+    final supply = TaskSupply(
+      id: 'm${supplies.length + 1}',
+      taskId: taskId,
+      spaceId: spaceId,
+      name: name.trim(),
+      isMissing: isMissing,
+      createdAt: DateTime.utc(2026, 11, 29, supplies.length),
+    );
+    supplies.add(supply);
+    return supply;
+  }
+
+  @override
+  Future<void> setSupplyMissing(
+    String supplyId, {
+    required bool isMissing,
+  }) async {
+    calls.add('setMissing:$supplyId:$isMissing');
+    if (setMissingError != null) throw setMissingError!;
+    final i = supplies.indexWhere((s) => s.id == supplyId);
+    if (i < 0) return;
+    final old = supplies[i];
+    supplies[i] = TaskSupply(
+      id: old.id,
+      taskId: old.taskId,
+      spaceId: old.spaceId,
+      name: old.name,
+      isMissing: isMissing,
+      createdAt: old.createdAt,
+      quantity: old.quantity,
+      unit: old.unit,
+    );
+  }
 }
 
 class FakeShopping implements ShoppingRepository {
@@ -214,6 +273,7 @@ class FakeShopping implements ShoppingRepository {
       quantity: old.quantity,
       unit: old.unit,
       sourceTaskId: old.sourceTaskId,
+      sourceTaskTitle: old.sourceTaskTitle,
       boughtAt: DateTime.utc(2026, 11, 29, 12),
     );
   }

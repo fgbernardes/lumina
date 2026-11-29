@@ -141,4 +141,24 @@ void main() {
       expect(find.byKey(const Key('shopping-check-c1')), findsNothing);
     },
   );
+
+  testWidgets('mostra a tarefa de origem no item de compras', (tester) async {
+    await _pump(
+      tester,
+      FakeShopping([
+        ShoppingItem(
+          id: 'i1',
+          spaceId: 's1',
+          name: 'Detergente',
+          status: ShoppingStatus.needed,
+          createdAt: DateTime.utc(2026, 11, 1),
+          sourceTaskId: 't1',
+          sourceTaskTitle: 'Lavar a loiça',
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.text('Da tarefa: Lavar a loiça'), findsOneWidget);
+  });
 }

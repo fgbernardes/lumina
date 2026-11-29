@@ -15,7 +15,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   final SupabaseClient _client;
 
   static const _columns =
-      'id, space_id, name, quantity, unit, status, source_task_id, bought_at, created_at';
+      'id, space_id, name, quantity, unit, status, source_task_id, bought_at, created_at, tasks!source_task_id(title)';
 
   @override
   Future<List<ShoppingItem>> listForSpace(String spaceId) async {
@@ -72,6 +72,7 @@ ShoppingItem shoppingFromRow(Map<String, dynamic> row) => ShoppingItem(
   quantity: shoppingQuantityFrom(row['quantity']),
   unit: row['unit'] as String?,
   sourceTaskId: row['source_task_id'] as String?,
+  sourceTaskTitle: taskTitleFromEmbed(row['tasks']),
   boughtAt: row['bought_at'] == null
       ? null
       : DateTime.parse(row['bought_at'] as String),
@@ -111,3 +112,17 @@ Map<String, dynamic> createShoppingPayload({
 }) => {'space_id': spaceId, 'name': name.trim(), 'added_by': ?addedBy};
 
 Map<String, dynamic> markBoughtPayload() => {'status': 'bought'};
+
+/// Título da tarefa embutido no select (`tasks!source_task_id(title)`).
+String? taskTitleFromEmbed(Object? value) {
+  if (value is Map && value['title'] is String) {
+    return value['title'] as String;
+  }
+  if (value is List && value.isNotEmpty) {
+    final first = value.first;
+    if (first is Map && first['title'] is String) {
+      return first['title'] as String;
+    }
+  }
+  return null;
+}

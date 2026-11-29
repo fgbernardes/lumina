@@ -162,5 +162,24 @@
   "shoppingBuyError": "Não deu para marcar o item como comprado.",
   "shoppingSectionNeeded": "Por comprar",
   "shoppingSectionBought": "Comprados",
-  "shoppingSectionCancelled": "Cancelados"
+  "shoppingSectionCancelled": "Cancelados",
+  "shoppingFromTask": "Da tarefa: {title}",
+  "@shoppingFromTask": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingFromTaskUnknown": "De uma tarefa",
+  "tasksSupplies": "Materiais",
+  "tasksNoSupplies": "Ainda não há materiais nesta tarefa.",
+  "tasksSupplyAdd": "Novo material",
+  "tasksSupplyAddTitle": "Novo material",
+  "tasksSupplyName": "Nome",
+  "tasksSupplyNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
+  "tasksSupplyMissing": "Em falta (vai para as compras)",
+  "tasksSupplyAddError": "Não deu para acrescentar o material.",
+  "tasksSupplyUpdateError": "Não deu para atualizar o material.",
+  "tasksSupplyLoadError": "Não deu para carregar os materiais."
 }

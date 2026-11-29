@@ -163,10 +163,16 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
   }
 
   Widget _tile(ShoppingItem item, {required _TileKind kind}) {
+    final t = AppLocalizations.of(context);
+    final fromTask = item.sourceTaskTitle != null
+        ? t.shoppingFromTask(item.sourceTaskTitle!)
+        : (item.sourceTaskId != null ? t.shoppingFromTaskUnknown : null);
+    final subtitle = fromTask == null ? null : Text(fromTask);
     if (kind == _TileKind.cancelled) {
       return ListTile(
         key: Key('shopping-tile-${item.id}'),
         title: Text(item.name),
+        subtitle: subtitle,
       );
     }
     final busy = _busy.contains(item.id);
@@ -179,6 +185,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         onChanged: isBought || busy ? null : (_) => _buy(item),
       ),
       title: Text(item.name),
+      subtitle: subtitle,
     );
   }
 }

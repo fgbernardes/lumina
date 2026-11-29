@@ -1,7 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano de trabalho, a partir do branch `feat/platforms` (`0b9affe`)
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A e do F1-B.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -28,14 +29,15 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 - Entrar e criar conta, com deep link `com.culturagratis.lumina://login-callback` (ainda falta o Filipe pôr este URI nas Redirect URLs do Lumina dev, no painel).
 - Lista e criação de espaços, espaço actual gravado, arranque a repor o espaço.
-- Lista de tarefas: criar só com título, marcar como feita, secções Por fazer / Feitas / Canceladas.
-- Painel com os dois separadores (pessoal e do espaço), a ler as RPCs, e um atalho para as tarefas.
+- Lista de tarefas: criar só com título, marcar como feita, secções Por fazer / Feitas / Canceladas. No branch `feat/task-materials`, cada tarefa abre os materiais (acrescentar e marcar «em falta»).
+- Lista de compras no branch `feat/shopping-list`: criar item, marcar comprado, atalho no painel. No `feat/task-materials`, os itens vindos de uma tarefa mostram o título da tarefa.
+- Painel com os dois separadores (pessoal e do espaço), a ler as RPCs, e atalhos para tarefas e compras.
 - Pastas android, ios e web no branch `feat/platforms` (ainda não está na main).
 - i18n pt-PT no sítio certo; CI com analyze, testes Flutter e pgTAP local.
 
 ### App Flutter (ainda placeholder)
 
-`/shopping`, `/expenses`, `/floorplan`, `/members`, `/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». Os repositórios de despesas, Luma e convites / templates já existem no código, mas não há ecrã a usá-los de forma completa. A ligação tarefa, material em falta e item na lista de compras já está na base de dados; a UI ainda não deixa acrescentar materiais a uma tarefa.
+`/expenses`, `/floorplan`, `/members`, `/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». Os repositórios de despesas, Luma e convites / templates já existem no código, mas não há ecrã a usá-los de forma completa. A ligação tarefa, material em falta e item na lista de compras já está na base de dados e, no branch `feat/task-materials`, também na UI.
 
 ## Ideias da caixa (18/11), estado Proposta
 
@@ -57,7 +59,7 @@ Todos os branches nascem de `feat/platforms` (ou do último incremento já na ca
 
 O Filipe ainda tem de pôr no painel do Lumina dev (Authentication > URL Configuration) o Site URL e o Additional Redirect URL `com.culturagratis.lumina://login-callback`. Sem isto, o email de confirmação continua a ir para localhost:3000.
 
-### F1-A. Lista de compras (`feat/shopping-list`): próximo
+### F1-A. Lista de compras (`feat/shopping-list`): feito (`a6fa483`)
 
 O passo mais natural depois das tarefas: a lista partilhada do espaço já existe na base de dados.
 
@@ -69,15 +71,16 @@ O passo mais natural depois das tarefas: a lista partilhada do espaço já exist
 - Sem migração nova. Sem ecrã de materiais da tarefa neste incremento (fica no F1-B).
 - Testes de repositório e de ecrã, no mesmo push.
 
-### F1-B. Materiais da tarefa ligados às compras (`feat/task-supplies`)
+### F1-B. Materiais da tarefa ligados às compras (`feat/task-materials`): feito
 
-Fecha a frase da Fase 1 «tarefas ligadas a compras».
+Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat/shopping-list`. Compare: `feat/shopping-list...feat/task-materials`.
 
-- Na tarefa, acrescentar materiais e marcar «em falta». O trigger `sync_supply_to_shopping` já põe o item na lista e cancela-o se a falta for desmarcada.
-- Na lista de compras, mostrar quando um item veio de uma tarefa (título da tarefa).
+- Ao tocar numa tarefa, abre o ecrã de materiais. Nas tarefas por fazer ou em curso, pode-se acrescentar um material (nome 1 a 80) e marcá-lo «em falta» (ligado por defeito, vai para as compras). Tarefas feitas ou canceladas só deixam ver os materiais.
+- O trigger `sync_supply_to_shopping` já põe o item na lista e cancela-o se a falta for desmarcada.
+- Na lista de compras, o item mostra «Da tarefa: …» quando o título é visível, ou «De uma tarefa» se só houver o id (por exemplo, se a RLS esconder a tarefa).
 - Sem migração nova.
 
-### F1-C. Despesas com rateio (`feat/expenses-list`)
+### F1-C. Despesas com rateio (`feat/expenses`): próximo
 
 - Lista de despesas do espaço e criação com título, valor em cêntimos, quem pagou e modo de rateio (igual, pesos ou valores exactos), usando a RPC `create_expense`.
 - Ver o saldo (`my_balance`) e, no painel do espaço, os saldos que a RPC já devolve.

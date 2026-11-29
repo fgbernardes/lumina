@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/task_supply.dart';
 
 /// Tarefas do espaço: tabela `tasks` (0003) mais as RPCs que já existiam.
 abstract class TasksRepository {
@@ -10,6 +11,14 @@ abstract class TasksRepository {
   Future<void> markDone(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
+  Future<List<TaskSupply>> listSupplies(String taskId);
+  Future<TaskSupply> addSupply({
+    required String taskId,
+    required String spaceId,
+    required String name,
+    bool isMissing = true,
+  });
+  Future<void> setSupplyMissing(String supplyId, {required bool isMissing});
 }
 
 class SupabaseTasksRepository implements TasksRepository {
@@ -49,6 +58,48 @@ class SupabaseTasksRepository implements TasksRepository {
   @override
   Future<void> setMyRanking(String spaceId, {required bool show}) => _client
       .rpc('set_my_ranking', params: setMyRankingParams(spaceId, show: show));
+
+  static const _supplyColumns =
+      'id, task_id, space_id, name, quantity, unit, is_missing, created_at';
+
+  @override
+  Future<List<TaskSupply>> listSupplies(String taskId) async {
+    final rows = await _client
+        .from('task_supplies')
+        .select(_supplyColumns)
+        .eq('task_id', taskId)
+        .order('created_at');
+    return [for (final row in rows) supplyFromRow(row)];
+  }
+
+  @override
+  Future<TaskSupply> addSupply({
+    required String taskId,
+    required String spaceId,
+    required String name,
+    bool isMissing = true,
+  }) async {
+    final row = await _client
+        .from('task_supplies')
+        .insert(
+          createSupplyPayload(
+            taskId: taskId,
+            spaceId: spaceId,
+            name: name,
+            isMissing: isMissing,
+          ),
+        )
+        .select(_supplyColumns)
+        .single();
+    return supplyFromRow(row);
+  }
+
+  @override
+  Future<void> setSupplyMissing(String supplyId, {required bool isMissing}) =>
+      _client
+          .from('task_supplies')
+          .update(setSupplyMissingPayload(isMissing: isMissing))
+          .eq('id', supplyId);
 }
 
 /// Título aceite pela check da tabela (1 a 120 depois do trim).
@@ -108,3 +159,41 @@ Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};
 
 Map<String, dynamic> setMyRankingParams(String spaceId, {required bool show}) =>
     {'p_space': spaceId, 'p_show': show};
+
+/// Nome aceite pela check da tabela (1 a 80 depois do trim).
+bool isSupplyNameValid(String raw) {
+  final n = raw.trim().length;
+  return n >= 1 && n <= 80;
+}
+
+num supplyQuantityFrom(Object? value) {
+  if (value is num) return value;
+  return num.parse(value! as String);
+}
+
+TaskSupply supplyFromRow(Map<String, dynamic> row) => TaskSupply(
+  id: row['id'] as String,
+  taskId: row['task_id'] as String,
+  spaceId: row['space_id'] as String,
+  name: row['name'] as String,
+  isMissing: row['is_missing'] as bool,
+  createdAt: DateTime.parse(row['created_at'] as String),
+  quantity: supplyQuantityFrom(row['quantity']),
+  unit: row['unit'] as String?,
+);
+
+Map<String, dynamic> createSupplyPayload({
+  required String taskId,
+  required String spaceId,
+  required String name,
+  bool isMissing = true,
+}) => {
+  'task_id': taskId,
+  'space_id': spaceId,
+  'name': name.trim(),
+  'is_missing': isMissing,
+};
+
+Map<String, dynamic> setSupplyMissingPayload({required bool isMissing}) => {
+  'is_missing': isMissing,
+};
