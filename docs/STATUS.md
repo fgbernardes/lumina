@@ -136,7 +136,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Local (box, 2026-11-23): `flutter analyze` sem problemas, `flutter test` 64/64, `flutter build web` ok, `flutter build apk --debug` ok (JDK 21, Android SDK 36). iOS não compilado (precisa de macOS com Xcode).
 
 - Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. No `feat/members-extras` há um segundo intent-filter Android para `host=invite` (o tipo de URL iOS já cobria o esquema). O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
-- Redirect URLs no Supabase Lumina dev: o Filipe pôs, em 2026-11-29, o Site URL e o Additional Redirect `com.culturagratis.lumina://login-callback`. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
+- Redirect URLs no Supabase Lumina dev (2026-11-29): Site URL `com.culturagratis.lumina://login-callback`. Additional Redirect URLs: o mesmo deep link, `http://localhost:*` e `http://127.0.0.1:*`. Quando houver um origin web de produção, acrescentá-lo também.
 
 ## Plano de incrementos da Fase 1 (2026-11-29)
 - Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.

@@ -27,7 +27,7 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 ### App Flutter (o que já se usa)
 
-- Entrar e criar conta, com deep link `com.culturagratis.lumina://login-callback` (o Filipe já pôs este URI nas Redirect URLs do Lumina dev, em 2026-11-29).
+- Entrar e criar conta, com deep link `com.culturagratis.lumina://login-callback` (no Lumina dev, em 2026-11-29: Site URL esse deep link; redirects também `http://localhost:*` e `http://127.0.0.1:*`).
 - Lista e criação de espaços, espaço actual gravado, arranque a repor o espaço.
 - Lista de tarefas: criar só com título, marcar como feita, secções Por fazer / Feitas / Canceladas. No branch `feat/task-materials`, cada tarefa abre os materiais (acrescentar e marcar «em falta»).
 - Lista de compras no branch `feat/shopping-list`: criar item, marcar comprado, atalho no painel. No `feat/task-materials`, os itens vindos de uma tarefa mostram o título da tarefa.
@@ -55,9 +55,9 @@ Nenhuma foi marcada como Aprovada na folha. O pedido de 29/11 em chat é o OK pa
 
 Todos os branches nascem de `feat/platforms` (ou do último incremento já na cadeia, se o anterior ainda não tiver merge). Compare: `feat/platforms...feat/<nome>` até a main receber as plataformas. Sem PR aberto por mim e sem merge.
 
-### Bloqueio (não é branch)
+### Bloqueio (não é branch): resolvido em 2026-11-29
 
-O Filipe ainda tem de pôr no painel do Lumina dev (Authentication > URL Configuration) o Site URL e o Additional Redirect URL `com.culturagratis.lumina://login-callback`. Sem isto, o email de confirmação continua a ir para localhost:3000.
+No Lumina dev, Site URL `com.culturagratis.lumina://login-callback`. Redirect URLs: o mesmo deep link, `http://localhost:*` e `http://127.0.0.1:*` (para o `flutter run -d chrome`). Um origin web de produção, quando existir, entra também nesta lista.
 
 ### F1-A. Lista de compras (`feat/shopping-list`): feito (`a6fa483`)
 
@@ -164,7 +164,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 ## Decisões que ainda precisam do Filipe
 
-- Quando fundir o `feat/platforms` na main (as plataformas ainda não estão lá). O redirect `com.culturagratis.lumina://login-callback` já está no Lumina dev (2026-11-29).
+- Quando fundir o `feat/platforms` na main (as plataformas ainda não estão lá). Os redirects do Lumina dev já estão: deep link, `http://localhost:*` e `http://127.0.0.1:*` (2026-11-29).
 - Nas ideias 1, 2, 4 e 5, as perguntas em aberto do doc de 18/11 (janela e critério do contributo; quem vê o indicador de equilíbrio e quem define o esforço; preço único para casa e armazém; se o texto de privacidade leva já um prazo de retenção). Até lá, a implementação da Fase 2 não arranca, e o F1-G usa só o que já é verdade, sem prazo de retenção inventado.
 - Se o alvo formal de 30/11 se revê (sugestão: manter a Fase 1 utilizável como prioridade, sem data-compromisso nova até tu a fechares).
 
