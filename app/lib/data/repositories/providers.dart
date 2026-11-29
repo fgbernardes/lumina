@@ -5,12 +5,15 @@ import '../../domain/models/dashboard.dart';
 import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/expense.dart';
+import '../../domain/models/space_member.dart';
 import '../../domain/models/task_supply.dart';
 import '../supabase_client.dart';
 import 'auth_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
+import 'space_members_repository.dart';
 import 'luma_repository.dart';
 import 'my_spaces_repository.dart';
 import 'shopping_repository.dart';
@@ -98,6 +101,12 @@ final shoppingRepositoryProvider = Provider<ShoppingRepository>(
 final expensesRepositoryProvider = Provider(
   (ref) => ExpensesRepository(ref.watch(rpcClientProvider)),
 );
+final expenseStoreProvider = Provider<ExpenseStore>(
+  (ref) => SupabaseExpenseStore(ref.watch(supabaseClientProvider)),
+);
+final spaceMembersRepositoryProvider = Provider<SpaceMembersRepository>(
+  (ref) => SupabaseSpaceMembersRepository(ref.watch(supabaseClientProvider)),
+);
 final lumaRepositoryProvider = Provider(
   (ref) => LumaRepository(ref.watch(rpcClientProvider)),
 );
@@ -143,5 +152,26 @@ final shoppingForSpaceProvider = FutureProvider.autoDispose
 final suppliesForTaskProvider = FutureProvider.autoDispose
     .family<List<TaskSupply>, String>(
       (ref, taskId) => ref.watch(tasksRepositoryProvider).listSupplies(taskId),
+      retry: (_, _) => null,
+    );
+
+/// Lista de despesas do espaço. Sem retry automático.
+final expensesForSpaceProvider = FutureProvider.autoDispose
+    .family<List<Expense>, String>(
+      (ref, spaceId) => ref.watch(expenseStoreProvider).listForSpace(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Saldo do utilizador atual neste espaço (`my_balance`).
+final myBalanceProvider = FutureProvider.autoDispose.family<int, String>(
+  (ref, spaceId) => ref.watch(expenseStoreProvider).myBalance(spaceId),
+  retry: (_, _) => null,
+);
+
+/// Membros do espaço, para quem pagou e os participantes.
+final spaceMembersForSpaceProvider = FutureProvider.autoDispose
+    .family<List<SpaceMember>, String>(
+      (ref, spaceId) =>
+          ref.watch(spaceMembersRepositoryProvider).listForSpace(spaceId),
       retry: (_, _) => null,
     );

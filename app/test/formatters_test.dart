@@ -23,4 +23,33 @@ void main() {
     expect(zoneLabel(t, 'zone.desconhecida'), 'zone.desconhecida');
     expect(zoneLabel(t, 'Sótão'), 'Sótão');
   });
+
+  test('parseEurosToCents aceita pt-PT e rejeita inválidos', () {
+    expect(parseEurosToCents('12,50'), 1250);
+    expect(parseEurosToCents('12.50'), 1250);
+    expect(parseEurosToCents('10'), 1000);
+    expect(parseEurosToCents('0,05'), 5);
+    expect(parseEurosToCents('1.234,56'), 123456);
+    expect(parseEurosToCents('1,234.56'), 123456);
+    expect(parseEurosToCents('  8,5 '), 850);
+    expect(parseEurosToCents('0'), isNull);
+    expect(parseEurosToCents('0,00'), isNull);
+    expect(parseEurosToCents(''), isNull);
+    expect(parseEurosToCents('abc'), isNull);
+    expect(parseEurosToCents('-3,00'), isNull);
+    expect(parseEurosToCents('12,501'), isNull);
+  });
+
+  test('parseShareWeight e datas ISO locais', () {
+    expect(parseShareWeight('1'), 1);
+    expect(parseShareWeight('1,5'), 1.5);
+    expect(parseShareWeight('2.25'), 2.25);
+    expect(parseShareWeight('0'), isNull);
+    expect(parseShareWeight('-1'), isNull);
+    expect(parseShareWeight(''), isNull);
+    final d = parseIsoDate('2026-11-03');
+    expect(d, DateTime(2026, 11, 3));
+    expect(formatIsoDate(d), '2026-11-03');
+    expect(formatDay(d), '3/11/2026');
+  });
 }

@@ -7,14 +7,18 @@ import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
+import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
+import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
+import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 
@@ -279,6 +283,90 @@ class FakeShopping implements ShoppingRepository {
   }
 }
 
+class FakeExpenseStore implements ExpenseStore {
+  FakeExpenseStore({List<Expense>? items, this.balance = 0})
+    : items = [...?items];
+  List<Expense> items;
+  int balance;
+  Object? listError;
+  Object? createError;
+  Object? balanceError;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<List<Expense>> listForSpace(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortExpenses(items.where((e) => e.spaceId == spaceId).toList());
+  }
+
+  @override
+  Future<String> createExpense({
+    required String spaceId,
+    required String title,
+    required int amountCents,
+    required String paidBy,
+    required SplitMethod split,
+    required List<ExpenseParticipant> participants,
+    DateTime? spentAt,
+    String? shoppingItemId,
+    String? taskId,
+  }) async {
+    calls.add('create:${title.trim()}:$amountCents:${split.name}');
+    if (createError != null) throw createError!;
+    final id = 'e${items.length + 1}';
+    items.add(
+      Expense(
+        id: id,
+        spaceId: spaceId,
+        title: title.trim(),
+        amountCents: amountCents,
+        currency: 'EUR',
+        paidBy: paidBy,
+        split: split,
+        spentAt:
+            spentAt ??
+            DateTime(
+              DateTime.now().year,
+              DateTime.now().month,
+              DateTime.now().day,
+            ),
+        createdBy: paidBy,
+        createdAt: DateTime.utc(2026, 11, 29, items.length),
+        shoppingItemId: shoppingItemId,
+        taskId: taskId,
+      ),
+    );
+    return id;
+  }
+
+  @override
+  Future<int> myBalance(String spaceId) async {
+    calls.add('balance:$spaceId');
+    if (gate != null) await gate!.future;
+    if (balanceError != null) throw balanceError!;
+    return balance;
+  }
+}
+
+class FakeSpaceMembers implements SpaceMembersRepository {
+  FakeSpaceMembers([List<SpaceMember>? initial]) : members = [...?initial];
+  List<SpaceMember> members;
+  Object? listError;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  @override
+  Future<List<SpaceMember>> listForSpace(String spaceId) async {
+    calls.add('list:$spaceId');
+    if (gate != null) await gate!.future;
+    if (listError != null) throw listError!;
+    return sortMembers([...members]);
+  }
+}
+
 Widget localized({required Widget child}) => MaterialApp(
   locale: const Locale('pt', 'PT'),
   supportedLocales: AppLocalizations.supportedLocales,
@@ -299,6 +387,8 @@ Widget scoped(
   RpcClient? rpc,
   TasksRepository? tasks,
   ShoppingRepository? shopping,
+  ExpenseStore? expenses,
+  SpaceMembersRepository? members,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -311,6 +401,10 @@ Widget scoped(
     mySpacesRepositoryProvider.overrideWithValue(spaces ?? FakeSpaces()),
     tasksRepositoryProvider.overrideWithValue(tasks ?? FakeTasks()),
     shoppingRepositoryProvider.overrideWithValue(shopping ?? FakeShopping()),
+    expenseStoreProvider.overrideWithValue(expenses ?? FakeExpenseStore()),
+    spaceMembersRepositoryProvider.overrideWithValue(
+      members ?? FakeSpaceMembers(),
+    ),
   ],
   child: child,
 );

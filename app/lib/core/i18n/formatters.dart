@@ -42,3 +42,56 @@ String zoneLabel(AppLocalizations t, String? raw) {
     _ => raw,
   };
 }
+
+/// Data curta em pt-PT (ex. 3/11/2026). Sem DateFormat, para não
+/// depender de initializeDateFormatting nos testes de unidade.
+String formatDay(DateTime d) =>
+    '${d.day}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Só o dia civil, no calendário local, para `date` do Postgres.
+String formatIsoDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+/// Interpreta `YYYY-MM-DD` como data local (evita atrasar um dia em UTC+).
+DateTime parseIsoDate(String raw) {
+  final p = raw.split('-');
+  return DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+}
+
+/// Euros escritos pelo utilizador (12,50 ou 12.50) para cêntimos.
+/// Devolve null se estiver vazio, não for um número, tiver mais de duas
+/// casas decimais, ou o valor não for maior que zero.
+int? parseEurosToCents(String raw) {
+  var s = raw.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '');
+  if (s.isEmpty) return null;
+  if (s.contains(',') && s.contains('.')) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      s = s.replaceAll('.', '').replaceAll(',', '.');
+    } else {
+      s = s.replaceAll(',', '');
+    }
+  } else if (s.contains(',')) {
+    s = s.replaceAll(',', '.');
+  }
+  final parts = s.split('.');
+  if (parts.length > 2) return null;
+  final whole = parts[0];
+  final frac = parts.length == 2 ? parts[1] : '';
+  if (frac.length > 2) return null;
+  if (whole.isEmpty || !RegExp(r'^\d+$').hasMatch(whole)) return null;
+  if (frac.isNotEmpty && !RegExp(r'^\d+$').hasMatch(frac)) return null;
+  final cents = int.parse(whole) * 100 + int.parse(frac.padRight(2, '0'));
+  if (cents <= 0) return null;
+  return cents;
+}
+
+/// Peso de um participante no rateio por quotas. Aceita vírgula ou ponto.
+num? parseShareWeight(String raw) {
+  final s = raw.trim().replaceAll(',', '.');
+  if (s.isEmpty) return null;
+  final n = num.tryParse(s);
+  if (n == null || n <= 0) return null;
+  return n;
+}

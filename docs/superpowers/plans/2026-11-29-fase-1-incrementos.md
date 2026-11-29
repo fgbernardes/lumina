@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A e do F1-B.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B e do F1-C.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -80,12 +80,17 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - Na lista de compras, o item mostra «Da tarefa: …» quando o título é visível, ou «De uma tarefa» se só houver o id (por exemplo, se a RLS esconder a tarefa).
 - Sem migração nova.
 
-### F1-C. Despesas com rateio (`feat/expenses`): próximo
+### F1-C. Despesas com rateio (`feat/expenses`): feito
 
-- Lista de despesas do espaço e criação com título, valor em cêntimos, quem pagou e modo de rateio (igual, pesos ou valores exactos), usando a RPC `create_expense`.
-- Ver o saldo (`my_balance`) e, no painel do espaço, os saldos que a RPC já devolve.
-- Acerto entre membros, se o ecrã couber neste passo sem o alongar; senão fica um passo imediato a seguir.
-- Sem migração nova. Atalho no painel para `/expenses`.
+- `/expenses` deixa de ser placeholder: lista as despesas do espaço (select em `expenses` sob RLS), mostra o saldo (`my_balance`) e cria com título, valor em euros (convertido para cêntimos), data, quem pagou e rateio igual, por pesos ou valores exactos, via `create_expense`.
+- Os nomes de quem pagou e a lista de participantes vêm de `space_members` + `profiles` (consulta mínima, sem o ecrã de membros do F1-D).
+- Sem migração nova. Sem acertos (`settlements`) neste passo: fica um passo imediato a seguir, antes ou a par do F1-D.
+- Atalho no painel para `/expenses`. Correção: `ExpenseParticipant.toJson` envia `amount_cents`, como a RPC espera (antes ia `amount`).
+
+### F1-C b. Acertos entre membros (`feat/settlements`): a seguir, se couber
+
+- Registar um acerto (`settlements`) entre dois membros e ver o efeito no saldo.
+- Sem migração nova. Pode ir num branch próprio a partir de `feat/expenses`, ou juntar-se ao F1-D se for curto.
 
 ### F1-D. Membros e convites (`feat/members-invites`)
 

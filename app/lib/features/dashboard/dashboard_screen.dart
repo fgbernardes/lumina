@@ -46,6 +46,13 @@ class DashboardScreen extends ConsumerWidget {
                   GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
             ),
             IconButton(
+              key: const Key('dash-expenses'),
+              tooltip: t.navExpenses,
+              icon: const Icon(Icons.payments),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+            ),
+            IconButton(
               tooltip: t.dashChooseSpace,
               icon: const Icon(Icons.swap_horiz),
               onPressed: toSpaces,

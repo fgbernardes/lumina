@@ -247,4 +247,11 @@ void main() {
     expect((await repo.space('s1')).zones.length, 2);
     expect(rpc.calls, ['my_dashboard:s1', 'space_dashboard:s1']);
   });
+
+  testWidgets('atalho do painel para despesas', (tester) async {
+    await _pump(tester, _rpc());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dash-expenses')), findsOneWidget);
+    expect(find.byTooltip('Despesas'), findsOneWidget);
+  });
 }

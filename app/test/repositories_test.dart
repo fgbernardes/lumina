@@ -71,6 +71,29 @@ void main() {
     expect(await ExpensesRepository(FakeRpc(-1250)).myBalance('s'), -1250);
   });
 
+  test(
+    'create_expense mapeia participantes exactos com amount_cents',
+    () async {
+      final rpc = FakeRpc('exp-2');
+      await ExpensesRepository(rpc).createExpense(
+        spaceId: 's',
+        title: 'Gás',
+        amountCents: 3000,
+        paidBy: 'u1',
+        split: SplitMethod.exact,
+        participants: const [
+          ExpenseParticipant('u1', amountCents: 2000),
+          ExpenseParticipant('u2', amountCents: 1000),
+        ],
+      );
+      expect(rpc.params!['p_split'], 'exact');
+      expect(rpc.params!['p_participants'], [
+        {'user_id': 'u1', 'amount_cents': 2000},
+        {'user_id': 'u2', 'amount_cents': 1000},
+      ]);
+    },
+  );
+
   test('luma propose/approve/reject', () async {
     final rpc = FakeRpc('p1');
     final repo = LumaRepository(rpc);

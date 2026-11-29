@@ -181,5 +181,52 @@
   "tasksSupplyMissing": "Em falta (vai para as compras)",
   "tasksSupplyAddError": "Não deu para acrescentar o material.",
   "tasksSupplyUpdateError": "Não deu para atualizar o material.",
-  "tasksSupplyLoadError": "Não deu para carregar os materiais."
+  "tasksSupplyLoadError": "Não deu para carregar os materiais.",
+  "expensesEmpty": "Ainda não há despesas neste espaço.",
+  "expensesLoadError": "Não deu para carregar as despesas.",
+  "expensesCreate": "Nova despesa",
+  "expensesCreateTitle": "Nova despesa",
+  "expensesTitle": "Título",
+  "expensesTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
+  "expensesAmount": "Valor em euros",
+  "expensesAmountInvalid": "O valor tem de ser maior que zero, em euros (ex. 12,50).",
+  "expensesSpentAt": "Data",
+  "expensesPaidBy": "Quem pagou",
+  "expensesPaidByLabel": "Pago por {name}",
+  "@expensesPaidByLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesSplit": "Rateio",
+  "expensesSplitEqual": "Igual",
+  "expensesSplitShares": "Pesos",
+  "expensesSplitExact": "Valores exactos",
+  "expensesParticipants": "Participantes",
+  "expensesParticipantsInvalid": "Escolhe pelo menos um participante.",
+  "expensesWeight": "Peso",
+  "expensesWeightInvalid": "O peso tem de ser maior que zero.",
+  "expensesShareAmount": "Parte em euros",
+  "expensesExactSumInvalid": "As partes têm de somar o total.",
+  "expensesCreateError": "Não deu para criar a despesa.",
+  "expensesMembersError": "Não deu para carregar os membros.",
+  "expensesBalanceCredit": "Tens a receber {amount}",
+  "@expensesBalanceCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesBalanceDebt": "Deves {amount}",
+  "@expensesBalanceDebt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesBalanceEven": "Estás em dia."
 }
