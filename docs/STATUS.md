@@ -135,13 +135,13 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Sem chaves nem segredos nas pastas de plataforma: as chaves continuam a entrar por `--dart-define`.
 - Local (box, 2026-11-23): `flutter analyze` sem problemas, `flutter test` 64/64, `flutter build web` ok, `flutter build apk --debug` ok (JDK 21, Android SDK 36). iOS não compilado (precisa de macOS com Xcode).
 
-- Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
+- Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. No `feat/members-extras` há um segundo intent-filter Android para `host=invite` (o tipo de URL iOS já cobria o esquema). O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
 - Redirect URLs no Supabase Lumina dev: o MCP não altera a config de Auth. Falta o Filipe pôr no painel (Authentication > URL Configuration) o Site URL `com.culturagratis.lumina://login-callback` (para deixar de apontar para localhost:3000) e o mesmo URI em Additional Redirect URLs. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
 
 ## Plano de incrementos da Fase 1 (2026-11-29)
 - Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
 - Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
-- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
 
 ## Branch `feat/shopping-list` (lista de compras)
 - `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
@@ -172,6 +172,13 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ## Branch `feat/members` (membros e convites)
 - Branch a partir de `feat/settlements` (`ef11737`). F1-D.
 - `/members` deixa de ser placeholder. Lista nome e papel. Um admin cria convite (insert em `space_invites` sob RLS), vê os pendentes e copia o código ou a ligação. Em Espaços, «Tenho um convite» aceita o código via `accept_invite` e escolhe esse espaço.
-- Sem migração nova. A app ainda não abre sozinha a partir da ligação. As flags de visibilidade (`can_see_expenses`, `can_see_others_tasks`) ficam para o passo seguinte.
+- Sem migração nova. O deep link e as flags de visibilidade ficaram no F1-D b.
 - O painel ganha um atalho para `/members`.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/members-extras` (deep link do convite e visibilidade)
+- Branch a partir de `feat/members` (`06a80bd`). F1-D b.
+- A ligação `com.culturagratis.lumina://invite/<código>` abre a app (intent-filter Android `host=invite`; no iOS o tipo de URL do esquema já cobria qualquer host) e a rota `/invite/:token`. Sem sessão pede para entrar e volta ao convite a seguir. Com sessão, aceita, escolhe o espaço e vai ao painel.
+- No ecrã de membros, um admin liga ou desliga `can_see_expenses` e `can_see_others_tasks` nos membros comuns. Os admins não têm estes interruptores (restrição `admin_full_visibility`).
+- Sem migração nova. Update em `space_members` sob RLS (`members_update`, só admin).
 - Texto novo em `l10n/app_pt_PT.arb`.

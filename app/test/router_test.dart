@@ -18,6 +18,7 @@ Widget _app(bool loggedIn, String initial) => scoped(
     ],
     routerConfig: buildRouter(isLoggedIn: () => loggedIn, initial: initial),
   ),
+  auth: FakeAuth(signedIn: loggedIn),
 );
 
 void main() {
@@ -31,6 +32,34 @@ void main() {
     test('com sessão, /auth vai para o arranque', () {
       expect(authRedirect(loggedIn: true, location: '/auth'), '/start');
       expect(authRedirect(loggedIn: true, location: '/luma'), isNull);
+    });
+    test('deep link de convite reescreve-se para /invite/<código>', () {
+      final uri = Uri.parse('com.culturagratis.lumina://invite/tok-xyz');
+      expect(
+        authRedirect(loggedIn: false, location: '/tok-xyz', uri: uri),
+        '/invite/tok-xyz',
+      );
+      expect(
+        authRedirect(loggedIn: true, location: '/tok-xyz', uri: uri),
+        '/invite/tok-xyz',
+      );
+      expect(
+        authRedirect(loggedIn: false, location: '/invite/tok-xyz'),
+        isNull,
+      );
+    });
+    test('depois de entrar, /auth?from=/invite/... volta ao convite', () {
+      expect(
+        authRedirect(
+          loggedIn: true,
+          location: '/auth',
+          uri: Uri.parse(
+            '/auth?from=${Uri.encodeComponent('/invite/tok-xyz')}',
+          ),
+        ),
+        '/invite/tok-xyz',
+      );
+      expect(authRedirect(loggedIn: true, location: '/auth'), '/start');
     });
   });
 
@@ -57,5 +86,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(e.value), findsOneWidget, reason: e.key);
     }
+  });
+
+  testWidgets('sem sessão, /invite mostra o pedido para entrar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(false, '/invite/tok-xyz'));
+    await tester.pumpAndSettle();
+    expect(find.text('Convite para um espaço'), findsOneWidget);
+    expect(find.byKey(const Key('invite-login')), findsOneWidget);
+    expect(find.text('Entrar no Lumina'), findsNothing);
+  });
+
+  testWidgets('com sessão, /invite mostra aceitar convite', (tester) async {
+    await tester.pumpWidget(_app(true, '/invite/tok-xyz'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('invite-accept')), findsOneWidget);
+    expect(find.byKey(const Key('invite-token')), findsOneWidget);
+    expect(find.text('tok-xyz'), findsOneWidget);
   });
 }

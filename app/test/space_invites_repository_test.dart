@@ -30,4 +30,21 @@ void main() {
     expect(isInviteTokenValid('  tok  '), isTrue);
     expect(isInviteTokenValid('   '), isFalse);
   });
+
+  test('inviteRouteFromUri mapeia o esquema da app e o path interno', () {
+    expect(
+      inviteRouteFromUri(Uri.parse('com.culturagratis.lumina://invite/abc123')),
+      '/invite/abc123',
+    );
+    expect(inviteRouteFromUri(Uri.parse('/invite/abc123')), '/invite/abc123');
+    expect(
+      inviteRouteFromUri(
+        Uri.parse('com.culturagratis.lumina://login-callback'),
+      ),
+      isNull,
+    );
+    expect(inviteRouteFromUri(Uri.parse('/tasks')), isNull);
+    expect(isInviteLocation('/invite/abc123'), isTrue);
+    expect(isInviteLocation('/members'), isFalse);
+  });
 }

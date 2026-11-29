@@ -131,25 +131,98 @@ class _MembersBody extends ConsumerWidget {
                 )
               else
                 for (final m in items)
-                  ListTile(
-                    key: Key('members-item-${m.userId}'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      m.userId == myId
-                          ? t.dashMemberYou(
-                              memberDisplayName(m, t.dashUnknownMember),
-                            )
-                          : memberDisplayName(m, t.dashUnknownMember),
-                    ),
-                    subtitle: Text(
-                      m.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
-                    ),
+                  _MemberTile(
+                    member: m,
+                    spaceId: spaceId,
+                    myId: myId,
+                    isAdmin: isAdmin,
                   ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+class _MemberTile extends ConsumerWidget {
+  const _MemberTile({
+    required this.member,
+    required this.spaceId,
+    required this.myId,
+    required this.isAdmin,
+  });
+  final SpaceMember member;
+  final String spaceId;
+  final String? myId;
+  final bool isAdmin;
+
+  Future<void> _set(
+    BuildContext context,
+    WidgetRef ref, {
+    bool? expenses,
+    bool? tasks,
+  }) async {
+    final t = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setVisibility(
+            spaceId,
+            member.userId,
+            canSeeExpenses: expenses ?? member.canSeeExpenses,
+            canSeeOthersTasks: tasks ?? member.canSeeOthersTasks,
+          );
+      ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersVisibilityError)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final canEdit = isAdmin && member.role != SpaceRole.admin;
+    return Column(
+      key: Key('members-item-${member.userId}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            member.userId == myId
+                ? t.dashMemberYou(
+                    memberDisplayName(member, t.dashUnknownMember),
+                  )
+                : memberDisplayName(member, t.dashUnknownMember),
+          ),
+          subtitle: Text(
+            member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
+          ),
+        ),
+        if (canEdit) ...[
+          SwitchListTile(
+            key: Key('members-see-expenses-${member.userId}'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersSeeExpenses),
+            value: member.canSeeExpenses,
+            onChanged: (v) => _set(context, ref, expenses: v),
+          ),
+          SwitchListTile(
+            key: Key('members-see-tasks-${member.userId}'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersSeeOthersTasks),
+            value: member.canSeeOthersTasks,
+            onChanged: (v) => _set(context, ref, tasks: v),
+          ),
+        ],
+      ],
     );
   }
 }

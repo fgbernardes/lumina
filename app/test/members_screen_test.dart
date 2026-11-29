@@ -120,4 +120,31 @@ void main() {
     expect(find.byKey(const Key('members-invites')), findsOneWidget);
     expect(find.text('tok-pending'), findsOneWidget);
   });
+
+  testWidgets('admin muda a visibilidade de um membro', (tester) async {
+    final members = FakeSpaceMembers(_members);
+    await _pump(tester, members: members);
+    await tester.pump();
+    expect(find.byKey(const Key('members-see-expenses-u2')), findsOneWidget);
+    expect(find.byKey(const Key('members-see-tasks-u2')), findsOneWidget);
+    expect(find.byKey(const Key('members-see-expenses-u1')), findsNothing);
+    await tester.tap(find.byKey(const Key('members-see-expenses-u2')));
+    await tester.pump();
+    await tester.pump();
+    expect(members.calls, contains('vis:s1:u2:false:true'));
+    expect(
+      members.members.singleWhere((m) => m.userId == 'u2').canSeeExpenses,
+      isFalse,
+    );
+  });
+
+  testWidgets('membro comum não vê interruptores de visibilidade', (
+    tester,
+  ) async {
+    await _pump(tester, myRole: SpaceRole.member);
+    await tester.pump();
+    expect(find.byKey(const Key('members-see-expenses-u1')), findsNothing);
+    expect(find.byKey(const Key('members-see-tasks-u2')), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+  });
 }

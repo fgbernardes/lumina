@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/router/app_router.dart';
+import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_invites_repository.dart';
+
+/// Aceita um convite a partir do deep link `/invite/<código>`.
+/// Sem sessão, pede para entrar e regressa aqui a seguir.
+class InviteScreen extends ConsumerStatefulWidget {
+  const InviteScreen({super.key, required this.token});
+  final String token;
+
+  @override
+  ConsumerState<InviteScreen> createState() => _InviteScreenState();
+}
+
+class _InviteScreenState extends ConsumerState<InviteScreen> {
+  bool _busy = false;
+  String? _error;
+
+  String get _token => widget.token.trim();
+
+  Future<void> _accept() async {
+    final t = AppLocalizations.of(context);
+    if (!isInviteTokenValid(_token)) {
+      setState(() => _error = t.spacesAcceptInviteInvalid);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = await ref.read(spaceInvitesRepositoryProvider).accept(_token);
+      if (!mounted) return;
+      ref.invalidate(mySpacesProvider);
+      await ref.read(currentSpaceProvider.notifier).select(id);
+      if (!mounted) return;
+      GoRouter.of(context).go(AppRoutes.dashboard);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.spacesAcceptInviteError;
+        });
+      }
+    }
+  }
+
+  void _goAuth() {
+    final from = '${AppRoutes.invite}/${Uri.encodeComponent(_token)}';
+    GoRouter.of(context)
+        .go('${AppRoutes.auth}?from=${Uri.encodeComponent(from)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final loggedIn = ref.watch(authRepositoryProvider).isSignedIn;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.inviteTitle)),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              loggedIn ? t.inviteReady : t.inviteNeedAuth,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            if (_token.isNotEmpty)
+              SelectableText(
+                _token,
+                key: const Key('invite-token'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                key: const Key('invite-error'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 24),
+            if (loggedIn)
+              FilledButton(
+                key: const Key('invite-accept'),
+                onPressed: _busy ? null : _accept,
+                child: Text(t.inviteAccept),
+              )
+            else
+              FilledButton(
+                key: const Key('invite-login'),
+                onPressed: _goAuth,
+                child: Text(t.inviteEnter),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

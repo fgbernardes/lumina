@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b e do F1-D.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D e do F1-D b.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -37,7 +37,7 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 ### App Flutter (ainda placeholder)
 
-`/expenses`, `/floorplan`, `/members`, `/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». Os repositórios de despesas, Luma e convites / templates já existem no código, mas não há ecrã a usá-los de forma completa. A ligação tarefa, material em falta e item na lista de compras já está na base de dados e, no branch `feat/task-materials`, também na UI.
+`/floorplan`, `/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». Os repositórios da Luma e dos templates de planta já existem no código, mas não há ecrã a usá-los de forma completa.
 
 ## Ideias da caixa (18/11), estado Proposta
 
@@ -96,9 +96,16 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 ### F1-D. Membros e convites (`feat/members`): feito
 
 - `/members` deixa de ser placeholder: lista os membros com nome e papel. Um admin cria um convite (insert em `space_invites` sob RLS), vê os pendentes e pode copiar o código ou a ligação `com.culturagratis.lumina://invite/…`.
-- Em Espaços, «Tenho um convite» cola o código e chama `accept_invite`; o espaço passa a ser o escolhido. A app ainda não abre sozinha a partir da ligação (fica para um passo curto a seguir, com intent-filter e rota).
-- Sem migração nova. As flags `can_see_expenses` e `can_see_others_tasks` ficam para um passo imediato (o admin já as pode mudar na base).
+- Em Espaços, «Tenho um convite» cola o código e chama `accept_invite`; o espaço passa a ser o escolhido. O deep link e as flags de visibilidade ficaram no F1-D b.
+- Sem migração nova.
 - Atalho no painel para `/members`.
+
+### F1-D b. Deep link do convite e visibilidade (`feat/members-extras`): feito
+
+- A ligação `com.culturagratis.lumina://invite/<código>` abre a app: intent-filter Android com `host=invite`, tipo de URL iOS já existente (o esquema cobre qualquer host), rota `/invite/:token`.
+- Sem sessão, o ecrã pede para entrar e, depois do login, volta ao convite (`/auth?from=/invite/…`). Com sessão, aceita o convite, escolhe o espaço e vai ao painel. Continua a valer colar o código em Espaços.
+- No ecrã de membros, um admin muda `can_see_expenses` e `can_see_others_tasks` nos membros comuns (os admins ficam sempre com as duas flags ligadas, pela restrição `admin_full_visibility`).
+- Sem migração nova.
 
 ### F1-E. Planta simbólica (`feat/floorplan`)
 

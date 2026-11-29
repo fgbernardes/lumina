@@ -403,12 +403,38 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   Completer<void>? gate;
   final calls = <String>[];
 
+  Object? visibilityError;
+
   @override
   Future<List<SpaceMember>> listForSpace(String spaceId) async {
     calls.add('list:$spaceId');
     if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
     return sortMembers([...members]);
+  }
+
+  @override
+  Future<void> setVisibility(
+    String spaceId,
+    String userId, {
+    required bool canSeeExpenses,
+    required bool canSeeOthersTasks,
+  }) async {
+    calls.add('vis:$spaceId:$userId:$canSeeExpenses:$canSeeOthersTasks');
+    if (visibilityError != null) throw visibilityError!;
+    members = [
+      for (final m in members)
+        if (m.userId == userId)
+          SpaceMember(
+            userId: m.userId,
+            role: m.role,
+            displayName: m.displayName,
+            canSeeExpenses: canSeeExpenses,
+            canSeeOthersTasks: canSeeOthersTasks,
+          )
+        else
+          m,
+    ];
   }
 }
 

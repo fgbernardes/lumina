@@ -59,6 +59,27 @@ Map<String, dynamic> createInvitePayload({
 String inviteShareLink(String token) =>
     '$kAppId://invite/${Uri.encodeComponent(token)}';
 
+/// Converte `com.culturagratis.lumina://invite/<código>` (ou o path
+/// interno `/invite/<código>`) na rota da app. Devolve null se não for convite.
+String? inviteRouteFromUri(Uri uri) {
+  if (uri.host == 'invite') {
+    final token = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+    if (token.isEmpty) return null;
+    return '/invite/${Uri.encodeComponent(token)}';
+  }
+  if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'invite') {
+    final token = uri.pathSegments[1];
+    if (token.isEmpty) return null;
+    return '/invite/${Uri.encodeComponent(token)}';
+  }
+  return null;
+}
+
+bool isInviteLocation(String location) {
+  final path = Uri.tryParse(location)?.path ?? location;
+  return path == '/invite' || path.startsWith('/invite/');
+}
+
 bool isInviteTokenValid(String raw) => raw.trim().isNotEmpty;
 
 SpaceInvite inviteFromRow(Map<String, dynamic> row) => SpaceInvite(

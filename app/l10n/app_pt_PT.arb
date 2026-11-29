@@ -278,5 +278,13 @@
   "spacesAcceptInviteTitle": "Aceitar convite",
   "spacesAcceptInviteToken": "Código do convite",
   "spacesAcceptInviteInvalid": "Cola o código do convite.",
-  "spacesAcceptInviteError": "Não deu para aceitar o convite. Confirma o código e se ainda é válido."
+  "spacesAcceptInviteError": "Não deu para aceitar o convite. Confirma o código e se ainda é válido.",
+  "membersSeeExpenses": "Vê as despesas",
+  "membersSeeOthersTasks": "Vê as tarefas dos outros",
+  "membersVisibilityError": "Não deu para atualizar a visibilidade.",
+  "inviteTitle": "Convite para um espaço",
+  "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
+  "inviteReady": "Aceita este convite para entrares no espaço.",
+  "inviteAccept": "Aceitar convite",
+  "inviteEnter": "Entrar para aceitar"
 }

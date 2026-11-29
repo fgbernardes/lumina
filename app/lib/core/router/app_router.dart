@@ -6,11 +6,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_invites_repository.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
 import '../../features/members/members_screen.dart';
+import '../../features/spaces/invite_screen.dart';
 import '../../features/floorplan/floorplan_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
 import '../../features/shopping/shopping_screen.dart';
@@ -26,6 +28,7 @@ class AppRoutes {
   static const onboarding = '/onboarding';
   static const spaces = '/spaces';
   static const members = '/members';
+  static const invite = '/invite';
   static const floorplan = '/floorplan';
   static const tasks = '/tasks';
   static const shopping = '/shopping';
@@ -37,12 +40,29 @@ class AppRoutes {
   static const public = {auth, onboarding};
 }
 
-/// Redirect puro (testável): sem sessão só se veem rotas públicas;
-/// com sessão, /auth manda para o arranque (repõe o espaço gravado).
-String? authRedirect({required bool loggedIn, required String location}) {
+/// Redirect puro (testável): sem sessão só se veem rotas públicas
+/// (incluindo `/invite/:token`). Com sessão, `/auth` volta ao convite
+/// se vier `?from=/invite/...`, senão vai para o arranque.
+/// O deep link `com.culturagratis.lumina://invite/<código>` reescreve-se
+/// para `/invite/<código>`.
+String? authRedirect({
+  required bool loggedIn,
+  required String location,
+  Uri? uri,
+}) {
+  final resolved = inviteRouteFromUri(uri ?? Uri(path: location));
+  if (resolved != null) {
+    final currentPath = (uri ?? Uri(path: location)).path;
+    if (currentPath != resolved) return resolved;
+    return null;
+  }
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
-  if (loggedIn && location == AppRoutes.auth) return AppRoutes.start;
+  if (loggedIn && location == AppRoutes.auth) {
+    final from = uri?.queryParameters['from'];
+    if (from != null && isInviteLocation(from)) return from;
+    return AppRoutes.start;
+  }
   return null;
 }
 
@@ -53,8 +73,11 @@ GoRouter buildRouter({
 }) => GoRouter(
   initialLocation: initial ?? AppRoutes.start,
   refreshListenable: refreshListenable,
-  redirect: (_, state) =>
-      authRedirect(loggedIn: isLoggedIn(), location: state.matchedLocation),
+  redirect: (_, state) => authRedirect(
+    loggedIn: isLoggedIn(),
+    location: state.matchedLocation,
+    uri: state.uri,
+  ),
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
@@ -63,6 +86,11 @@ GoRouter buildRouter({
       builder: (_, _) => const OnboardingScreen(),
     ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
+    GoRoute(
+      path: '${AppRoutes.invite}/:token',
+      builder: (_, state) =>
+          InviteScreen(token: state.pathParameters['token'] ?? ''),
+    ),
     GoRoute(path: AppRoutes.members, builder: (_, _) => const MembersScreen()),
     GoRoute(
       path: AppRoutes.floorplan,
