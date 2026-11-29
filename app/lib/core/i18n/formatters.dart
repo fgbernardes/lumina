@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../domain/models/enums.dart';
 import 'gen/app_localizations.dart';
 
 final _euros = NumberFormat.currency(
@@ -39,9 +40,38 @@ String zoneLabel(AppLocalizations t, String? raw) {
     'restroom' => t.zoneRestroom,
     'shelving' => t.zoneShelving,
     'workbench' => t.zoneWorkbench,
+    'balcony' => t.zoneBalcony,
+    'outdoor' => t.zoneOutdoor,
+    'storage_area' => t.zoneStorageArea,
+    'workspace' => t.zoneWorkspace,
+    'other' => t.zoneOther,
     _ => raw,
   };
 }
+
+/// Nome de um modelo de planta (`template.*`).
+String templateLabel(AppLocalizations t, String nameKey) => switch (nameKey) {
+  'template.t2_apartment' => t.templateT2Apartment,
+  'template.garage' => t.templateGarage,
+  'template.warehouse' => t.templateWarehouse,
+  _ => nameKey,
+};
+
+/// Tipo de zona, para o seletor de edição.
+String zoneKindLabel(AppLocalizations t, ZoneKind kind) => switch (kind) {
+  ZoneKind.kitchen => t.zoneKindKitchen,
+  ZoneKind.livingRoom => t.zoneKindLivingRoom,
+  ZoneKind.bedroom => t.zoneKindBedroom,
+  ZoneKind.bathroom => t.zoneKindBathroom,
+  ZoneKind.laundry => t.zoneKindLaundry,
+  ZoneKind.balcony => t.zoneKindBalcony,
+  ZoneKind.hallway => t.zoneKindHallway,
+  ZoneKind.garageBay => t.zoneKindGarageBay,
+  ZoneKind.storageArea => t.zoneKindStorageArea,
+  ZoneKind.workspace => t.zoneKindWorkspace,
+  ZoneKind.outdoor => t.zoneKindOutdoor,
+  ZoneKind.other => t.zoneKindOther,
+};
 
 /// Data curta em pt-PT (ex. 3/11/2026). Sem DateFormat, para não
 /// depender de initializeDateFormatting nos testes de unidade.

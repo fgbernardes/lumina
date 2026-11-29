@@ -1,8 +1,8 @@
 # Plano de incrementos da Fase 1 da Lumina
 
 **Data:** 2026-11-29 (Europe/Lisbon)
-**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D e do F1-D b.
-**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b).
+**Estado:** plano em curso. Atualizado em 2026-11-29 depois do F1-A, do F1-B, do F1-C, do F1-C b, do F1-D, do F1-D b e do F1-E.
+**Base:** `feat/platforms` (`0b9affe`). Cadeia: `feat/shopping-list` (F1-A) → `feat/task-materials` (F1-B) → `feat/expenses` (F1-C) → `feat/settlements` (F1-C b) → `feat/members` (F1-D) → `feat/members-extras` (F1-D b) → `feat/floorplan` (F1-E).
 **Pedido:** o Filipe pediu para continuar a construção, aplicar o que ficou fechado na conversa inicial e as ideias da caixa, e deixar a app pronta o quanto antes. Orçamento zero: só opções grátis.
 
 Este plano não substitui as specs já fechadas. Serve para ordenar o trabalho que ainda falta na Fase 1 e para situar as cinco ideias da caixa (18/11), que continuam adaptadas à Lumina e nunca copiadas dos concorrentes.
@@ -37,7 +37,7 @@ Espaços e membros, convites, planta e zonas, templates de planta, tarefas, mate
 
 ### App Flutter (ainda placeholder)
 
-`/floorplan`, `/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». Os repositórios da Luma e dos templates de planta já existem no código, mas não há ecrã a usá-los de forma completa.
+`/luma`, `/onboarding` e `/admin-panel` mostram só «Em construção». O repositório da Luma já existe no código, mas não há ecrã a usá-lo de forma completa.
 
 ## Ideias da caixa (18/11), estado Proposta
 
@@ -107,10 +107,11 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 - No ecrã de membros, um admin muda `can_see_expenses` e `can_see_others_tasks` nos membros comuns (os admins ficam sempre com as duas flags ligadas, pela restrição `admin_full_visibility`).
 - Sem migração nova.
 
-### F1-E. Planta simbólica (`feat/floorplan`)
+### F1-E. Planta simbólica (`feat/floorplan`): feito
 
-- Ver e aplicar um template (`apply_floorplan_template`), ver as zonas, o mínimo de edição para um admin (criar / ajustar zona na grelha).
-- Depois disto, as tarefas podem ganhar zona num incremento curto (ficou de fora do PR #4 de propósito).
+- `/floorplan` deixa de ser placeholder: vê a grelha e a lista de zonas. Um admin aplica um modelo (`apply_floorplan_template`, que substitui as zonas), começa uma planta em branco, cria, ajusta ou apaga uma zona (nome, tipo e posição na grelha, sem sobreposição).
+- Sem migração nova. Select / insert / update / delete em `floorplans` e `zones` sob RLS; aplicar modelo só pela RPC (só admin).
+- Atalho no painel para `/floorplan`. As tarefas ainda não ganham zona neste passo (incremento curto a seguir, ficou de fora do PR #4 de propósito).
 
 ### F1-F. Luma, propostas e aprovação (`feat/luma-proposals`)
 
@@ -125,7 +126,7 @@ Fecha a frase da Fase 1 «tarefas ligadas a compras». Branch empilhado em `feat
 
 ### A seguir, ainda na Fase 1, se o tempo chegar
 
-- Atalhos no painel para planta, membros, despesas, Luma e privacidade (os que ainda faltarem).
+- Atalhos no painel para Luma e privacidade (os que ainda faltarem). Planta, membros, despesas, tarefas e compras já têm atalho.
 - Nas tarefas: zona, prazo, reabrir, verificação e pontos (foram deixados de fora do PR #4).
 - Onboarding curto.
 - Painel admin só na web, no mínimo útil, sem polish profundo (fora do alvo original de novembro).

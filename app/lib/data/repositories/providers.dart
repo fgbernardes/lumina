@@ -6,6 +6,7 @@ import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/floorplan.dart';
 import '../../domain/models/settlement.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
@@ -15,6 +16,7 @@ import 'auth_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
+import 'floorplan_repository.dart';
 import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
@@ -195,5 +197,35 @@ final pendingInvitesForSpaceProvider = FutureProvider.autoDispose
     .family<List<SpaceInvite>, String>(
       (ref, spaceId) =>
           ref.watch(spaceInvitesRepositoryProvider).listPending(spaceId),
+      retry: (_, _) => null,
+    );
+
+final floorplanRepositoryProvider = Provider<FloorplanRepository>(
+  (ref) => SupabaseFloorplanRepository(
+    ref.watch(supabaseClientProvider),
+    ref.watch(rpcClientProvider),
+  ),
+);
+
+/// Planta do espaço, ou null se ainda não existir. Sem retry automático.
+final floorplanForSpaceProvider = FutureProvider.autoDispose
+    .family<Floorplan?, String>(
+      (ref, spaceId) =>
+          ref.watch(floorplanRepositoryProvider).getForSpace(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Zonas da planta do espaço. Sem retry automático.
+final zonesForSpaceProvider = FutureProvider.autoDispose
+    .family<List<Zone>, String>(
+      (ref, spaceId) =>
+          ref.watch(floorplanRepositoryProvider).listZones(spaceId),
+      retry: (_, _) => null,
+    );
+
+/// Modelos de planta visíveis (globais e do espaço, via RLS).
+final floorplanTemplatesProvider =
+    FutureProvider.autoDispose<List<FloorplanTemplate>>(
+      (ref) => ref.watch(floorplanRepositoryProvider).listTemplates(),
       retry: (_, _) => null,
     );

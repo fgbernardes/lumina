@@ -255,5 +255,7 @@ void main() {
     expect(find.byTooltip('Despesas'), findsOneWidget);
     expect(find.byKey(const Key('dash-members')), findsOneWidget);
     expect(find.byTooltip('Membros'), findsOneWidget);
+    expect(find.byKey(const Key('dash-floorplan')), findsOneWidget);
+    expect(find.byTooltip('Planta'), findsOneWidget);
   });
 }

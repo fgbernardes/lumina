@@ -60,6 +60,13 @@ class DashboardScreen extends ConsumerWidget {
                   GoRouter.maybeOf(context)?.push(AppRoutes.members),
             ),
             IconButton(
+              key: const Key('dash-floorplan'),
+              tooltip: t.navFloorplan,
+              icon: const Icon(Icons.grid_view),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
+            ),
+            IconButton(
               tooltip: t.dashChooseSpace,
               icon: const Icon(Icons.swap_horiz),
               onPressed: toSpaces,

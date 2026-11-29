@@ -141,7 +141,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ## Plano de incrementos da Fase 1 (2026-11-29)
 - Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
 - Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
-- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta (F1-E), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta simbólica (F1-E, `feat/floorplan`), Luma (F1-F), texto de privacidade (F1-G). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
 
 ## Branch `feat/shopping-list` (lista de compras)
 - `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
@@ -181,4 +181,11 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - A ligação `com.culturagratis.lumina://invite/<código>` abre a app (intent-filter Android `host=invite`; no iOS o tipo de URL do esquema já cobria qualquer host) e a rota `/invite/:token`. Sem sessão pede para entrar e volta ao convite a seguir. Com sessão, aceita, escolhe o espaço e vai ao painel.
 - No ecrã de membros, um admin liga ou desliga `can_see_expenses` e `can_see_others_tasks` nos membros comuns. Os admins não têm estes interruptores (restrição `admin_full_visibility`).
 - Sem migração nova. Update em `space_members` sob RLS (`members_update`, só admin).
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/floorplan` (planta simbólica)
+- Branch a partir de `feat/members-extras` (`def42ec`). F1-E.
+- `/floorplan` deixa de ser placeholder. Com espaço escolhido: grelha e lista de zonas. Um admin aplica um modelo (`apply_floorplan_template`, substitui as zonas), começa em branco, cria, ajusta ou apaga uma zona (nome, tipo, coluna, linha, largura e altura; a app rejeita o que não cabe ou se sobrepõe).
+- Sem migração nova. Select / insert / update / delete em `floorplans` e `zones` sob RLS (`floorplans_admin` / `zones_admin` só para admin). Aplicar modelo só pela RPC.
+- O painel ganha um atalho para `/floorplan`. As tarefas ainda não ficam ligadas a uma zona neste passo.
 - Texto novo em `l10n/app_pt_PT.arb`.

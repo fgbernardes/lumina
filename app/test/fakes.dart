@@ -22,6 +22,8 @@ import 'package:lumina/domain/models/shopping_item.dart';
 import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/domain/models/space_invite.dart';
 import 'package:lumina/domain/models/space_member.dart';
+import 'package:lumina/domain/models/floorplan.dart';
+import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 
@@ -495,6 +497,185 @@ Widget localized({required Widget child}) => MaterialApp(
   home: child,
 );
 
+const t2Template = FloorplanTemplate(
+  id: 'a0000000-0000-0000-0000-000000000001',
+  nameKey: 'template.t2_apartment',
+  spaceKind: SpaceKind.house,
+);
+
+const kitchenZone = Zone(
+  id: 'z-k',
+  floorplanId: 'fp1',
+  spaceId: 's1',
+  name: 'zone.kitchen',
+  kind: ZoneKind.kitchen,
+  x: 7,
+  y: 0,
+  width: 5,
+  height: 5,
+  sortOrder: 1,
+);
+
+const livingZone = Zone(
+  id: 'z-s',
+  floorplanId: 'fp1',
+  spaceId: 's1',
+  name: 'zone.living_room',
+  kind: ZoneKind.livingRoom,
+  x: 0,
+  y: 0,
+  width: 7,
+  height: 5,
+  sortOrder: 0,
+);
+
+const emptyPlan = Floorplan(id: 'fp1', spaceId: 's1');
+
+class FakeFloorplan implements FloorplanRepository {
+  FakeFloorplan({
+    this.plan,
+    List<Zone>? zones,
+    List<FloorplanTemplate>? templates,
+  }) : zones = [...?zones],
+       templates = [
+         ...(templates ?? const [t2Template]),
+       ];
+  Floorplan? plan;
+  List<Zone> zones;
+  List<FloorplanTemplate> templates;
+  Object? error;
+  Completer<void>? gate;
+  final calls = <String>[];
+
+  Future<void> _wait() async {
+    if (gate != null) await gate!.future;
+    if (error != null) throw error!;
+  }
+
+  @override
+  Future<Floorplan?> getForSpace(String spaceId) async {
+    calls.add('get:$spaceId');
+    await _wait();
+    if (plan == null || plan!.spaceId != spaceId) return null;
+    return plan;
+  }
+
+  @override
+  Future<List<Zone>> listZones(String spaceId) async {
+    calls.add('zones:$spaceId');
+    await _wait();
+    return sortZones([
+      for (final z in zones)
+        if (z.spaceId == spaceId) z,
+    ]);
+  }
+
+  @override
+  Future<List<FloorplanTemplate>> listTemplates() async {
+    calls.add('templates');
+    await _wait();
+    return [...templates];
+  }
+
+  @override
+  Future<String> applyTemplate(String spaceId, String templateId) async {
+    calls.add('apply:$spaceId:$templateId');
+    await _wait();
+    plan = Floorplan(
+      id: plan?.id ?? 'fp1',
+      spaceId: spaceId,
+      templateId: templateId,
+    );
+    zones = [
+      Zone(
+        id: 'z-s',
+        floorplanId: plan!.id,
+        spaceId: spaceId,
+        name: 'zone.living_room',
+        kind: ZoneKind.livingRoom,
+        x: 0,
+        y: 0,
+        width: 7,
+        height: 5,
+        sortOrder: 0,
+      ),
+      Zone(
+        id: 'z-k',
+        floorplanId: plan!.id,
+        spaceId: spaceId,
+        name: 'zone.kitchen',
+        kind: ZoneKind.kitchen,
+        x: 7,
+        y: 0,
+        width: 5,
+        height: 5,
+        sortOrder: 1,
+      ),
+    ];
+    return plan!.id;
+  }
+
+  @override
+  Future<Floorplan> createEmpty(String spaceId) async {
+    calls.add('blank:$spaceId');
+    await _wait();
+    plan = Floorplan(id: 'fp1', spaceId: spaceId);
+    zones = [];
+    return plan!;
+  }
+
+  @override
+  Future<Zone> createZone({
+    required String floorplanId,
+    required String spaceId,
+    required String name,
+    required ZoneKind kind,
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+    int sortOrder = 0,
+  }) async {
+    calls.add('create:$name');
+    await _wait();
+    final zone = Zone(
+      id: 'z${zones.length + 1}',
+      floorplanId: floorplanId,
+      spaceId: spaceId,
+      name: name.trim(),
+      kind: kind,
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      sortOrder: sortOrder,
+    );
+    zones = [...zones, zone];
+    return zone;
+  }
+
+  @override
+  Future<Zone> updateZone(Zone zone) async {
+    calls.add('update:${zone.id}');
+    await _wait();
+    zones = [
+      for (final z in zones)
+        if (z.id == zone.id) zone else z,
+    ];
+    return zone;
+  }
+
+  @override
+  Future<void> deleteZone(String id) async {
+    calls.add('delete:$id');
+    await _wait();
+    zones = [
+      for (final z in zones)
+        if (z.id != id) z,
+    ];
+  }
+}
+
 Widget scoped(
   Widget child, {
   AuthRepository? auth,
@@ -506,6 +687,7 @@ Widget scoped(
   ExpenseStore? expenses,
   SpaceMembersRepository? members,
   SpaceInvitesRepository? invites,
+  FloorplanRepository? floorplan,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -525,6 +707,7 @@ Widget scoped(
     spaceInvitesRepositoryProvider.overrideWithValue(
       invites ?? FakeSpaceInvites(),
     ),
+    floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
   ],
   child: child,
 );
