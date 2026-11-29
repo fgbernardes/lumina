@@ -137,3 +137,11 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 - Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
 - Redirect URLs no Supabase Lumina dev: o MCP não altera a config de Auth. Falta o Filipe pôr no painel (Authentication > URL Configuration) o Site URL `com.culturagratis.lumina://login-callback` (para deixar de apontar para localhost:3000) e o mesmo URI em Additional Redirect URLs. Quando houver um origin web de produção, acrescentá-lo também às Redirect URLs.
+
+## Branch `feat/shopping` (lista de compras)
+- `/shopping` deixa de ser placeholder. Com espaço escolhido: "Por comprar" (`needed`), "Compradas" (`bought`) e "Canceladas" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Compradas aparecem sempre. Lista vazia usa `shoppingEmpty`.
+- Sem migração. `select` / `insert` / `update` em `shopping_items`, sob RLS. O trigger `shopping_bought` preenche `bought_at` e `bought_by` ao passar a `bought`. Quantidade fica no default 1; a app mostra quantidade e unidade quando não são "1" sem unidade (itens vindos de materiais de tarefa).
+- Criar pede só o nome (1–80) via FAB. Comprar é a checkbox em Por comprar; compradas não reabrem. A UI não cancela nem apaga. O `added_by` vai com o utilizador da sessão, quando existe.
+- O painel ganha um atalho para `/shopping`, ao lado do das tarefas.
+- Texto novo em `l10n/app_pt_PT.arb`. Estados de carregamento, erro, vazio e puxar para atualizar. Sem retry automático do Riverpod.
+
