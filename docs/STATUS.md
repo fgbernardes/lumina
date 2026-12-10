@@ -1,5 +1,13 @@
 # Estado do repositório
 
+## Ramo de topo da cadeia
+- **Ramo de topo: `feat/roadmap`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`.
+- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Bloqueios
+- Nenhum.
+
 ## Presentes (versões finais)
 - `backend/supabase/migrations/0001_spaces_members.sql`
 - `backend/supabase/migrations/0002_floorplan.sql`
@@ -224,3 +232,9 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Branch a partir de `feat/task-verify` (`f7f84ac`). Correção pedida por uma revisão estática, não uma feature nova.
 - Android e iOS passam a desligar o tratamento nativo de links do Flutter (`flutter_deeplinking_enabled` / `FlutterDeepLinkingEnabled` = false). Desde o Flutter 3.27 esse tratamento vem ligado e entra em conflito com o `app_links`, que é quem entrega a confirmação de email e o convite ao Supabase. Não substitui um teste com um email real no telemóvel.
 - Enquanto uma janela grava (compras, tarefas, materiais, despesas, acertos, espaços, convite, zona, regra da Luma), não fecha por toque fora nem pelo botão de voltar. O botão de cancelar continua, mas só antes ou depois da gravação. Assim a lista não fica desatualizada se a gravação acabar depois de a janela ter sido fechada.
+
+## Branch `feat/roadmap` (roteiro e teste da lista de tarefas)
+- Branch a partir de `feat/fix-deeplink-dialogs` (`db65960`). Sem migração nova nem código de funcionalidade.
+- `docs/ROADMAP.md`: fila ordenada de itens pequenos (um dia cada, com aceitação), decisões pendentes, direção visual (inspirada em jogos de simulação de casa, adaptada, sem copiar nada) e o contrato da rotina diária das 09:00 (Lisboa).
+- Teste «mostra zona e prazo na lista» (`tasks_screen_test.dart`) corrigido: usava o prazo fixo 3/12/2026, que passou a «atrasada» e deixou de mostrar «Até 3/12/2026». Agora o prazo é hoje mais três dias, calculado no teste, e a verificação usa `formatDay`. Os testes já não dependem da data de execução.
+- Achado a corrigir primeiro (R-01 do roteiro): os triggers `protect_task_points` e `protect_task_assignment` só correm em update. Um membro comum pode criar uma tarefa com pontos altos, com responsável ou já concluída. Ainda por reproduzir com pgTAP e corrigir em migração.

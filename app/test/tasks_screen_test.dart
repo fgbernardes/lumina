@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
@@ -207,16 +208,13 @@ void main() {
   });
 
   testWidgets('mostra zona e prazo na lista', (tester) async {
+    // Prazo relativo a hoje, para o teste não depender da data de execução.
+    final now = DateTime.now();
+    final due = taskDueOn(DateTime(now.year, now.month, now.day + 3));
     await _pump(
       tester,
       FakeTasks([
-        _task(
-          't1',
-          'Loiçar',
-          TaskStatus.todo,
-          zoneId: 'z-k',
-          dueAt: DateTime(2026, 12, 3, 20),
-        ),
+        _task('t1', 'Loiçar', TaskStatus.todo, zoneId: 'z-k', dueAt: due),
       ]),
       floorplan: FakeFloorplan(
         plan: emptyPlan,
@@ -226,7 +224,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('task-meta-t1')), findsOneWidget);
     expect(find.textContaining('Cozinha'), findsWidgets);
-    expect(find.textContaining('Até 3/12/2026'), findsOneWidget);
+    expect(find.textContaining('Até ${formatDay(due)}'), findsOneWidget);
   });
 
   testWidgets('criar com zona mostra a zona na lista', (tester) async {
