@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/roadmap`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`.
+- **Ramo de topo: `feat/fix-task-insert-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Bloqueios
@@ -238,3 +238,28 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - `docs/ROADMAP.md`: fila ordenada de itens pequenos (um dia cada, com aceitação), decisões pendentes, direção visual (inspirada em jogos de simulação de casa, adaptada, sem copiar nada) e o contrato da rotina diária das 09:00 (Lisboa).
 - Teste «mostra zona e prazo na lista» (`tasks_screen_test.dart`) corrigido: usava o prazo fixo 3/12/2026, que passou a «atrasada» e deixou de mostrar «Até 3/12/2026». Agora o prazo é hoje mais três dias, calculado no teste, e a verificação usa `formatDay`. Os testes já não dependem da data de execução.
 - Achado a corrigir primeiro (R-01 do roteiro): os triggers `protect_task_points` e `protect_task_assignment` só correm em update. Um membro comum pode criar uma tarefa com pontos altos, com responsável ou já concluída. Ainda por reproduzir com pgTAP e corrigir em migração.
+
+## Branch `feat/fix-task-insert-guard` (R-01, lacuna do insert em tarefas)
+- Branch a partir de `feat/roadmap` (`5d1ce3f`).
+- Migração `backend/supabase/migrations/0011_task_insert_guard.sql`: trigger `guard_task_insert` BEFORE INSERT em `tasks`. Se o papel é `authenticated` e quem cria não é admin do espaço, recusa estado diferente de `todo`, pontos diferentes de 10, `assignee_id`, `planned_by`, `executed_by`, `verified_at`/`verified_by` e `rule_id`. O admin continua a poder definir esses campos. `luma_approve` é SECURITY DEFINER, por isso `current_setting(`role`)` não é `authenticated` e as tarefas da Luma passam.
+- pgTAP `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14).
+- A app já cria tarefas só com `space_id`, `title`, `zone_id` e `due_at` (`createTaskPayload`), por isso não muda.
+- Postgres local (migrações 0001 a 0011): pgTAP 0001 a 0010 continuam verdes (193) e o 0011 passa 14/14. Total 207.
+- Migração 0011 por aplicar no Lumina dev: esta execução não teve o MCP do Supabase disponível.
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Auditoria do Claude de 10/12/2026
+- Relatório «[CLAUDE] Lumina auditoria 2026-12-10», ramo `feat/roadmap`, commit `5d1ce3f`. Tratado nesta execução.
+- Confirmados num Postgres local com as migrações 0001 a 0010, antes da 0011:
+  - C3 / R-01: membro comum criou tarefa com `points` 100, `status` done, responsável e `planned_by`. Corrigido neste ramo.
+  - C1: o criador mudou `amount_cents` de 100 para 1000000 e o `my_balance` passou de 50 para 999950. Fica no R-01 c.
+  - C2: quem devia registou um acerto para alguém de fora do espaço e o saldo mudou. A correção depende de decidir quem regista o acerto (quem recebe, ou confirmação). Pergunta anotada abaixo.
+  - A1: apagar o espaço falhou com «O espaço precisa de pelo menos um admin». Fica no R-01 f. Apagar a conta continua na decisão 8.
+  - A2: depois de reabrir sem confirmação e passar a tarefa a outra pessoa, `executed_by` ficou o executor antigo. Fica no R-01 d.
+  - A3: um colega leu `birth_date` e `gender` de outro perfil. Fica no R-01 e.
+- O resto das variantes de update do C3 (trocar executor, limpar confirmação, mudar prazo depois de feita) não foi repetido uma a uma nesta execução; entra no R-01 b para ser reproduzido antes da correção.
+- Médias e baixas ficaram no fim do ROADMAP. M1, M2, M7 e B8 foram descritos como testados pelo Claude, mas não os voltei a correr aqui.
+
+## Decisões à espera do Filipe
+- C2, acertos: só quem recebe (ou um admin) regista o acerto, e os dois têm de ser membros, ou criar um estado pendente que quem recebe confirma? Até haver resposta, o C2 não entra no código.
+- Continuam as decisões 1 a 13 do ROADMAP (visibilidade do saldo, cor, keystore, apagar conta, etc.).

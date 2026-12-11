@@ -1,6 +1,6 @@
 # Roteiro da Lumina até à versão final (Android e Web)
 
-Atualizado em 2026-12-10 (Europe/Lisbon). Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
+Atualizado em 2026-12-11 (Europe/Lisbon). Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
 
 Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`, cópia no Drive), registo de decisões (ADR-001 a ADR-010), requisitos e histórias de utilizador de 6/11 (RF-01 a RF-32, US-01 a US-12), caixa de ideias (só o texto de privacidade está aprovado para este ciclo) e o que já existe no código (`docs/STATUS.md`).
 
@@ -33,7 +33,12 @@ Pedido do Filipe em 10/12/2026: o design da app é inspirado no jogo The Sims, a
 
 A lista segue a ordem de trabalho. Começa pelas correções da Fase 1 (R-01 a R-12), depois vêm a base visual e o que falta da Fase 1, e a seguir a preparação do lançamento sem custos. Os itens de visual (`visual-*`, `floorplan-*`, `room-needs`, `selection-marker`, `space-needs`, `luma-persona`) estão intercalados com o resto de propósito, para a app ir ganhando a cara nova enquanto as funcionalidades fecham. Cada item diz o ramo e a aceitação.
 
-- [ ] **R-01** · `feat/fix-task-insert-guard` · Fechar a lacuna do insert em `tasks` (migração). Hoje os triggers `protect_task_points` e `protect_task_assignment` só correm em update, e a política de insert só pede `is_member`, por isso um membro comum pode criar uma tarefa já com pontos altos, com responsável ou com estado `done`. Primeiro um pgTAP que reproduz a falha; depois um trigger BEFORE INSERT. Aceitação: membro comum só cria tarefas com `points` por defeito, sem `assignee_id`, sem `planned_by` e em `todo`; admin continua a poder tudo; `luma_approve` continua a funcionar; pgTAP novo verde; a app cria tarefas sem enviar esses campos.
+- [x] **R-01** · `feat/fix-task-insert-guard` · feito em 2026-12-11 · Fechar a lacuna do insert em `tasks` (migração). Hoje os triggers `protect_task_points` e `protect_task_assignment` só correm em update, e a política de insert só pede `is_member`, por isso um membro comum pode criar uma tarefa já com pontos altos, com responsável ou com estado `done`. Primeiro um pgTAP que reproduz a falha; depois um trigger BEFORE INSERT. Aceitação: membro comum só cria tarefas com `points` por defeito, sem `assignee_id`, sem `planned_by` e em `todo`; admin continua a poder tudo; `luma_approve` continua a funcionar; pgTAP novo verde; a app cria tarefas sem enviar esses campos.
+- [ ] **R-01 b** · `feat/fix-task-update-guard` · Fechar as colunas sensíveis de `tasks` em update (C3 da auditoria do Claude de 10/12/2026). Um membro comum ainda pode trocar `executed_by`, limpar `verified_at`/`verified_by`, mudar `due_at` depois de concluída, e mudar `space_id`, `created_by`, `conceived_by`, `completed_at` ou `rule_id`. Aceitação: pgTAP que reproduz cada caso antes da correção; trigger BEFORE UPDATE que só deixa passar admin e RPCs; reabrir, concluir e `verify_task` continuam a funcionar; testes 0003, 0004 e 0006 verdes.
+- [ ] **R-01 c** · `feat/fix-expense-update` · Impedir que o criador de uma despesa mude o valor, quem pagou, o espaço ou o rateio depois de criada (C1, confirmado). Aceitação: update de `amount_cents`, `paid_by`, `space_id` e `split` recusado; título e data continuam editáveis; saldo intacto; pgTAP novo.
+- [ ] **R-01 d** · `feat/fix-reopen-executor` · Ao reabrir uma tarefa ainda por confirmar, limpar `executed_by` para a próxima conclusão contar para quem a volta a fazer (A2, confirmado). Aceitação: B conclui, reabre, o admin passa a C, C conclui, e `executed_by` é C; pgTAP.
+- [ ] **R-01 e** · `feat/fix-profile-columns` · Impedir que um colega de espaço leia `birth_date` e `gender` (A3, confirmado). Aceitação: select dessas colunas por outro membro falha; a app continua a ler `id` e `display_name`; pgTAP.
+- [ ] **R-01 f** · `feat/fix-delete-space` · Deixar o admin apagar um espaço: hoje a cascata em `space_members` dispara «O espaço precisa de pelo menos um admin» (A1, confirmado para apagar espaço). Apagar a conta fica na decisão 8. Aceitação: `delete from spaces` pelo admin passa; o último admin continua impedido de sair ou de se despromover enquanto o espaço existe; pgTAP.
 - [ ] **R-02** · `feat/rls-matrix` · Matriz de testes de RLS para as tabelas com escrita direta (`tasks`, `shopping_items`, `task_supplies`, `zones`, `floorplans`, `space_members`, `space_invites`, `expenses`, `settlements`, `task_rules`, `task_rule_members`). Aceitação: para cada uma, pgTAP de não membro, membro e admin em insert, update e delete; qualquer falha encontrada fica corrigida em migração nova ou registada no STATUS.
 - [ ] **R-03** · `feat/clock-injection` · Relógio injetável. Um `clockProvider` (função que devolve a hora) usado onde a lista de tarefas, o detalhe e o painel decidem «atrasada» ou «a vencer». Aceitação: nenhum teste de ecrã depende da data real; um teste fixa a hora e confirma «Atrasada» e «Até …».
 - [ ] **R-04** · `feat/task-cancel` · Cancelar uma tarefa e reabrir uma cancelada, por quem a pode editar. Aceitação: botão no detalhe com confirmação, a tarefa passa para a secção Canceladas, sem pontos; reabrir devolve a `todo`; testes de ecrã e de repositório.
@@ -109,3 +114,14 @@ Notificações push, modo offline completo, outros idiomas, pagamentos reais, in
 ## Já feito (referência, sem caixas)
 
 F1-A lista de compras, F1-B materiais da tarefa, F1-C despesas com rateio, F1-C b acertos, F1-D membros e convites, F1-D b deep link e visibilidade, F1-E planta simbólica, zona e prazo nas tarefas, F1-F Luma (regras, propostas e aprovação), F1-G texto de privacidade, confirmar e reabrir tarefas, correção do deep link e das janelas de gravação. Detalhe em `docs/STATUS.md`.
+
+## Achados da auditoria do Claude (10/12/2026) ainda por tratar
+
+Gravidade média ou baixa. Entram depois das correções críticas e altas acima:
+
+- **M1** compras: `added_by` pode ser outra pessoa e a origem pode ligar materiais de outro espaço.
+- **M2** `adjust_points` aceita quem não é membro, qualquer valor e nota vazia. Fazer antes do R-18.
+- **M7** `luma_propose` não limita o período e aceita propostas sobrepostas.
+- **B8** `expenses.currency` aceita qualquer texto de 3 letras.
+
+Lidos no código, ainda sem teste próprio nesta execução: M3, M4, M5, M6, B1 a B7.
