@@ -125,6 +125,35 @@ void main() {
     expect(reopenPayload(), {'status': 'todo'});
   });
 
+  test('updates da app não tocam nas colunas guardadas pela 0011 e 0012', () {
+    // Só admins ou RPCs mudam estas colunas; a app nunca as manda num update.
+    const guarded = {
+      'space_id',
+      'created_by',
+      'created_at',
+      'conceived_by',
+      'planned_by',
+      'executed_by',
+      'completed_at',
+      'verified_at',
+      'verified_by',
+      'rule_id',
+      'points',
+      'assignee_id',
+    };
+    final payloads = [
+      markDonePayload(),
+      reopenPayload(),
+      updateTaskDetailsPayload(zoneId: 'z', dueAt: DateTime.utc(2026, 12, 20)),
+      updateTaskDetailsPayload(zoneId: null, dueAt: null),
+    ];
+    for (final p in payloads) {
+      expect(p.keys.toSet().intersection(guarded), isEmpty, reason: '$p');
+    }
+    // O prazo só se edita com a tarefa aberta (a 0012 recusa-o numa feita).
+    expect(markDonePayload().containsKey('due_at'), isFalse);
+  });
+
   test('canVerifyTask e canReopenTask seguem a RLS e a RPC', () {
     Task done({
       String? executedBy,

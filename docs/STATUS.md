@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-task-insert-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`.
+- **Ramo de topo: `feat/fix-task-update-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Bloqueios
@@ -19,6 +19,8 @@
 - `backend/supabase/migrations/0008_auth_space_rpcs.sql` (RPC `create_space` e trigger `on_auth_user_created` → `handle_new_user`)
 - `backend/supabase/migrations/0009_security_definer_grants.sql` (search_path fixo e grants das funções SECURITY DEFINER)
 - `backend/supabase/migrations/0010_dashboard_display_names.sql` (`space_dashboard` com `display_name` no ranking e nos saldos)
+- `backend/supabase/migrations/0011_task_insert_guard.sql` (R-01)
+- `backend/supabase/migrations/0012_task_update_guard.sql` (R-01 b)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -30,16 +32,18 @@
 - `backend/supabase/tests/0008_auth_space_rpcs.test.sql` (plan 19)
 - `backend/supabase/tests/0009_security_definer_grants.test.sql` (plan 12)
 - `backend/supabase/tests/0010_dashboard_display_names.test.sql` (plan 6)
+- `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14)
+- `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0010.
+- Nada nas migrações 0001-0012.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -245,8 +249,24 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - pgTAP `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14).
 - A app já cria tarefas só com `space_id`, `title`, `zone_id` e `due_at` (`createTaskPayload`), por isso não muda.
 - Postgres local (migrações 0001 a 0011): pgTAP 0001 a 0010 continuam verdes (193) e o 0011 passa 14/14. Total 207.
-- Migração 0011 por aplicar no Lumina dev: esta execução não teve o MCP do Supabase disponível.
+- Migração 0011 aplicada no Lumina dev a 2026-12-12 (na execução do R-01 b), pgTAP 0011 lá 14/14.
 - Sem alteração visível na app, por isso não há APK novo.
+
+## Branch `feat/fix-task-update-guard` (R-01 b, colunas sensíveis de tarefas em update)
+- Branch a partir de `feat/fix-task-insert-guard` (`abcb301`). C3 da auditoria do Claude de 10/12/2026, parte do update.
+- Reproduzido antes da correção (Postgres local com 0001 a 0011, pgTAP novo): 17 dos 22 testes falhavam. Um membro comum passou a tarefa para outro espaço onde é admin, trocou `created_by`, `conceived_by`, `created_at` e `rule_id`, concluiu e empurrou o prazo no mesmo update, mudou `completed_at` e o prazo de uma tarefa feita, escreveu e limpou `verified_at`/`verified_by`. O executor não deu para trocar nesse teste só porque a tarefa já tinha mudado de espaço.
+- Migração `backend/supabase/migrations/0012_task_update_guard.sql`: trigger `guard_task_update` BEFORE UPDATE em `tasks`, SECURITY INVOKER, que só atua quando `current_user` é `authenticated` (ou `anon`). Dentro de RPCs e triggers SECURITY DEFINER (`verify_task`, `reset_verification`) o `current_user` é o dono das funções, por isso passam.
+  - Para todos, admin incluído: `space_id`, `created_by` e `created_at` não mudam por update direto.
+  - Membro comum: também não muda `conceived_by`, `rule_id`, `executed_by`, `completed_at`, `verified_at`/`verified_by`, nem `due_at` se a tarefa está feita ou fica feita nesse update. Título, descrição, zona, estado (concluir e reabrir) e prazo de uma tarefa aberta continuam livres. Pontos, responsável e `planned_by` continuam nos triggers que já existiam.
+  - Admin: pode corrigir o resto (executor, prazo de tarefa feita, etc.).
+  - O nome começa por `guard_`, por isso corre antes de `protect_*`, `reset_verification` e `validate_task` e vê os valores tal como o pedido os mandou.
+- pgTAP `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22): cada caso acima, `verify_task` por um membro comum, reabrir com estorno dos pontos, voltar a concluir, correções do admin.
+- Nota sobre a 0011: o comentário diz que `luma_approve` passa porque `current_setting('role')` não é `authenticated` dentro de uma SECURITY DEFINER. Não é bem assim: esse GUC não muda dentro dessas funções. Passa porque `luma_approve` só corre para admins e o guard deixa os admins. O comportamento está certo e testado; só o comentário é impreciso (a 0011 já está aplicada, por isso fica como está).
+- App: sem mudanças de código. Os updates que a app faz (`markDonePayload`, `reopenPayload`, `updateTaskDetailsPayload`) só mandam `status`, `zone_id` e `due_at`, e o detalhe só edita zona e prazo em tarefas abertas. Teste Flutter novo confirma que nenhum payload de update leva colunas guardadas.
+- Testes: Postgres local com 0001 a 0012, pgTAP 229/229 (0001 a 0011 com 207, 0012 com 22). Lumina dev: 0011 e 0012 aplicadas, pgTAP 0011 14/14 e 0012 22/22 (captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 164/164.
+- Sem alteração visível na app, por isso não há APK novo.
+- Relatórios do Claude: nenhum novo sobre a Lumina depois da auditoria de 10/12 (procurado na Caixa de Troca a 2026-12-12).
+- Ramo `origin/infra/github-pro-2026-12-12` (CODEOWNERS, modelo de PR, workflow `database-tests.yml`): não faz parte da cadeia, parte de outro ponto, e não foi tocado.
 
 ## Auditoria do Claude de 10/12/2026
 - Relatório «[CLAUDE] Lumina auditoria 2026-12-10», ramo `feat/roadmap`, commit `5d1ce3f`. Tratado nesta execução.
