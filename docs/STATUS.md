@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-task-update-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`.
+- **Ramo de topo: `feat/fix-expense-update`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Bloqueios
@@ -21,6 +21,7 @@
 - `backend/supabase/migrations/0010_dashboard_display_names.sql` (`space_dashboard` com `display_name` no ranking e nos saldos)
 - `backend/supabase/migrations/0011_task_insert_guard.sql` (R-01)
 - `backend/supabase/migrations/0012_task_update_guard.sql` (R-01 b)
+- `backend/supabase/migrations/0013_expense_guard.sql` (R-01 c e N1)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -34,16 +35,17 @@
 - `backend/supabase/tests/0010_dashboard_display_names.test.sql` (plan 6)
 - `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14)
 - `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22)
+- `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0012.
+- Nada nas migrações 0001-0013.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -268,6 +270,17 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Relatórios do Claude: nenhum novo sobre a Lumina depois da auditoria de 10/12 (procurado na Caixa de Troca a 2026-12-12).
 - Ramo `origin/infra/github-pro-2026-12-12` (CODEOWNERS, modelo de PR, workflow `database-tests.yml`): não faz parte da cadeia, parte de outro ponto, e não foi tocado.
 
+## Branch `feat/fix-expense-update` (R-01 c, dinheiro das despesas fechado depois de criadas, mais o N1)
+- Branch a partir de `feat/fix-task-update-guard` (`6615b6b`). C1 da auditoria do Claude de 10/12/2026 e N1 da de 13/12/2026, no mesmo ramo porque mexem os dois nas despesas.
+- Reproduzido antes da correção (Postgres local com 0001 a 0012, pgTAP novo): 16 dos 22 testes falhavam. O criador mudou o valor, quem pagou, o espaço (para um onde é admin), o rateio, a moeda, quem criou e a origem; o admin também mudou o valor; o saldo de B deixou de bater certo. No rateio exato, uma parte sem `amount_cents` (ou com `null`) passou e os saldos do espaço deixaram de somar zero; participantes num objeto em vez de lista davam um erro técnico em vez da mensagem em pt-PT. Captura em `/workspace/lumina-work/r01c/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0013_expense_guard.sql`:
+  - Privilégios por coluna em `expenses`: `revoke update` a `anon` e `authenticated`, `grant update (title, spent_at)` a `authenticated`. Por update direto só se mudam título e data, para toda a gente, admin incluído (para corrigir um valor, apaga-se e cria-se de novo; apagar fica no R-11). A política `expenses_update` fica igual (quem pode editar a linha). As partes (`expense_shares`) continuam sem política de escrita.
+  - `create_expense` (create or replace, os grants da 0009 mantêm-se): `p_participants` tem de ser uma lista; no rateio exato cada participante leva `amount_cents` («No rateio exato cada participante leva um valor»); a verificação final passa a `acc is distinct from p_amount`. O `coalesce(part, 0)` saiu, já não é preciso.
+- pgTAP `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22): privilégios por coluna (`authenticated` só `title` e `spent_at`, `anon` nenhuma), cada coluna de dinheiro recusada ao criador, valor recusado ao admin, partes intactas, título e data editáveis, saldo de B intacto, os casos do N1, rateio exato certo e saldos do espaço a somar zero.
+- App: sem mudanças de código. A app nunca faz update de despesas (só lista e cria pela RPC) e o formulário já manda `amount_cents` para cada participante no rateio exato. Dois testes Flutter novos: o rateio exato leva sempre `amount_cents` (incluindo 0) e o repositório de despesas não tem `.update(` nem `.upsert(`.
+- Testes: Postgres local com 0001 a 0013, pgTAP 251/251 (0001 a 0012 com 229, 0013 com 22). Lumina dev: 0013 aplicada, pgTAP 0013 22/22 e 0005 22/22 (captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 166/166.
+- Sem alteração visível na app, por isso não há APK novo.
+
 ## Auditoria do Claude de 10/12/2026
 - Relatório «[CLAUDE] Lumina auditoria 2026-12-10», ramo `feat/roadmap`, commit `5d1ce3f`. Tratado nesta execução.
 - Confirmados num Postgres local com as migrações 0001 a 0010, antes da 0011:
@@ -280,6 +293,25 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - O resto das variantes de update do C3 (trocar executor, limpar confirmação, mudar prazo depois de feita) não foi repetido uma a uma nesta execução; entra no R-01 b para ser reproduzido antes da correção.
 - Médias e baixas ficaram no fim do ROADMAP. M1, M2, M7 e B8 foram descritos como testados pelo Claude, mas não os voltei a correr aqui.
 
+## Auditoria do Claude de 13/12/2026
+- Relatório «[CLAUDE] Lumina auditoria 2026-12-13», ramo `feat/fix-task-update-guard`, commit `6615b6b`. Tratado nesta execução (ramo `feat/fix-expense-update`).
+- Confirmados com pgTAP no Postgres local:
+  - **N1** (crítica): rateio exato com uma parte em falta saltava a verificação da soma. Corrigido neste ramo (0013).
+  - **C1** (crítica, de 10/12): testado outra vez antes da correção, o criador e o admin mudavam o valor. Corrigido neste ramo (0013).
+  - **N2** (média): o responsável empurrou um prazo já vencido num update à parte. Vai para o R-01 i, à espera da decisão 14 (opção A ou B).
+  - **N3** (média): o admin trocou o executor de uma tarefa confirmada e, ao reabrir, B ficou com +60 e C com -60. Junto ao R-01 d.
+  - **N4** (alta): o admin trocou o `user_id` de uma linha de membro e meteu lá outra pessoa. Junto ao R-01 e, que já está à frente na fila.
+  - **N5** (baixa): um membro comum criou uma tarefa com `conceived_by` de outra pessoa e `created_at` de há três anos. No R-01 g.
+  - Sondas em `/workspace/lumina-work/r01c/probe-anexoB.sql` (anexo B do Claude, corrido com a 0013 já aplicada: N1 4/4 verde, N2 a N5 falham como descrito).
+- **N6** (processo): aceite. M1, M2, M3, M7 e B8 passaram para a Fila com caixa (R-01 g e R-01 h), M6 é o R-01 j, M5 juntou-se ao R-04 e M4 ao R-33.
+- **N7** (pontos de tarefas criadas por membros) e **N2**: decisões do Filipe (14 e 15 do ROADMAP).
+- **N8** (critérios diferentes nos guardas): lido, sem falha hoje; entra no R-01 g.
+- Sem falsos positivos encontrados nesta execução. Não reverifiquei M3 a M6 nem B1 a B9 (lidos pelo Claude no código).
+- Sugestão de reordenar a fila (polish visual depois da 1.0, adiantar R-26, R-33 e R-47) e de um teste à `information_schema.column_privileges` no R-02: anotadas no ROADMAP, a ordem não mudou sem o Filipe. O 0013 já verifica os privilégios por coluna de `expenses`.
+- Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
+
 ## Decisões à espera do Filipe
-- C2, acertos: só quem recebe (ou um admin) regista o acerto, e os dois têm de ser membros, ou criar um estado pendente que quem recebe confirma? Até haver resposta, o C2 não entra no código.
-- Continuam as decisões 1 a 13 do ROADMAP (visibilidade do saldo, cor, keystore, apagar conta, etc.).
+- C2, acertos: só quem recebe (ou um admin) regista o acerto, e os dois têm de ser membros, ou criar um estado pendente que quem recebe confirma? Até haver resposta, o C2 não entra no código. O Claude (13/12) propõe fechar já «os dois lados têm de ser membros»; diz se posso avançar com essa parte.
+- N2, prazo e bónus: um prazo vencido só o admin muda (opção A, recomendada) ou prazo do bónus congelado numa coluna própria (opção B)? Bloqueia o R-01 i.
+- N7: tarefas criadas por um membro comum nascem com 0 pontos (recomendado) ou com 10 como hoje?
+- Continuam as decisões 1 a 13 do ROADMAP; as 14 a 16 são as três acima (visibilidade do saldo, cor, keystore, apagar conta, etc.).
