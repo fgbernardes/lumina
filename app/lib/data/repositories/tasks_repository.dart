@@ -213,7 +213,9 @@ Map<String, dynamic> updateTaskDetailsPayload({
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
 
 /// Volta a `todo`. O trigger `reset_verification` estorna os pontos se
-/// a tarefa já estava confirmada, e limpa `verified_at` e `executed_by`.
+/// a tarefa já estava confirmada e limpa `verified_at`; desde a 0014 o
+/// `validate_task` limpa sempre `executed_by` ao sair de `done`, por isso
+/// quem voltar a concluir fica como executor.
 Map<String, dynamic> reopenPayload() => {'status': 'todo'};
 
 Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};

@@ -125,7 +125,7 @@ void main() {
     expect(reopenPayload(), {'status': 'todo'});
   });
 
-  test('updates da app não tocam nas colunas guardadas pela 0011 e 0012', () {
+  test('updates da app não tocam nas colunas guardadas (0011 a 0014)', () {
     // Só admins ou RPCs mudam estas colunas; a app nunca as manda num update.
     const guarded = {
       'space_id',
@@ -152,6 +152,16 @@ void main() {
     }
     // O prazo só se edita com a tarefa aberta (a 0012 recusa-o numa feita).
     expect(markDonePayload().containsKey('due_at'), isFalse);
+  });
+
+  test('reabrir não leva executor nem confirmação (a 0014 limpa)', () {
+    // A 0014 recusa mexer na confirmação por update direto, mesmo a admins,
+    // e limpa o executor ao reabrir. A app só manda o estado.
+    final p = reopenPayload();
+    expect(p.containsKey('executed_by'), isFalse);
+    expect(p.containsKey('verified_at'), isFalse);
+    expect(p.containsKey('verified_by'), isFalse);
+    expect(p, {'status': 'todo'});
   });
 
   test('canVerifyTask e canReopenTask seguem a RLS e a RPC', () {

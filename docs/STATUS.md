@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-expense-update`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`.
+- **Ramo de topo: `feat/fix-reopen-executor`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Bloqueios
@@ -22,6 +22,7 @@
 - `backend/supabase/migrations/0011_task_insert_guard.sql` (R-01)
 - `backend/supabase/migrations/0012_task_update_guard.sql` (R-01 b)
 - `backend/supabase/migrations/0013_expense_guard.sql` (R-01 c e N1)
+- `backend/supabase/migrations/0014_task_executor_guard.sql` (R-01 d: A2 e N3)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -36,16 +37,17 @@
 - `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14)
 - `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22)
 - `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22)
+- `backend/supabase/tests/0014_task_executor_guard.test.sql` (plan 14)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0013.
+- Nada nas migrações 0001-0014.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -281,6 +283,30 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Testes: Postgres local com 0001 a 0013, pgTAP 251/251 (0001 a 0012 com 229, 0013 com 22). Lumina dev: 0013 aplicada, pgTAP 0013 22/22 e 0005 22/22 (captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 166/166.
 - Sem alteração visível na app, por isso não há APK novo.
 
+## Branch `feat/fix-reopen-executor` (R-01 d, executor ao reabrir e executor de tarefas confirmadas)
+- Branch a partir de `feat/fix-expense-update` (`34179c2`). A2 da auditoria do Claude de 10/12/2026 e N3 da de 13/12/2026.
+- Reproduzido antes da correção (Postgres local com 0001 a 0013, pgTAP novo): 10 dos 14 testes falhavam e a transação abortava no fim. Depois de reabrir uma tarefa por confirmar, `executed_by` ficava com B; quando C voltava a concluir, o executor continuava B e a confirmação não dava pontos a C. O admin trocou o executor de uma tarefa confirmada (sozinho ou no mesmo pedido em que reabria) e, ao reabrir, B ficou com +50 e C com -50. Variante nova: o admin limpou `verified_at`/`verified_by` por update direto sem reabrir, e aí o reabrir já não estornava nada. Captura em `/workspace/lumina-work/r01d/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0014_task_executor_guard.sql` (create or replace de duas funções, sem triggers novos):
+  - `validate_task`: ao sair de `done`, `executed_by` passa sempre a nulo, para toda a gente. A limpeza vem antes da verificação de pertença, por isso reabrir uma tarefa cujo executor já saiu do espaço deixa de falhar por esse motivo (parte pequena do S2; o resto do S2 fica no R-01 k).
+  - `guard_task_update`: para todos, admin incluído, `verified_at`/`verified_by` só mudam pela `verify_task` (SECURITY DEFINER) e pelo reabrir (o `reset_verification` corre depois do guard e limpa-os); numa tarefa confirmada o executor só muda depois de reabrir («Reabre a tarefa antes de mudar quem a fez», 42501). O admin continua a corrigir o executor de uma tarefa concluída por confirmar. O resto do guard da 0012 fica igual.
+  - Grants iguais aos da 0009 e da 0012 (repetidos no fim).
+- pgTAP `backend/supabase/tests/0014_task_executor_guard.test.sql` (plan 14): o cenário do A2 com os pontos a irem para C, o N3 com os três caminhos do admin recusados, o membro comum recusado, o reabrir pelo admin com B e C a zero nessa tarefa, o admin a não confirmar por update, a correção do executor numa tarefa por confirmar e a confirmação a pagar a quem ficou.
+- App: sem mudança de comportamento. O `reopenPayload` só manda `status` (o comentário passou a explicar a 0014). Teste Flutter novo: reabrir não leva executor nem confirmação. O falso do repositório já limpava o executor ao reabrir.
+- Testes: Postgres local com 0001 a 0014, pgTAP 265/265 (0001 a 0013 com 251, 0014 com 14). Lumina dev: 0014 aplicada, pgTAP 0003 20/20, 0004 25/25, 0006 21/21, 0009 12/12, 0011 14/14, 0012 22/22 e 0014 14/14 (128, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Sem alteração visível na app, por isso não há APK novo.
+- Nota da box: o Postgres local (embedded-postgres) e o `.git` do SDK do Flutter perderam pastas vazias numa substituição da box. Reinstalei o pacote em `/workspace/lumina-work/pg-local`, criei um diretório de dados novo (`data-2026-12-14`, o antigo ficou intacto), instalei o pgTAP 1.3.3 nesse Postgres e recriei as pastas vazias em falta no `.git` do Flutter. Nada disto mexe no repo.
+
+## Revisão do Claude de 13/12/2026 e auditoria semanal de 13/12/2026
+- Relatórios «[CLAUDE] Lumina revisão 2026-12-13» e «[CLAUDE] Lumina auditoria 2026-12-13 (semanal)», os dois sobre o commit `34179c2`. Tratados nesta execução (ramo `feat/fix-reopen-executor`). Na mesma pasta estão a nota «[CLAUDE] Lumina_NOTA_migracoes_0014_0015_0016» com SQL proposto (0014 a 0016, não corrido pelo Claude) e o documento de decisões v3 (decisão 20 do ROADMAP). A 0014 deste ramo partiu do 0014 proposto, com os testes refeitos e corridos, e acrescenta a variante de limpar a confirmação. A 0015 e a 0016 propostas não foram usadas: dependem das decisões 16, 18 e 19.
+- Revisão: o C1 e o N1 estão fechados, sem problemas na 0013. **V1** (média): confirmado com SQL no Postgres local (duas despesas de 9×10^18 cêntimos e o `space_dashboard` dá «bigint out of range»); vai para o R-01 h, com o valor do teto na decisão 17. Sugestão de juntar ao 0013 um assert para a parte negativa do N1: anotada, o caso já é coberto pelo check da 0005, fica para o R-02.
+- Semanal, confirmados com SQL no Postgres local (com a 0014 aplicada), sondas em `/workspace/lumina-work/r01d/probe-semanal.sql` e `probe-s5-v1.sql`:
+  - **S1** (alta): E, admin, criou um convite de admin, foi removido e voltou a entrar como admin com esse código. Passa à frente como correção no R-01 k.
+  - **S2** (alta): depois de B sair, o admin não mudou o título nem cancelou a tarefa aberta de B, e C não confirmou a tarefa que B concluiu («Responsável/executor tem de ser membro do espaço»). Não reverifiquei a parte da Luma. R-01 k.
+  - **S5** (média): material marcado em falta depois de comprado fica em falta, e o item continua `bought`. R-01 k.
+- Semanal, lidos e não reverificados: S3 e S4 (decisões 18 e 19), S6 e S10 (R-01 h), S7 (R-01 l novo), S8 (R-01 g), S9 e S11 a S21 (lista de baixos no ROADMAP).
+- Sem falsos positivos encontrados nesta execução.
+- O Claude volta a recomendar fundir a cadeia na `main` e apagar `feat/shopping`. A rotina não faz merge nem apaga ramos; fica com o Filipe (decisões 11 e 20).
+
 ## Auditoria do Claude de 10/12/2026
 - Relatório «[CLAUDE] Lumina auditoria 2026-12-10», ramo `feat/roadmap`, commit `5d1ce3f`. Tratado nesta execução.
 - Confirmados num Postgres local com as migrações 0001 a 0010, antes da 0011:
@@ -314,4 +340,8 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - C2, acertos: só quem recebe (ou um admin) regista o acerto, e os dois têm de ser membros, ou criar um estado pendente que quem recebe confirma? Até haver resposta, o C2 não entra no código. O Claude (13/12) propõe fechar já «os dois lados têm de ser membros»; diz se posso avançar com essa parte.
 - N2, prazo e bónus: um prazo vencido só o admin muda (opção A, recomendada) ou prazo do bónus congelado numa coluna própria (opção B)? Bloqueia o R-01 i.
 - N7: tarefas criadas por um membro comum nascem com 0 pontos (recomendado) ou com 10 como hoje?
-- Continuam as decisões 1 a 13 do ROADMAP; as 14 a 16 são as três acima (visibilidade do saldo, cor, keystore, apagar conta, etc.).
+- V1, teto nos valores: 1 000 000 € (proposta do Claude) ou outro valor? Bloqueia só a parte V1 do R-01 h (decisão 17).
+- S3, dono do espaço: só o próprio dono sai, é despromovido ou apaga o espaço (opção A, recomendada), ou todos os admins iguais (opção B)? (decisão 18)
+- S4, dívidas de quem sai: a regra do C2 aceita ex-membros com movimentos (opção A, recomendada) ou proibir sair com saldo (opção B)? (decisão 19)
+- Documento de decisões v3 na Caixa de Troca: diz que já decidiste C2, N2, N7, V1, S3, S4, a fusão na `main`, apagar o `feat/shopping`, apagar a conta, um segundo projeto Supabase gratuito, confirmação de email obrigatória e a Play adiada. Confirma no chat que é para seguir esse documento e eu atualizo a fila (decisão 20).
+- Continuam as decisões 1 a 13 do ROADMAP; as 14 a 20 são as de cima (visibilidade do saldo, cor, keystore, apagar conta, etc.).
