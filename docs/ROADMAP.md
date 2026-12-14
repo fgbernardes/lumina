@@ -1,6 +1,6 @@
 # Roteiro da Lumina até à versão final (Android e Web)
 
-Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, com as decisões do Filipe confirmadas no chat a 14/12/2026. Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
+Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, com as decisões do Filipe confirmadas no chat a 14/12/2026. Revisto no ramo `feat/roadmap-decisoes-2` com as decisões 21 e 22 (14/12/2026, 22:49). Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
 
 Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`, cópia no Drive), registo de decisões (ADR-001 a ADR-010), requisitos e histórias de utilizador de 6/11 (RF-01 a RF-32, US-01 a US-12), caixa de ideias (só o texto de privacidade está aprovado para este ciclo) e o que já existe no código (`docs/STATUS.md`).
 
@@ -94,11 +94,11 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 
 ### 10. Fusão no main (feita pelo Filipe)
 
-- [ ] **Fusão no main** · sem ramo da rotina · Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12; o destino do `feat/shopping` continua por confirmar, ver decisões pendentes). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
+- [ ] **Fusão no main** · sem ramo da rotina · Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12). O ramo `feat/shopping` foi apagado do GitHub a 14/12/2026, depois de se confirmar que foi substituído pelo `feat/shopping-list`, com cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (decisão 22). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
 
 ### 11. Produção, autenticação, privacidade e termos
 
-- [ ] **R-53** · `docs/production-supabase` · Projeto Supabase de produção, separado do `Lumina dev`, que fica para experiências (decisão 7 de 13/12). Só documentação e plano: como se aplicam as migrações no projeto novo, cópias de segurança e o que acontece aos dados de teste do `Lumina dev`. **Por confirmar (decisão 21):** a decisão 7 fala de um projeto pago, o que choca com a regra fixa «orçamento zero». A rotina não cria projetos nem muda a regra até o Filipe confirmar se é pago ou um segundo projeto gratuito. Nunca tocar nos projetos «Cultura Grátis Lisboa» e «CGL Ensaio SQL».
+- [ ] **R-53** · `docs/production-supabase` · Projeto Supabase de produção, separado do `Lumina dev`, que fica para experiências. **Plano gratuito (decisão 21, 14/12):** o Supabase fica gratuito até a app estar pronta; não há gastos de qualquer tipo até lá, e só depois se reavalia. A decisão 7 de 13/12 (projeto pago) fica substituída por esta. Só documentação e plano: como se aplicam as migrações no projeto novo, cópias de segurança (o plano gratuito não garante cópias) e o que acontece aos dados de teste do `Lumina dev`. **Lugar livre:** o plano gratuito permite 2 projetos ativos; a 14/12/2026 estão ativos o `Lumina dev` e o «Cultura Grátis Lisboa», e o «CGL Ensaio SQL» está em pausa, por isso criar o projeto de produção precisa de um lugar livre. Não criar nenhum projeto nem pôr nenhum em pausa sem o OK do Filipe no chat. Os projetos «Cultura Grátis Lisboa» e «CGL Ensaio SQL» nunca são tocados.
 - [ ] **R-54** · `feat/auth-email-confirmation` · Configuração da autenticação com confirmação de email obrigatória antes de entrar (decisão 8 de 13/12, «Entrada na app»): documentar e verificar confirmação obrigatória, mínimo de palavra-passe, limites de pedidos e endereços de redirecionamento. Na app, tratar o estado «conta por confirmar», com reenvio do email e mensagem clara em pt-PT; hoje só existe o deep link de confirmação. Aceitação: testes de ecrã dos estados por confirmar e reenvio; configuração descrita no `docs/RELEASE.md` sem segredos. A configuração no Supabase é feita com o Filipe.
 - [ ] **R-55** · `docs/privacy-terms` · Política de privacidade e termos a sério: responsável pelo tratamento, base legal, prazos de conservação, como exercer os direitos e o que acontece aos dados quando se apaga a conta (decisão 8). O texto atual do ecrã de privacidade não chega. Aceitação: documentos em `docs/` em pt-PT, coerentes com o que a app faz, e o ecrã de privacidade aponta para eles.
 
@@ -117,7 +117,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 - [ ] **R-07** · `feat/task-points` · Pontos da tarefa definidos pelo admin (0 a 100) ao criar e no detalhe. Aceitação: campo só para admin, validado antes da rede; membro comum não o vê; a confirmação continua a usar os pontos da tarefa.
 - [ ] **R-08** · `feat/task-cpe` · O detalhe da tarefa mostra o CPE: quem concebeu, quem planeou e quem executou. Aceitação: nomes dos membros (ou «Luma» quando veio de uma regra), sem pedir dados que a RLS esconda; testes.
 - [ ] **R-09** · `feat/task-delete` · Apagar tarefa (admin ou quem a criou), com confirmação. Aceitação: some da lista e dos materiais; erro tratado; teste.
-- [ ] **R-10** · `feat/shopping-edit` · Compras: editar quantidade, cancelar e apagar (admin ou quem adicionou). Aceitação: quantidade entre 1 e 999 validada; cancelado vai para Canceladas; apagar com confirmação; testes.
+- [ ] **R-10** · `feat/shopping-edit` · Compras: editar quantidade, cancelar e apagar (admin ou quem adicionou). Aceitação: quantidade entre 1 e 999 validada; cancelado vai para Canceladas; apagar com confirmação; testes. Nota da decisão 22: o ramo apagado `feat/shopping` mostrava a quantidade e a unidade como subtítulo do item (`shoppingQuantityLabel`); a cadeia guarda `quantity` e `unit` mas não as mostra. Se fizer sentido, mostrar aqui a quantidade e a unidade quando não são 1 sem unidade.
 - [ ] **R-11** · `feat/expense-delete` · Apagar uma despesa (admin ou quem a criou) e um acerto (admin ou quem o criou). Aceitação: confirmação, saldo (`my_balance`) atualiza-se a seguir, testes.
 - [ ] **R-12** · `feat/nav-menu` · Navegação principal. O painel tem hoje nove ícones na barra, demasiados num telemóvel. Passa a ter uma gaveta (ou menu) com todas as secções e, na barra, no máximo três ações. Aceitação: todas as rotas continuam acessíveis a partir do painel; testes de ecrã e do router; sem overflow a 360 dp de largura.
 - [ ] **R-19** · `feat/leave-space` · Sair de um espaço. Aceitação: confirmação; se for o último admin, mensagem clara em pt-PT (o trigger recusa); o espaço atual é limpo e a app volta à escolha de espaços. Pelo S4 (opção A, 14/12), avisa quem sai com saldo diferente de zero. Vem depois do R-01 k.
@@ -178,9 +178,11 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 - **18. Dono do espaço (S3): decidida, opção A (14/12).** A linha com `relationship = 'owner'` só é removida, despromovida ou mudada pelo próprio. Só o owner apaga o espaço. Passar a posse fica para depois (`transfer_ownership`, R-56). Entra no R-01 k.
 - **19. Dívidas de quem sai (S4): decidida, opção A (14/12).** Na regra do C2, o outro lado pode ser membro atual ou alguém que já teve movimentos no espaço (linha em `expenses`, `expense_shares` ou `settlements`). O R-19 avisa quem sai com saldo diferente de zero.
 - **Entrada na app (decisão 8 da v2 de 13/12).** Confirmação de email obrigatória antes de entrar, e estado «conta por confirmar» na app. Item R-54.
-- **Projeto Supabase de produção (decisão 7 da v2 de 13/12).** Item R-53, com o orçamento por confirmar (decisão 21).
+- **Projeto Supabase de produção (decisão 7 da v2 de 13/12).** Item R-53. A decisão 21 (14/12) substitui a 7: plano gratuito até a app estar pronta.
 - **Política de privacidade e termos.** Item R-55.
-- **20. Documento v3 de 13/12.** O Filipe apontou no chat a v2 de 13/12 e as decisões de 14/12, por isso a v3 não é usada como fonte. O que a v3 traz e não foi confirmado fica nas decisões pendentes 21 e 22.
+- **21. Orçamento do projeto de produção: decidida (14/12/2026, 22:49).** O Supabase fica gratuito até a app estar pronta. Até lá não há gastos de qualquer tipo; só depois de a app estar pronta é que esta decisão se reavalia. A regra fixa «orçamento zero» mantém-se. A decisão 7 de 13/12 (projeto Supabase pago) fica substituída. O projeto de produção (R-53) usa o plano gratuito. O plano gratuito permite 2 projetos ativos; a 14/12/2026 estão ativos o `Lumina dev` e o «Cultura Grátis Lisboa», e o «CGL Ensaio SQL» está em pausa, por isso criar o projeto de produção precisa de um lugar livre. Não se cria nenhum projeto nem se põe nenhum em pausa sem o OK do Filipe no chat.
+- **22. Ramo `feat/shopping`: decidida (14/12/2026, 22:49).** O Filipe disse: se o ramo foi substituído por um parecido que envolva compras, pode ser apagado. Verificação: é uma versão anterior da lista de compras, com 2 commits próprios (`46a3ef1` e `5ed3e4b`, 29/11/2026) a partir de `0b9affe`, irmã do `feat/shopping-list` (`a6fa483`), que está na cadeia. Não mexe em migrações nem em SQL. O `git cherry` marca os 2 commits como diferentes, porque a implementação é outra, mas o conteúdo é a mesma funcionalidade: criar pelo nome e marcar comprado. A cadeia tem tudo o que ele faz, e mais (ligação à tarefa de origem, painéis atualizados depois de criar ou comprar, mais testes). A única diferença é mostrar a quantidade e a unidade como subtítulo do item (`shoppingQuantityLabel`), que a cadeia guarda mas não mostra; ficou anotada no R-10. Conclusão: substituído. Cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (ponta `5ed3e4b99afc0b25bddea0c70238e0b2ad25d0f0`), e o ramo foi apagado do GitHub a 14/12/2026.
+- **20. Documento v3 de 13/12.** O Filipe apontou no chat a v2 de 13/12 e as decisões de 14/12, por isso a v3 não é usada como fonte. O que a v3 traz e não foi confirmado só vale com o OK do Filipe no chat; as questões 21 e 22 foram decididas por ele a 14/12 (ver abaixo).
 
 ## Decisões pendentes (não entram na fila até o Filipe decidir)
 
@@ -198,8 +200,8 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 12. **Direção visual.** Rever as capturas da base visual (tokens, planta de cima e isométrica, barras, Luma) antes de se aplicar o estilo a todos os ecrãs (`visual-apply-core` e `visual-apply-more`), e confirmar que a paleta e o tom da Luma estão certos.
 13. **Notificações e tempo real.** Fora de âmbito na Fase 1 (requisitos, secção 6). Confirmar que a versão final não os inclui.
 
-21. **Orçamento do projeto de produção.** A decisão 7 de 13/12 (projeto Supabase pago para produção, na v2) choca com a regra fixa «orçamento zero». A regra não muda até o Filipe confirmar. A v3 de 13/12 diz que passou a ser um segundo projeto gratuito, mas isso não foi confirmado no chat. Bloqueia só o R-53.
-22. **Ramo `feat/shopping`.** Apagar ou manter como referência. A v3 de 13/12 diz «apagar», mas não foi confirmado no chat. Até lá, a fusão no main fica sem esse ramo e ninguém o apaga.
+21. ~~**Orçamento do projeto de produção.**~~ Decidida a 14/12/2026: Supabase gratuito até a app estar pronta, reavaliar depois (ver «Decisões registadas»).
+22. ~~**Ramo `feat/shopping`.**~~ Decidida a 14/12/2026: substituído pelo `feat/shopping-list` e apagado, com cópia de segurança (ver «Decisões registadas»).
 
 ## Fora de âmbito (versão final deste roteiro)
 
@@ -235,7 +237,7 @@ Mapa dos achados da auditoria semanal de 13/12/2026 (S1 a S21), atualizado a 14/
 | S18 toques duplos na planta | baixa | R-21 |
 | S19 CI com a versão do Supabase CLI por fixar | baixa | R-47 |
 | S20 editar zona mostra a chave | cosmético | R-21 |
-| S21 ramo `feat/shopping` órfão | cosmético | decisão pendente 22; item «Fusão no main» |
+| S21 ramo `feat/shopping` órfão | cosmético | decisão 22: apagado a 14/12/2026, com cópia de segurança |
 
 Achados anteriores ainda abertos: C2 (item C2), A1 (R-01 f), A3 e N4 (R-01 e), N2, N5, N7, M2, M7 e N8 (R-01 g), M1, M3, B8 e V1 (R-01 h), M6 (R-01 j), M5 (R-04), M4 (R-33). A2 e N3 foram fechados no R-01 d (`769bccb`).
 

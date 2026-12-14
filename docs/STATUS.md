@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/roadmap-decisoes`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`.
+- **Ramo de topo: `feat/roadmap-decisoes-2`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
@@ -37,6 +37,21 @@
 - Por confirmar (decisões pendentes 21 e 22): orçamento do projeto de produção (a decisão 7, Supabase pago, contra a regra «orçamento zero», que fica como está) e apagar ou manter o ramo `feat/shopping`.
 - Achados fechados neste ramo: nenhum (só documentação).
 - Testes: `dart format --set-exit-if-changed` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+
+## Branch `feat/roadmap-decisoes-2` (só documentação, decisões 21 e 22)
+- Branch a partir de `feat/roadmap-decisoes` (`92a3506`). Decisões do Filipe no chat a 14/12/2026, 22:49 (hora de Lisboa). Só muda `docs/ROADMAP.md` e `docs/STATUS.md`.
+- **Decisão 21, decidida:** o Supabase fica gratuito até a app estar pronta. Até lá não há gastos de qualquer tipo; só depois se reavalia. A regra «orçamento zero» mantém-se e a decisão 7 de 13/12 (projeto pago) fica substituída. O R-53 usa o plano gratuito. O plano gratuito permite 2 projetos ativos; a 14/12/2026 estão ativos o `Lumina dev` e o «Cultura Grátis Lisboa», e o «CGL Ensaio SQL» está em pausa, por isso criar o projeto de produção precisa de um lugar livre. Não se criou nenhum projeto nem se pôs nenhum em pausa; isso precisa do OK do Filipe no chat.
+- **Decisão 22, decidida:** o Filipe autorizou apagar o `feat/shopping` se tivesse sido substituído por um ramo parecido de compras.
+  - Origem: `origin/feat/shopping` @ `5ed3e4b99afc0b25bddea0c70238e0b2ad25d0f0`, 2 commits próprios (`46a3ef1` «lista de compras (criar pelo nome e marcar comprada)» e `5ed3e4b` «evita o lint use_null_aware_elements no payload de compras»), de 29/11/2026.
+  - Base comum: com a `main` é `b16435a`; com o topo `feat/roadmap-decisoes` e com o `feat/shopping-list` é `0b9affe`. O `feat/shopping-list` (`a6fa483`) é irmão e está na cadeia.
+  - `git cherry` contra o topo e contra o `feat/shopping-list`: os 2 commits aparecem como `+` (patch diferente), porque a implementação foi reescrita.
+  - Conteúdo: 10 ficheiros, todos da app (lista de compras, repositório, modelo, textos, testes) e `docs/STATUS.md`; nenhuma migração nem SQL.
+  - Comparação com a cadeia: a mesma funcionalidade (criar pelo nome, marcar comprado, secções Por comprar, Comprados e Cancelados, estados de carga, erro e vazio). A cadeia acrescenta a ligação à tarefa de origem, a atualização dos painéis e mais testes. Única diferença a favor do `feat/shopping`: o subtítulo com quantidade e unidade (`shoppingQuantityLabel`), anotado no R-10.
+  - Conclusão: substituído pelo `feat/shopping-list`.
+  - Cópia de segurança: `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (verificado com `git bundle verify`), ponta `5ed3e4b99afc0b25bddea0c70238e0b2ad25d0f0`, também em `feat-shopping-5ed3e4b.sha`.
+  - Ramo remoto apagado com `git push origin --delete feat/shopping`; `git ls-remote` já não o mostra. O `feat/shopping-list` continua.
+- Item «Fusão no main» atualizado: sem o `feat/shopping`, que já foi apagado.
+- Achados fechados neste ramo: nenhum (só documentação). S21 (ramo órfão) deixa de se aplicar, porque o ramo foi apagado.
 
 ## Bloqueios
 - Nenhum.
@@ -370,7 +385,6 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
 
 ## Decisões à espera do Filipe
-- Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes`. C2, N2, N7, V1, S3, S4, apagar a conta e a fusão no main ficaram decididas e registadas no ROADMAP («Decisões registadas»).
-- Orçamento do projeto de produção: a decisão 7 de 13/12 (Supabase pago, na v2) choca com a regra fixa «orçamento zero». A regra não muda até confirmares. A v3 dizia segundo projeto gratuito, mas não foi confirmado no chat (decisão 21).
-- Ramo `feat/shopping`: apagar ou manter como referência? (decisão 22)
+- Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
+- Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
