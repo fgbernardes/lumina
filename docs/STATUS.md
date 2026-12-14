@@ -1,9 +1,42 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-reopen-executor`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`.
+- **Ramo de topo: `feat/roadmap-decisoes`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
+- Branch a partir de `feat/fix-reopen-executor` (`769bccb`). Pedido do Filipe no chat a 14/12/2026. Só muda `docs/ROADMAP.md`, `docs/STATUS.md` e `docs/estrutura.md`; sem código, sem migrações e sem alterações no Supabase.
+- Documentos lidos antes de mexer:
+  - «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Troca, agora com o nome «[SUBSTITUÍDO pela v3 de 2026-12-13] ...»): 8 decisões.
+  - «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-14» («00 · Governação e Decisões»): 2 decisões, S3 e S4, ambas opção A.
+  - «[CLAUDE] Lumina auditoria 2026-12-13 (semanal)» («06 · Relatórios e Estado»): achados S1 a S21.
+  - A lista do Filipe no chat de 14/12/2026, que prevalece quando há diferença. A v3 de 13/12 não foi usada como fonte, porque o Filipe apontou a v2.
+- Decisões registadas no ROADMAP:
+  - 14 (N2): opção A, prazo vencido só o admin muda. Vai para o R-01 g; o R-01 i fica absorvido.
+  - 15 (N7): tarefas de membro comum nascem com 0 pontos. Vai para o R-01 g.
+  - 16 (C2): opção A, regista o acerto só quem recebe, ou um admin. Item novo C2.
+  - 19 (S4, 14/12): opção A, na regra do C2 o outro lado pode ser membro atual ou alguém que já teve movimentos no espaço (linha em `expenses`, `expense_shares` ou `settlements`). O R-19 avisa quem sai com saldo diferente de zero.
+  - 18 (S3, 14/12): opção A, a linha com `relationship = 'owner'` só é removida, despromovida ou mudada pelo próprio; só o owner apaga o espaço. Vai para o R-01 k. Passar a posse fica para depois, item novo R-56 (`transfer_ownership`).
+  - 8 (apagar a conta, 13/12): apaga o pessoal e deixa as despesas e os acertos com «membro removido». Vai junto com o R-01 f.
+  - 17 (V1): teto de 100000000 cêntimos em despesas e acertos, na base de dados e no formulário. Vai para o R-01 h.
+  - 11 (fusão no main): logo a seguir ao R-02, com o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping`. Feita pelo Filipe.
+  - Itens novos: R-53 (projeto Supabase de produção, bloqueado pela decisão 21), R-54 (autenticação com confirmação de email obrigatória e estado «conta por confirmar» na app), R-55 (política de privacidade e termos).
+- Fila reordenada: 1 R-01 d (feito, `769bccb`, A2 e N3); 2 C2 com S4; 3 R-01 e; 4 R-01 f com apagar a conta; 5 R-01 g (N2, N5, N7, M2, M7 com S8, N8); 6 R-01 h (M1 com S10, M3, B8, V1, peso do S6); 7 R-01 k (S1, S2, S3, S5); 8 R-01 j com S11; 9 R-02 com a coluna «ex-membro»; 10 fusão no main (Filipe); 11 R-53, R-54, R-55; 12 R-03, R-47, R-33, R-26; 13 R-04 a R-12, depois R-19, R-20, R-23, R-24; 14 o resto, com R-01 l (S7), R-30, R-31 e R-36 onde estavam e o R-56 no fim. O próximo item é o C2.
+- Mapa dos achados da auditoria semanal: S1, S2, S3, S5 no R-01 k; S4 no C2 (aviso no R-19); S6 e S10 no R-01 h; S7 no R-01 l; S8 no R-01 g; S9 no R-25; S11 no R-01 j; S12, S15 e S16 no R-33; S13 no R-03; S14 no R-23; S17, S18 e S20 no R-21; S19 no R-47; S21 na decisão pendente 22 e no item da fusão.
+- Contrato da rotina: acrescentadas as regras para cada correção de segurança (primeiro o pgTAP que reproduz a falha, depois a migração `00NN`, testes existentes verdes; nomes de testes do relatório; `SECURITY DEFINER` só quando preciso, `search_path` fixo, sem `EXECUTE` para `public` e `anon`; funções de trigger sem `EXECUTE` para `authenticated`; STATUS diz o achado fechado e o commit) e onde estão as decisões e auditorias no Drive («00 · Governação e Decisões» `1WbOMIDXEboslQRx7JirfmoCa_9Vj4yhq`, «06 · Relatórios e Estado» `1mX_sIatV2zEBBt2U-80IwT3nWXI_UUYw`; ficheiros anteriores a 14/12 na Caixa de Troca continuam válidos).
+- `docs/estrutura.md`: saiu a pasta `functions/` (luma-distribute, expense-split, shopping-sync), que não existe; `docs/decisions/`, que também não existe, passou a `docs/` com o conteúdo real; acrescentadas as pastas `startup/` e `privacy/`.
+- Diferenças entre os documentos:
+  - A v2 diz «os dois lados de um acerto têm de ser membros»; o S4 de 14/12 alarga a quem já teve movimentos no espaço.
+  - A v2 punha o C2 em sexto lugar e o N2 no R-01 i; a ordem do Filipe põe o C2 a seguir ao R-01 d e o N2 no R-01 g.
+  - A v3 diz que a fusão é «já», até à 0013, com limite de 15 ramos; a lista do Filipe põe a fusão a seguir ao R-02 e não fala do limite.
+  - A v3 diz que a produção é um segundo projeto gratuito; a v2 diz pago; o Filipe manda deixar o orçamento por confirmar.
+  - A v3 diz apagar o `feat/shopping`; o Filipe manda deixar por confirmar.
+  - A v3 põe a proteção do owner (S3) no R-01 e; a decisão de 14/12 e a lista põem-na no R-01 k.
+  - A v3 fala de distribuição da app e da taxa da Play (decisão 11 da v3) e de quem escreve a política de privacidade (o Grok). Não foram confirmadas no chat e não entraram.
+- Por confirmar (decisões pendentes 21 e 22): orçamento do projeto de produção (a decisão 7, Supabase pago, contra a regra «orçamento zero», que fica como está) e apagar ou manter o ramo `feat/shopping`.
+- Achados fechados neste ramo: nenhum (só documentação).
+- Testes: `dart format --set-exit-if-changed` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
 
 ## Bloqueios
 - Nenhum.
@@ -337,11 +370,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
 
 ## Decisões à espera do Filipe
-- C2, acertos: só quem recebe (ou um admin) regista o acerto, e os dois têm de ser membros, ou criar um estado pendente que quem recebe confirma? Até haver resposta, o C2 não entra no código. O Claude (13/12) propõe fechar já «os dois lados têm de ser membros»; diz se posso avançar com essa parte.
-- N2, prazo e bónus: um prazo vencido só o admin muda (opção A, recomendada) ou prazo do bónus congelado numa coluna própria (opção B)? Bloqueia o R-01 i.
-- N7: tarefas criadas por um membro comum nascem com 0 pontos (recomendado) ou com 10 como hoje?
-- V1, teto nos valores: 1 000 000 € (proposta do Claude) ou outro valor? Bloqueia só a parte V1 do R-01 h (decisão 17).
-- S3, dono do espaço: só o próprio dono sai, é despromovido ou apaga o espaço (opção A, recomendada), ou todos os admins iguais (opção B)? (decisão 18)
-- S4, dívidas de quem sai: a regra do C2 aceita ex-membros com movimentos (opção A, recomendada) ou proibir sair com saldo (opção B)? (decisão 19)
-- Documento de decisões v3 na Caixa de Troca: diz que já decidiste C2, N2, N7, V1, S3, S4, a fusão na `main`, apagar o `feat/shopping`, apagar a conta, um segundo projeto Supabase gratuito, confirmação de email obrigatória e a Play adiada. Confirma no chat que é para seguir esse documento e eu atualizo a fila (decisão 20).
-- Continuam as decisões 1 a 13 do ROADMAP; as 14 a 20 são as de cima (visibilidade do saldo, cor, keystore, apagar conta, etc.).
+- Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes`. C2, N2, N7, V1, S3, S4, apagar a conta e a fusão no main ficaram decididas e registadas no ROADMAP («Decisões registadas»).
+- Orçamento do projeto de produção: a decisão 7 de 13/12 (Supabase pago, na v2) choca com a regra fixa «orçamento zero». A regra não muda até confirmares. A v3 dizia segundo projeto gratuito, mas não foi confirmado no chat (decisão 21).
+- Ramo `feat/shopping`: apagar ou manter como referência? (decisão 22)
+- Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
