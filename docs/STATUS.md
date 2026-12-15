@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/roadmap-decisoes-2`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`.
+- **Ramo de topo: `feat/fix-settlements-c2`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
@@ -53,6 +53,28 @@
 - Item «Fusão no main» atualizado: sem o `feat/shopping`, que já foi apagado.
 - Achados fechados neste ramo: nenhum (só documentação). S21 (ramo órfão) deixa de se aplicar, porque o ramo foi apagado.
 
+## Branch `feat/fix-settlements-c2` (C2 com o S4, quem regista um acerto)
+- Branch a partir de `feat/roadmap-decisoes-2` (`30639a3`). Item 2 da fila. Fecha o **C2** (crítico, auditoria do Claude de 10/12/2026) com a decisão 16 (13/12, opção A) e o **S4** (auditoria semanal de 13/12) com a decisão 19 (14/12, opção A).
+- Reproduzido antes da correção (Postgres local com 0001 a 0014, pgTAP novo): 6 dos 13 testes falhavam e a transação abortava no fim (a função nova ainda não existia). Quem deve registou o próprio pagamento; quem recebe registou um «pagamento» de alguém que nunca foi do espaço; o admin registou um acerto para alguém de fora; um ex-membro sem movimentos entrou num acerto; o saldo de C ficou em -600 em vez de 0. Captura em `/workspace/lumina-work/c2/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0015_settlement_guard.sql`:
+  - Função `belongs_or_belonged(p_space, p_user)`: verdadeiro se a pessoa é membro atual ou já teve movimentos no espaço (pagou uma despesa, tem parte numa despesa, ou está num acerto). `SECURITY DEFINER` porque a política corre com a RLS de quem insere e um membro sem `can_see_expenses` não vê os movimentos dos outros; `search_path=public`; sem `EXECUTE` para `public` e `anon`, só `authenticated`. Só responde a membros do espaço (`is_member(p_space) and ...`), para ninguém de fora sondar quem lá teve movimentos. Quem só criou uma despesa sem a pagar nem ter parte nela não conta como movimento.
+  - Política `settlements_insert` nova: membro do espaço, `created_by = auth.uid()`, `to_user = auth.uid()` ou admin, e os dois lados passam a `belongs_or_belonged`. Sem estado nem ecrã novo.
+- pgTAP `backend/supabase/tests/0015_settlement_guard.test.sql` (plan 13), com os nomes do ROADMAP e da revisão do Claude: «Quem deve não regista o próprio pagamento», «Acerto com não membro recusado», «Admin não regista acerto com quem não é do espaço», «Quem recebe regista o acerto», «Admin regista um acerto entre dois membros», «Ninguém regista um acerto em nome de outra pessoa», «Ex-membro sem movimentos recusado», «Quem recebe regista o acerto de um ex-membro com movimentos», «O saldo de C fecha com os acertos», «Acerto com quem nunca foi membro continua recusado», «Ex-membro não regista acertos», «Quem não é do espaço não sonda os movimentos» e os privilégios da função. «Quem recebe regista o acerto de um ex-membro com movimentos» já passava antes (quem recebe já podia), os outros casos de recusa falhavam.
+- `0005_rls_expenses.test.sql`: o acerto de 320 € passa a ser registado por A (quem recebe) em vez de B (quem deve); os mesmos 22 testes e os mesmos saldos.
+- App: sem mudança neste ramo. O diálogo de acerto pré-preenche «de» = o próprio quando a pessoa deve, e isso agora dá o erro genérico a um membro comum. Fica para o R-01 j (S11), como o ROADMAP já previa.
+- Testes: Postgres local com 0001 a 0015, pgTAP 278/278 (0001 a 0014 com 265, 0015 com 13). Lumina dev: 0015 aplicada a 15/12/2026, pgTAP 0005 22/22, 0009 12/12, 0013 22/22 e 0015 13/13 (69, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Achados fechados: **C2** e **S4** (commit deste ramo, ver `git log feat/fix-settlements-c2`).
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Revisão do Claude de 14/12/2026 e ficheiros novos no Drive (vistos a 15/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-14» (Caixa de Troca, sobre o `769bccb`):
+  - **D1** (crítica, processo): o C2 estava fora da fila. Já resolvido pelas decisões do Filipe de 14/12 (C2 em segundo lugar) e fechado neste ramo.
+  - **B1** (baixa): confirmado no Postgres local com a 0015 (sonda `/workspace/lumina-work/c2/probe-b1.sql`): o admin escreve `executed_by = B` numa tarefa por fazer, C conclui e o executor continua B. Entra no R-01 g, com o teste «Tarefa por fazer não tem executor».
+  - A2 e N3: o Claude confirma que estão fechados. Os dois asserts sugeridos (concluída para cancelada limpa o executor; reabrir com o executor fora do espaço passa) entram no R-01 g.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12 (os ficheiros lá já estavam tratados).
+- Outros ficheiros novos de 14/12 e 15/12 com «Lumina» no nome: imagens de ecrãs e catálogos feitas pelo ChatGPT e documentos de pesquisa de concorrentes. Não são decisões nem relatórios: não mudaram a fila. As ideias de concorrentes só entram com a folha de propostas aprovada e o OK do Filipe no chat.
+
 ## Bloqueios
 - Nenhum.
 
@@ -95,7 +117,7 @@ Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); b
 - Nada nas migrações 0001-0014.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14), `0015_settlement_guard` (sem erros, 2026-12-15).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -385,6 +407,6 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
 
 ## Decisões à espera do Filipe
-- Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
+- Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
