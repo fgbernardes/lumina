@@ -107,11 +107,11 @@ select is((select count(*)::int from points_events
 select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select is((select total from points_balance), 30, 'B vê os seus pontos');
 
-update space_members set show_in_ranking = true
- where user_id = '00000000-0000-0000-0000-00000000000b';
-select ok(not (select show_in_ranking from space_members
-                where user_id = '00000000-0000-0000-0000-00000000000b'),
-  'Update direto continua bloqueado');
+-- Desde a 0016 (N4), o update direto dá erro em vez de ficar em silêncio
+select throws_ok(
+  $$ update space_members set show_in_ranking = true
+      where user_id = '00000000-0000-0000-0000-00000000000b' $$,
+  '42501', null, 'Update direto continua bloqueado');
 
 select lives_ok(
   $$ select set_my_ranking('11111111-1111-1111-1111-111111111111', true) $$,

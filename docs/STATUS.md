@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-settlements-c2`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`.
+- **Ramo de topo: `feat/fix-profile-columns`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
 ## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
@@ -66,6 +66,33 @@
 - Achados fechados: **C2** e **S4** (commit deste ramo, ver `git log feat/fix-settlements-c2`).
 - Sem alteração visível na app, por isso não há APK novo.
 
+## Branch `feat/fix-profile-columns` (R-01 e: A3 e N4, colunas do perfil e da linha de membro)
+- Branch a partir de `feat/fix-settlements-c2` (`f71f08e`). Item 3 da fila. Fecha o **A3** (alta, auditorias do Claude de 10/12 e 13/12/2026) e o **N4** (alta, auditoria de 13/12/2026).
+- Reproduzido antes da correção (Postgres local com 0001 a 0015, pgTAP novo): 9 dos 16 testes falhavam e o último abortava (a `my_profile()` ainda não existia). C leu a data de nascimento e o género de B; o admin trocou o `user_id` de C pelo de D e D entrou no espaço sem convite; `authenticated` tinha UPDATE em `user_id`, `space_id`, `joined_at` e `show_in_ranking`. Captura em `/workspace/lumina-work/r01e/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0016_profile_columns.sql`:
+  - A3: `revoke select on profiles from anon, authenticated` e `grant select (id, display_name, avatar_url, locale, created_at)` a `authenticated`. A RLS `profiles_select` fica igual (decide as linhas; os privilégios decidem as colunas).
+  - RPC `my_profile()`: devolve a linha completa de quem chama. `SECURITY DEFINER` porque `authenticated` deixou de ler `birth_date` e `gender`; `search_path=public`; sem `EXECUTE` para `public` e `anon`, só `authenticated`. Fica para o ecrã de conta (R-25).
+  - N4: `revoke update on space_members from anon, authenticated` e `grant update (role, relationship, can_see_expenses, can_see_others_tasks)` a `authenticated`. O `show_in_ranking` continua a mudar-se só pelo `set_my_ranking`.
+  - Sem a parte do S3 do ficheiro do Claude «0016_profile_member_owner.sql» (14/12): a proteção do owner é o R-01 k (decisão 18).
+- pgTAP `backend/supabase/tests/0016_profile_columns.test.sql` (plan 16), com os nomes do ficheiro de testes do Claude de 14/12: «Colega não lê a data de nascimento», «Colega não lê o género», «Colega continua a ler o nome de apresentação», «A pessoa vê o seu próprio perfil completo», «Admin não troca o user_id de um membro», «Admin continua a mudar a visibilidade», «Admin continua a mudar o papel», «O ranking continua a mudar-se pela função própria»; e ainda «Admin não passa um membro para outro espaço», «D continua fora dos espaços», «A pessoa continua a mudar o próprio nome», «O nome novo fica gravado» e os privilégios (colunas de `profiles`, `anon` sem leitura, UPDATE de `space_members` só nas quatro colunas via `information_schema.column_privileges`, como o Claude sugeriu para o R-02, e `my_profile` só para `authenticated`).
+- `0004_rls_points.test.sql`: o assert 17 («Update direto continua bloqueado») passa a `throws_ok` 42501, como o ROADMAP previa; o plan continua 25.
+- App: sem mudança. Só lê `id, display_name` dos perfis e só escreve as duas flags de visibilidade em `space_members`; nenhum ficheiro lê `birth_date` nem `gender`.
+- Testes: Postgres local com 0001 a 0016, pgTAP 294/294 (0001 a 0015 com 278, 0016 com 16). Lumina dev: 0016 aplicada a 16/12/2026; pgTAP 0001 20/20, 0004 25/25, 0008 19/19 (o assert 6 é um `matches`, que a captura não apanha, verificado à parte com a mesma expressão), 0009 12/12 e 0016 16/16 (92, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Achados fechados: **A3** e **N4** (commit deste ramo, ver `git log feat/fix-profile-columns`).
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Revisão do Claude de 15/12/2026 (vista a 16/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-15» (Caixa de Troca, sobre o `f71f08e`). Confirma que a 0015 fecha o C2 e o S4 sem furos novos.
+  - **M1** (média, processo): janela entre o R-01 f e o R-01 k em que um admin convidado apagaria o espaço. Hoje não se reproduz, porque o A1 ainda impede apagar o espaço (`spaces_delete` é `is_admin(id)` e a cascata bate no `keep_one_admin`). Anotado no R-01 f e na decisão pendente 23: por defeito o R-01 f segue a opção A (a `spaces_delete` passa logo a exigir o owner, o que só antecipa a decisão 18), com os testes «Só o owner apaga o espaço» e «Admin convidado não apaga o espaço».
+  - **M2** (média): fusão no main já (v3, limite de 15 ramos) contra a decisão 11 confirmada no chat (a seguir ao R-02). Decisão pendente 24. Com este ramo ficam 28 ramos no GitHub, contando o `main`. Nada fundido.
+  - **B2** (baixa, conhecido): o diálogo de acerto dá o erro genérico a quem deve. Continua no R-01 j; a sugestão de o subir para logo a seguir ao R-01 e não foi aplicada sem o Filipe.
+  - **B3** (baixa, testes): **confirmado** no Postgres local (sonda `/workspace/lumina-work/r01e/probe-b3-mutant.sql`): com a `belongs_or_belonged` sem os ramos `paid_by` e `settlements`, o 0015 continua 13/13. Os dois testes propostos entram no R-01 j.
+  - **B4** (baixa): R-55 escrito pelo Grok (v3, decisão 13), por confirmar no chat. Decisão pendente 25.
+  - **B5** (baixa): R-52 bloqueado pela loja (v3, decisão 11), por confirmar no chat. Decisão pendente 26.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12.
+- Outros ficheiros novos com «Lumina» desde 15/12: imagens de ecrãs e catálogos do ChatGPT (15/12) e a «Vigia técnica» do Grok. Não são decisões nem relatórios; não mudaram a fila.
+
 ## Revisão do Claude de 14/12/2026 e ficheiros novos no Drive (vistos a 15/12/2026)
 - «[CLAUDE] Lumina revisão 2026-12-14» (Caixa de Troca, sobre o `769bccb`):
   - **D1** (crítica, processo): o C2 estava fora da fila. Já resolvido pelas decisões do Filipe de 14/12 (C2 em segundo lugar) e fechado neste ramo.
@@ -93,6 +120,8 @@
 - `backend/supabase/migrations/0012_task_update_guard.sql` (R-01 b)
 - `backend/supabase/migrations/0013_expense_guard.sql` (R-01 c e N1)
 - `backend/supabase/migrations/0014_task_executor_guard.sql` (R-01 d: A2 e N3)
+- `backend/supabase/migrations/0015_settlement_guard.sql` (C2 e S4)
+- `backend/supabase/migrations/0016_profile_columns.sql` (R-01 e: A3 e N4)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -108,6 +137,8 @@
 - `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22)
 - `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22)
 - `backend/supabase/tests/0014_task_executor_guard.test.sql` (plan 14)
+- `backend/supabase/tests/0015_settlement_guard.test.sql` (plan 13)
+- `backend/supabase/tests/0016_profile_columns.test.sql` (plan 16)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
@@ -117,7 +148,7 @@ Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); b
 - Nada nas migrações 0001-0014.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14), `0015_settlement_guard` (sem erros, 2026-12-15).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14), `0015_settlement_guard` (sem erros, 2026-12-15), `0016_profile_columns` (sem erros, 2026-12-16).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -407,6 +438,6 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
 
 ## Decisões à espera do Filipe
-- Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
+- Revisto a 16/12/2026 no ramo `feat/fix-profile-columns`: nenhuma decisão nova na «00». Da revisão do Claude de 15/12 ficam quatro perguntas (pendentes 23 a 26 do ROADMAP): M1, se a `spaces_delete` passa a exigir o owner já no R-01 f (por defeito sim, opção A, só antecipa a decisão 18); M2, fundir já e limite de 15 ramos ou manter a fusão a seguir ao R-02; B4, se a política de privacidade (R-55) é escrita pelo Grok; B5, se o R-52 fica bloqueado por não haver Google Play. Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
