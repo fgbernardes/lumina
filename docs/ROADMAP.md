@@ -187,6 +187,13 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 
 - **28. Confirmar a própria tarefa (B1 da auditoria do Claude de 10/12): decidida pelo Filipe no chat do projeto a 13/12/2026.** «O admin pode confirmar as próprias tarefas com consenso de outro utilizador, independentemente do perfil.» Ou seja: ninguém confirma sozinho uma tarefa que fez; é sempre outra pessoa (admin ou não) que confirma. Registada a 20/12/2026 no ramo `feat/roadmap-auditoria-20-12`. Entra no R-01 g.
 
+- **29. Posse do espaço quando o owner sai ou apaga a conta (P2): decidida pelo Filipe no chat do projeto a 20/12/2026.** Nas palavras dele: «O owner só sai depois de passar a ownership, se apagar a conta, passa para a primeira pessoa a ter sido adicionada pelo owner, se já não tiver, para a segunda, and so on.» Regras que daqui saem:
+  1. **Sair:** o owner não sai do espaço enquanto não passar a posse (`transfer_ownership`, R-56). O R-56 tem de vir antes do R-19 e entra com o R-01 f.
+  2. **Apagar a conta:** a posse passa sozinha para o membro atual que o owner adicionou primeiro; se esse já não estiver no espaço, para o segundo, e assim por diante. Numa função própria, que o `guard_owner` deixe passar. Quem recebe a posse fica também admin.
+  3. **O que falta guardar na BD:** hoje não se sabe quem adicionou cada membro (`accept_invite` não regista quem aceitou cada convite, e `space_members` não tem `invited_by`). É preciso guardar, por exemplo `space_members.added_by` preenchido pelo `accept_invite` com o `invited_by` do convite. Para membros antigos sem esse dado, conta a ordem de entrada (`joined_at`).
+  4. **Casos que a regra não cobre (por defeito até o Filipe dizer outra coisa, ver pendente 30):** se não restar ninguém adicionado pelo owner, a posse passa para o membro mais antigo (`joined_at`); se não restar ninguém no espaço, o espaço é apagado com a conta.
+  Testes: «Owner não sai sem passar a posse», «Conta do owner apagada passa a posse ao primeiro que ele adicionou», «Se esse já saiu, passa ao segundo», «Sem ninguém adicionado pelo owner, passa ao membro mais antigo», «Sem mais ninguém, o espaço é apagado», «Quem recebe a posse fica admin».
+
 ## Decisões pendentes (não entram na fila até o Filipe decidir)
 
 1. **Visibilidade do saldo.** Quem vê os saldos dos outros no painel do espaço: todos, só quem tem `can_see_expenses`, ou só admins. Hoje os admins veem sempre e cada pessoa vê o seu (`my_balance`). Também o indicador de equilíbrio (ideia 2) depende disto.
@@ -210,7 +217,8 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 
 21. ~~**Orçamento do projeto de produção.**~~ Decidida a 14/12/2026: Supabase gratuito até a app estar pronta, reavaliar depois (ver «Decisões registadas»).
 22. ~~**Ramo `feat/shopping`.**~~ Decidida a 14/12/2026: substituído pelo `feat/shopping-list` e apagado, com cópia de segurança (ver «Decisões registadas»).
-27. **P2, espaço sem dono** (revisão do Claude de 16/12, média). Quando o owner apaga a conta ou sai: opção A (recomendada), a posse passa sozinha para o admin mais antigo, numa função própria que o `guard_owner` deixe passar; opção B, o owner não apaga a conta nem sai enquanto houver outros membros, até passar a posse (puxa o R-56 para antes). A parte de apagar a conta do R-01 f espera por esta decisão.
+27. ~~**P2, espaço sem dono.**~~ Decidida a 20/12/2026 (ver decisão 29 em «Decisões registadas»).
+30. **Posse quando ninguém do owner resta** (vem da decisão 29). Por defeito: passa ao membro mais antigo e, se não houver ninguém, o espaço é apagado. O Filipe pode mudar.
 
 ## Fora de âmbito (versão final deste roteiro)
 

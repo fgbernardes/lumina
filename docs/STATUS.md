@@ -10,6 +10,7 @@
 - Os testes da auditoria (`0011_auditoria_seguranca`, 16 asserts, e `0012_auditoria_extra`) correram num Postgres 16 local com as migrações 0001 a 0017 e o seed `0002_floorplan_templates`: os 17 ficheiros pgTAP do repo passam todos (302); dos testes da auditoria ainda falham o A1 das compras, o email do convite, apagar espaço (R-01 f) e tarefas de quem saiu (R-01 k), e no complementar B1, B3, A3 b, B4/B5/B6 (já no R-01 g e R-01 h) e a Luma com quem saiu (R-01 k).
 - Lacunas sem item, agora na fila: B1 (decisão 28), B3 e A3 b no R-01 g; A1 b (`space_id` de compras) no R-01 h. Mapa completo em «Achados das auditorias do Claude ainda sem item próprio».
 - **Acertos, resolvido a 20/12/2026:** no chat do projeto, a 13/12, o Filipe tinha escolhido «acerto pendente com confirmação de quem recebe»; a 20/12 confirmou que vale a decisão 16 (só quem recebe, ou um admin, regista), já feita na 0015. Nada a mudar.
+- **Decisão 29 (20/12/2026, 19:01):** posse do espaço quando o owner sai ou apaga a conta. Fecha a pendente 27 e desbloqueia a parte de apagar a conta do R-01 f. Para isso é preciso guardar quem adicionou cada membro e fazer o R-56 antes do R-19. Os casos não cobertos ficam com valores por defeito (pendente 30).
 - Migrações propostas pelo Claude a 13/12 (`0011_security_fixes_lote1` a `0013_security_fixes_lote3`, na pasta do projeto) **não entram no repo**: colidem com as 0011 a 0017 que já estão na cadeia. Ficam só como referência para os itens acima.
 
 ## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)
