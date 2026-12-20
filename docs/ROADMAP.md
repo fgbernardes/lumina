@@ -191,7 +191,7 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
   1. **Sair:** o owner não sai do espaço enquanto não passar a posse (`transfer_ownership`, R-56). O R-56 tem de vir antes do R-19 e entra com o R-01 f.
   2. **Apagar a conta:** a posse passa sozinha para o membro atual que o owner adicionou primeiro; se esse já não estiver no espaço, para o segundo, e assim por diante. Numa função própria, que o `guard_owner` deixe passar. Quem recebe a posse fica também admin.
   3. **O que falta guardar na BD:** hoje não se sabe quem adicionou cada membro (`accept_invite` não regista quem aceitou cada convite, e `space_members` não tem `invited_by`). É preciso guardar, por exemplo `space_members.added_by` preenchido pelo `accept_invite` com o `invited_by` do convite. Para membros antigos sem esse dado, conta a ordem de entrada (`joined_at`).
-  4. **Casos que a regra não cobre (por defeito até o Filipe dizer outra coisa, ver pendente 30):** se não restar ninguém adicionado pelo owner, a posse passa para o membro mais antigo (`joined_at`); se não restar ninguém no espaço, o espaço é apagado com a conta.
+  4. **Casos que a regra não cobre (decidido pelo Filipe a 20/12/2026, pendente 30):** se não restar ninguém adicionado pelo owner, a posse passa para o membro mais antigo (`joined_at`); se não restar ninguém no espaço, o espaço é apagado com a conta.
   Testes: «Owner não sai sem passar a posse», «Conta do owner apagada passa a posse ao primeiro que ele adicionou», «Se esse já saiu, passa ao segundo», «Sem ninguém adicionado pelo owner, passa ao membro mais antigo», «Sem mais ninguém, o espaço é apagado», «Quem recebe a posse fica admin».
 
 ## Decisões pendentes (não entram na fila até o Filipe decidir)
@@ -218,7 +218,7 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 21. ~~**Orçamento do projeto de produção.**~~ Decidida a 14/12/2026: Supabase gratuito até a app estar pronta, reavaliar depois (ver «Decisões registadas»).
 22. ~~**Ramo `feat/shopping`.**~~ Decidida a 14/12/2026: substituído pelo `feat/shopping-list` e apagado, com cópia de segurança (ver «Decisões registadas»).
 27. ~~**P2, espaço sem dono.**~~ Decidida a 20/12/2026 (ver decisão 29 em «Decisões registadas»).
-30. **Posse quando ninguém do owner resta** (vem da decisão 29). Por defeito: passa ao membro mais antigo e, se não houver ninguém, o espaço é apagado. O Filipe pode mudar.
+30. ~~**Posse quando ninguém do owner resta.**~~ Decidida a 20/12/2026: passa ao membro mais antigo (ver decisão 29, ponto 4).
 
 ## Fora de âmbito (versão final deste roteiro)
 
