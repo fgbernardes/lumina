@@ -1,9 +1,16 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-owner-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`.
+- **Ramo de topo: `feat/roadmap-auditoria-20-12`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`, `feat/roadmap-auditoria-20-12`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/roadmap-auditoria-20-12` (incremento só de documentação, auditoria do Claude de 10/12 revista a 20/12/2026)
+- Branch a partir de `feat/fix-owner-guard` (`dd8c699`). Feito pelo Claude a pedido do Filipe no chat do projeto a 20/12/2026. Só muda `docs/ROADMAP.md` e `docs/STATUS.md`; sem código, sem migrações e sem alterações no Supabase.
+- Os testes da auditoria (`0011_auditoria_seguranca`, 16 asserts, e `0012_auditoria_extra`) correram num Postgres 16 local com as migrações 0001 a 0017 e o seed `0002_floorplan_templates`: os 17 ficheiros pgTAP do repo passam todos (302); dos testes da auditoria ainda falham o A1 das compras, o email do convite, apagar espaço (R-01 f) e tarefas de quem saiu (R-01 k), e no complementar B1, B3, A3 b, B4/B5/B6 (já no R-01 g e R-01 h) e a Luma com quem saiu (R-01 k).
+- Lacunas sem item, agora na fila: B1 (decisão 28), B3 e A3 b no R-01 g; A1 b (`space_id` de compras) no R-01 h. Mapa completo em «Achados das auditorias do Claude ainda sem item próprio».
+- **Para o Filipe confirmar:** no chat do projeto, a 13/12 às 20:35, o Filipe escolheu para os acertos a opção «acerto pendente com confirmação de quem recebe». A decisão 16 (confirmada a 14/12) e a 0015 seguem a outra opção («só quem recebe, ou um admin, regista»). Fica como está até ele dizer qual vale.
+- Migrações propostas pelo Claude a 13/12 (`0011_security_fixes_lote1` a `0013_security_fixes_lote3`, na pasta do projeto) **não entram no repo**: colidem com as 0011 a 0017 que já estão na cadeia. Ficam só como referência para os itens acima.
 
 ## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)
 - Branch a partir de `feat/fix-profile-columns` (`f4eeb05`) a 20/12/2026. Correção alta que passou à frente do R-01 f.
