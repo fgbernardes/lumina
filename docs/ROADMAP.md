@@ -6,7 +6,7 @@ Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.m
 
 ## Como se usa (contrato da rotina)
 
-1. Lê `docs/STATUS.md`: a secção «Ramo de topo da cadeia» diz de que ramo se parte. Faz `git fetch` e cria o ramo do item (`feat/<nome>`) a partir desse ramo.
+1. Lê `docs/STATUS.md`: a secção «Ramo de topo da cadeia» diz de que ramo se parte (desde 20/12/2026, o `main`). Faz `git fetch` e cria o ramo do item (`feat/<nome>`) a partir desse ramo.
 2. O item é o primeiro `- [ ]` da secção «Fila», de cima para baixo. Não saltar itens. Se um item ficar bloqueado, escreve o motivo no STATUS (secção «Bloqueios») e passa ao seguinte só se não depender dele.
 3. Um item é um dia de trabalho. Se não couber, faz a parte que fecha limpa, deixa o resto como novo item logo a seguir (`R-xx b`) e explica no STATUS.
 4. Antes de qualquer push: `dart format`, `flutter analyze` limpo, `flutter test` todo verde. Se o item tem SQL, o pgTAP também (CI local do Supabase). Código e testes no mesmo commit. Se algo falhar, não há push: regista no STATUS.
@@ -95,7 +95,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 
 ### 10. Fusão no main (feita pelo Filipe)
 
-- [ ] **Fusão no main** · sem ramo da rotina · **Antecipada pela pendente 24 (opção A, 20/12/2026): o Filipe funde já, sem esperar pelo R-02.** Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12). O ramo `feat/shopping` foi apagado do GitHub a 14/12/2026, depois de se confirmar que foi substituído pelo `feat/shopping-list`, com cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (decisão 22). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
+- [x] **Fusão no main** · sem ramo da rotina · feita a 20/12/2026 (merge commits no `main`, cadeia até `b58ba36` e `infra/github-pro-2026-12-12`) · **Antecipada pela pendente 24 (opção A, 20/12/2026): o Filipe funde já, sem esperar pelo R-02.** Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12). O ramo `feat/shopping` foi apagado do GitHub a 14/12/2026, depois de se confirmar que foi substituído pelo `feat/shopping-list`, com cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (decisão 22). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
 
 ### 11. Produção, autenticação, privacidade e termos
 

@@ -1,7 +1,7 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/roadmap-auditoria-20-12`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- **Ramo de topo: `main`.** Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
 - Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`, `feat/roadmap-auditoria-20-12`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
@@ -12,6 +12,7 @@
 - **Acertos, resolvido a 20/12/2026:** no chat do projeto, a 13/12, o Filipe tinha escolhido «acerto pendente com confirmação de quem recebe»; a 20/12 confirmou que vale a decisão 16 (só quem recebe, ou um admin, regista), já feita na 0015. Nada a mudar.
 - **Decisão 29 (20/12/2026, 19:01):** posse do espaço quando o owner sai ou apaga a conta. Fecha a pendente 27 e desbloqueia a parte de apagar a conta do R-01 f. Para isso é preciso guardar quem adicionou cada membro e fazer o R-56 antes do R-19. Pendente 30 decidida a 20/12: se não restar ninguém adicionado pelo owner, a posse passa ao membro mais antigo; sem ninguém, o espaço é apagado.
 - **Pendentes 23 e 24 (20/12/2026, 19:05), ambas opção A:** o R-01 f faz já `spaces_delete` só do owner; a fusão no `main` é antecipada e fica com o Filipe. O limite de ramos passa de 15 para 30 (19:06). Depois da fusão, a rotina parte do `main` (atualizar esta secção «Ramo de topo» nessa altura).
+- **Fusão no main feita a 20/12/2026** pelo Claude, a pedido do Filipe no chat: merge commit da cadeia inteira (até `b58ba36`, CI verde no último commit de código `dd8c699`) e merge commit do `infra/github-pro-2026-12-12` (`8bcafbd`, só `.github/`), sem conflitos; `feat/shopping` fica de fora (apagado a 14/12). Os ramos da cadeia ficam no GitHub como histórico.
 - Migrações propostas pelo Claude a 13/12 (`0011_security_fixes_lote1` a `0013_security_fixes_lote3`, na pasta do projeto) **não entram no repo**: colidem com as 0011 a 0017 que já estão na cadeia. Ficam só como referência para os itens acima.
 
 ## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)
