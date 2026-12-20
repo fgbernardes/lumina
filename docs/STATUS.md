@@ -1,5 +1,135 @@
 # Estado do repositório
 
+## Ramo de topo da cadeia
+- **Ramo de topo: `main`.** Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`, `feat/roadmap-auditoria-20-12`.
+- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/roadmap-auditoria-20-12` (incremento só de documentação, auditoria do Claude de 10/12 revista a 20/12/2026)
+- Branch a partir de `feat/fix-owner-guard` (`dd8c699`). Feito pelo Claude a pedido do Filipe no chat do projeto a 20/12/2026. Só muda `docs/ROADMAP.md` e `docs/STATUS.md`; sem código, sem migrações e sem alterações no Supabase.
+- Os testes da auditoria (`0011_auditoria_seguranca`, 16 asserts, e `0012_auditoria_extra`) correram num Postgres 16 local com as migrações 0001 a 0017 e o seed `0002_floorplan_templates`: os 17 ficheiros pgTAP do repo passam todos (302); dos testes da auditoria ainda falham o A1 das compras, o email do convite, apagar espaço (R-01 f) e tarefas de quem saiu (R-01 k), e no complementar B1, B3, A3 b, B4/B5/B6 (já no R-01 g e R-01 h) e a Luma com quem saiu (R-01 k).
+- Lacunas sem item, agora na fila: B1 (decisão 28), B3 e A3 b no R-01 g; A1 b (`space_id` de compras) no R-01 h. Mapa completo em «Achados das auditorias do Claude ainda sem item próprio».
+- **Acertos, resolvido a 20/12/2026:** no chat do projeto, a 13/12, o Filipe tinha escolhido «acerto pendente com confirmação de quem recebe»; a 20/12 confirmou que vale a decisão 16 (só quem recebe, ou um admin, regista), já feita na 0015. Nada a mudar.
+- **Decisão 29 (20/12/2026, 19:01):** posse do espaço quando o owner sai ou apaga a conta. Fecha a pendente 27 e desbloqueia a parte de apagar a conta do R-01 f. Para isso é preciso guardar quem adicionou cada membro e fazer o R-56 antes do R-19. Pendente 30 decidida a 20/12: se não restar ninguém adicionado pelo owner, a posse passa ao membro mais antigo; sem ninguém, o espaço é apagado.
+- **Pendentes 23 e 24 (20/12/2026, 19:05), ambas opção A:** o R-01 f faz já `spaces_delete` só do owner; a fusão no `main` é antecipada e fica com o Filipe. O limite de ramos passa de 15 para 30 (19:06). Depois da fusão, a rotina parte do `main` (atualizar esta secção «Ramo de topo» nessa altura).
+- **Fusão no main feita a 20/12/2026** pelo Claude, a pedido do Filipe no chat: merge commit da cadeia inteira (até `b58ba36`, CI verde no último commit de código `dd8c699`) e merge commit do `infra/github-pro-2026-12-12` (`8bcafbd`, só `.github/`), sem conflitos; `feat/shopping` fica de fora (apagado a 14/12). Os ramos da cadeia ficam no GitHub como histórico.
+- Migrações propostas pelo Claude a 13/12 (`0011_security_fixes_lote1` a `0013_security_fixes_lote3`, na pasta do projeto) **não entram no repo**: colidem com as 0011 a 0017 que já estão na cadeia. Ficam só como referência para os itens acima.
+
+## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)
+- Branch a partir de `feat/fix-profile-columns` (`f4eeb05`) a 20/12/2026. Correção alta que passou à frente do R-01 f.
+- **P1 (alta), confirmado e fechado.** Um admin convidado fazia-se owner com um update à própria linha, ou criava um convite com `relationship = 'owner'`. Com o R-01 f a dar o delete ao owner, apagava o espaço. Migração `0017_owner_guard.sql`: os convites deixam de poder ser owner (`invite_not_owner`) e o trigger `guard_owner` (sem SECURITY DEFINER, `search_path` fixo, sem EXECUTE para public, anon e authenticated) só deixa o próprio mexer ou remover a linha do owner e impede promover alguém a owner. Antecipa a parte do S3 (decisão 18) que estava no R-01 k.
+- pgTAP `0017_owner_guard.test.sql` (8 testes, nomes da revisão). Antes da migração falhavam o 1, 2, 3, 4, 6 e 8 (`/workspace/lumina-work/p1/pre-fix-tap.txt`); depois, local 302 de 302 em 17 ficheiros.
+- Lumina dev: sem espaços com mais de um owner nem convites owner antes de aplicar; migração `0017_owner_guard` aplicada; com rollback, 0017 8/8, 0016 16/16, 0001 20/20, 0009 12/12.
+- App sem mudanças (não usa `relationship`): dart format limpo, flutter analyze sem problemas, flutter test 167 verdes. Sem APK nem web novos (nada visível mudou).
+- Nota: o owner a apagar o espaço em cascata não é travado pelo `guard_owner` (a linha do owner é dele); o A1 continua no R-01 f.
+
+## Revisão do Claude de 16/12/2026 (vista a 20/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-16» (Caixa de Troca, sobre o `f4eeb05`). Confirma A3 e N4 fechados.
+  - **P1** (alta): confirmado com teste e fechado no `feat/fix-owner-guard`.
+  - **P2** (média, de desenho, só existe depois do R-01 f): se o owner apagar a conta ou sair, o espaço fica sem dono e ninguém o apaga. Não testável hoje. Decisão pendente 27 do ROADMAP.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12. Outro ficheiro novo: «[GROK] Lumina · Concorrentes 2026-12-16» (pesquisa; não muda a fila sem a folha de propostas e o OK do Filipe).
+
+## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
+- Branch a partir de `feat/fix-reopen-executor` (`769bccb`). Pedido do Filipe no chat a 14/12/2026. Só muda `docs/ROADMAP.md`, `docs/STATUS.md` e `docs/estrutura.md`; sem código, sem migrações e sem alterações no Supabase.
+- Documentos lidos antes de mexer:
+  - «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Troca, agora com o nome «[SUBSTITUÍDO pela v3 de 2026-12-13] ...»): 8 decisões.
+  - «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-14» («00 · Governação e Decisões»): 2 decisões, S3 e S4, ambas opção A.
+  - «[CLAUDE] Lumina auditoria 2026-12-13 (semanal)» («06 · Relatórios e Estado»): achados S1 a S21.
+  - A lista do Filipe no chat de 14/12/2026, que prevalece quando há diferença. A v3 de 13/12 não foi usada como fonte, porque o Filipe apontou a v2.
+- Decisões registadas no ROADMAP:
+  - 14 (N2): opção A, prazo vencido só o admin muda. Vai para o R-01 g; o R-01 i fica absorvido.
+  - 15 (N7): tarefas de membro comum nascem com 0 pontos. Vai para o R-01 g.
+  - 16 (C2): opção A, regista o acerto só quem recebe, ou um admin. Item novo C2.
+  - 19 (S4, 14/12): opção A, na regra do C2 o outro lado pode ser membro atual ou alguém que já teve movimentos no espaço (linha em `expenses`, `expense_shares` ou `settlements`). O R-19 avisa quem sai com saldo diferente de zero.
+  - 18 (S3, 14/12): opção A, a linha com `relationship = 'owner'` só é removida, despromovida ou mudada pelo próprio; só o owner apaga o espaço. Vai para o R-01 k. Passar a posse fica para depois, item novo R-56 (`transfer_ownership`).
+  - 8 (apagar a conta, 13/12): apaga o pessoal e deixa as despesas e os acertos com «membro removido». Vai junto com o R-01 f.
+  - 17 (V1): teto de 100000000 cêntimos em despesas e acertos, na base de dados e no formulário. Vai para o R-01 h.
+  - 11 (fusão no main): logo a seguir ao R-02, com o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping`. Feita pelo Filipe.
+  - Itens novos: R-53 (projeto Supabase de produção, bloqueado pela decisão 21), R-54 (autenticação com confirmação de email obrigatória e estado «conta por confirmar» na app), R-55 (política de privacidade e termos).
+- Fila reordenada: 1 R-01 d (feito, `769bccb`, A2 e N3); 2 C2 com S4; 3 R-01 e; 4 R-01 f com apagar a conta; 5 R-01 g (N2, N5, N7, M2, M7 com S8, N8); 6 R-01 h (M1 com S10, M3, B8, V1, peso do S6); 7 R-01 k (S1, S2, S3, S5); 8 R-01 j com S11; 9 R-02 com a coluna «ex-membro»; 10 fusão no main (Filipe); 11 R-53, R-54, R-55; 12 R-03, R-47, R-33, R-26; 13 R-04 a R-12, depois R-19, R-20, R-23, R-24; 14 o resto, com R-01 l (S7), R-30, R-31 e R-36 onde estavam e o R-56 no fim. O próximo item é o C2.
+- Mapa dos achados da auditoria semanal: S1, S2, S3, S5 no R-01 k; S4 no C2 (aviso no R-19); S6 e S10 no R-01 h; S7 no R-01 l; S8 no R-01 g; S9 no R-25; S11 no R-01 j; S12, S15 e S16 no R-33; S13 no R-03; S14 no R-23; S17, S18 e S20 no R-21; S19 no R-47; S21 na decisão pendente 22 e no item da fusão.
+- Contrato da rotina: acrescentadas as regras para cada correção de segurança (primeiro o pgTAP que reproduz a falha, depois a migração `00NN`, testes existentes verdes; nomes de testes do relatório; `SECURITY DEFINER` só quando preciso, `search_path` fixo, sem `EXECUTE` para `public` e `anon`; funções de trigger sem `EXECUTE` para `authenticated`; STATUS diz o achado fechado e o commit) e onde estão as decisões e auditorias no Drive («00 · Governação e Decisões» `1WbOMIDXEboslQRx7JirfmoCa_9Vj4yhq`, «06 · Relatórios e Estado» `1mX_sIatV2zEBBt2U-80IwT3nWXI_UUYw`; ficheiros anteriores a 14/12 na Caixa de Troca continuam válidos).
+- `docs/estrutura.md`: saiu a pasta `functions/` (luma-distribute, expense-split, shopping-sync), que não existe; `docs/decisions/`, que também não existe, passou a `docs/` com o conteúdo real; acrescentadas as pastas `startup/` e `privacy/`.
+- Diferenças entre os documentos:
+  - A v2 diz «os dois lados de um acerto têm de ser membros»; o S4 de 14/12 alarga a quem já teve movimentos no espaço.
+  - A v2 punha o C2 em sexto lugar e o N2 no R-01 i; a ordem do Filipe põe o C2 a seguir ao R-01 d e o N2 no R-01 g.
+  - A v3 diz que a fusão é «já», até à 0013, com limite de 15 ramos; a lista do Filipe põe a fusão a seguir ao R-02 e não fala do limite.
+  - A v3 diz que a produção é um segundo projeto gratuito; a v2 diz pago; o Filipe manda deixar o orçamento por confirmar.
+  - A v3 diz apagar o `feat/shopping`; o Filipe manda deixar por confirmar.
+  - A v3 põe a proteção do owner (S3) no R-01 e; a decisão de 14/12 e a lista põem-na no R-01 k.
+  - A v3 fala de distribuição da app e da taxa da Play (decisão 11 da v3) e de quem escreve a política de privacidade (o Grok). Não foram confirmadas no chat e não entraram.
+- Por confirmar (decisões pendentes 21 e 22): orçamento do projeto de produção (a decisão 7, Supabase pago, contra a regra «orçamento zero», que fica como está) e apagar ou manter o ramo `feat/shopping`.
+- Achados fechados neste ramo: nenhum (só documentação).
+- Testes: `dart format --set-exit-if-changed` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+
+## Branch `feat/roadmap-decisoes-2` (só documentação, decisões 21 e 22)
+- Branch a partir de `feat/roadmap-decisoes` (`92a3506`). Decisões do Filipe no chat a 14/12/2026, 22:49 (hora de Lisboa). Só muda `docs/ROADMAP.md` e `docs/STATUS.md`.
+- **Decisão 21, decidida:** o Supabase fica gratuito até a app estar pronta. Até lá não há gastos de qualquer tipo; só depois se reavalia. A regra «orçamento zero» mantém-se e a decisão 7 de 13/12 (projeto pago) fica substituída. O R-53 usa o plano gratuito. O plano gratuito permite 2 projetos ativos; a 14/12/2026 estão ativos o `Lumina dev` e o «Cultura Grátis Lisboa», e o «CGL Ensaio SQL» está em pausa, por isso criar o projeto de produção precisa de um lugar livre. Não se criou nenhum projeto nem se pôs nenhum em pausa; isso precisa do OK do Filipe no chat.
+- **Decisão 22, decidida:** o Filipe autorizou apagar o `feat/shopping` se tivesse sido substituído por um ramo parecido de compras.
+  - Origem: `origin/feat/shopping` @ `5ed3e4b99afc0b25bddea0c70238e0b2ad25d0f0`, 2 commits próprios (`46a3ef1` «lista de compras (criar pelo nome e marcar comprada)» e `5ed3e4b` «evita o lint use_null_aware_elements no payload de compras»), de 29/11/2026.
+  - Base comum: com a `main` é `b16435a`; com o topo `feat/roadmap-decisoes` e com o `feat/shopping-list` é `0b9affe`. O `feat/shopping-list` (`a6fa483`) é irmão e está na cadeia.
+  - `git cherry` contra o topo e contra o `feat/shopping-list`: os 2 commits aparecem como `+` (patch diferente), porque a implementação foi reescrita.
+  - Conteúdo: 10 ficheiros, todos da app (lista de compras, repositório, modelo, textos, testes) e `docs/STATUS.md`; nenhuma migração nem SQL.
+  - Comparação com a cadeia: a mesma funcionalidade (criar pelo nome, marcar comprado, secções Por comprar, Comprados e Cancelados, estados de carga, erro e vazio). A cadeia acrescenta a ligação à tarefa de origem, a atualização dos painéis e mais testes. Única diferença a favor do `feat/shopping`: o subtítulo com quantidade e unidade (`shoppingQuantityLabel`), anotado no R-10.
+  - Conclusão: substituído pelo `feat/shopping-list`.
+  - Cópia de segurança: `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (verificado com `git bundle verify`), ponta `5ed3e4b99afc0b25bddea0c70238e0b2ad25d0f0`, também em `feat-shopping-5ed3e4b.sha`.
+  - Ramo remoto apagado com `git push origin --delete feat/shopping`; `git ls-remote` já não o mostra. O `feat/shopping-list` continua.
+- Item «Fusão no main» atualizado: sem o `feat/shopping`, que já foi apagado.
+- Achados fechados neste ramo: nenhum (só documentação). S21 (ramo órfão) deixa de se aplicar, porque o ramo foi apagado.
+
+## Branch `feat/fix-settlements-c2` (C2 com o S4, quem regista um acerto)
+- Branch a partir de `feat/roadmap-decisoes-2` (`30639a3`). Item 2 da fila. Fecha o **C2** (crítico, auditoria do Claude de 10/12/2026) com a decisão 16 (13/12, opção A) e o **S4** (auditoria semanal de 13/12) com a decisão 19 (14/12, opção A).
+- Reproduzido antes da correção (Postgres local com 0001 a 0014, pgTAP novo): 6 dos 13 testes falhavam e a transação abortava no fim (a função nova ainda não existia). Quem deve registou o próprio pagamento; quem recebe registou um «pagamento» de alguém que nunca foi do espaço; o admin registou um acerto para alguém de fora; um ex-membro sem movimentos entrou num acerto; o saldo de C ficou em -600 em vez de 0. Captura em `/workspace/lumina-work/c2/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0015_settlement_guard.sql`:
+  - Função `belongs_or_belonged(p_space, p_user)`: verdadeiro se a pessoa é membro atual ou já teve movimentos no espaço (pagou uma despesa, tem parte numa despesa, ou está num acerto). `SECURITY DEFINER` porque a política corre com a RLS de quem insere e um membro sem `can_see_expenses` não vê os movimentos dos outros; `search_path=public`; sem `EXECUTE` para `public` e `anon`, só `authenticated`. Só responde a membros do espaço (`is_member(p_space) and ...`), para ninguém de fora sondar quem lá teve movimentos. Quem só criou uma despesa sem a pagar nem ter parte nela não conta como movimento.
+  - Política `settlements_insert` nova: membro do espaço, `created_by = auth.uid()`, `to_user = auth.uid()` ou admin, e os dois lados passam a `belongs_or_belonged`. Sem estado nem ecrã novo.
+- pgTAP `backend/supabase/tests/0015_settlement_guard.test.sql` (plan 13), com os nomes do ROADMAP e da revisão do Claude: «Quem deve não regista o próprio pagamento», «Acerto com não membro recusado», «Admin não regista acerto com quem não é do espaço», «Quem recebe regista o acerto», «Admin regista um acerto entre dois membros», «Ninguém regista um acerto em nome de outra pessoa», «Ex-membro sem movimentos recusado», «Quem recebe regista o acerto de um ex-membro com movimentos», «O saldo de C fecha com os acertos», «Acerto com quem nunca foi membro continua recusado», «Ex-membro não regista acertos», «Quem não é do espaço não sonda os movimentos» e os privilégios da função. «Quem recebe regista o acerto de um ex-membro com movimentos» já passava antes (quem recebe já podia), os outros casos de recusa falhavam.
+- `0005_rls_expenses.test.sql`: o acerto de 320 € passa a ser registado por A (quem recebe) em vez de B (quem deve); os mesmos 22 testes e os mesmos saldos.
+- App: sem mudança neste ramo. O diálogo de acerto pré-preenche «de» = o próprio quando a pessoa deve, e isso agora dá o erro genérico a um membro comum. Fica para o R-01 j (S11), como o ROADMAP já previa.
+- Testes: Postgres local com 0001 a 0015, pgTAP 278/278 (0001 a 0014 com 265, 0015 com 13). Lumina dev: 0015 aplicada a 15/12/2026, pgTAP 0005 22/22, 0009 12/12, 0013 22/22 e 0015 13/13 (69, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Achados fechados: **C2** e **S4** (commit deste ramo, ver `git log feat/fix-settlements-c2`).
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Branch `feat/fix-profile-columns` (R-01 e: A3 e N4, colunas do perfil e da linha de membro)
+- Branch a partir de `feat/fix-settlements-c2` (`f71f08e`). Item 3 da fila. Fecha o **A3** (alta, auditorias do Claude de 10/12 e 13/12/2026) e o **N4** (alta, auditoria de 13/12/2026).
+- Reproduzido antes da correção (Postgres local com 0001 a 0015, pgTAP novo): 9 dos 16 testes falhavam e o último abortava (a `my_profile()` ainda não existia). C leu a data de nascimento e o género de B; o admin trocou o `user_id` de C pelo de D e D entrou no espaço sem convite; `authenticated` tinha UPDATE em `user_id`, `space_id`, `joined_at` e `show_in_ranking`. Captura em `/workspace/lumina-work/r01e/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0016_profile_columns.sql`:
+  - A3: `revoke select on profiles from anon, authenticated` e `grant select (id, display_name, avatar_url, locale, created_at)` a `authenticated`. A RLS `profiles_select` fica igual (decide as linhas; os privilégios decidem as colunas).
+  - RPC `my_profile()`: devolve a linha completa de quem chama. `SECURITY DEFINER` porque `authenticated` deixou de ler `birth_date` e `gender`; `search_path=public`; sem `EXECUTE` para `public` e `anon`, só `authenticated`. Fica para o ecrã de conta (R-25).
+  - N4: `revoke update on space_members from anon, authenticated` e `grant update (role, relationship, can_see_expenses, can_see_others_tasks)` a `authenticated`. O `show_in_ranking` continua a mudar-se só pelo `set_my_ranking`.
+  - Sem a parte do S3 do ficheiro do Claude «0016_profile_member_owner.sql» (14/12): a proteção do owner é o R-01 k (decisão 18).
+- pgTAP `backend/supabase/tests/0016_profile_columns.test.sql` (plan 16), com os nomes do ficheiro de testes do Claude de 14/12: «Colega não lê a data de nascimento», «Colega não lê o género», «Colega continua a ler o nome de apresentação», «A pessoa vê o seu próprio perfil completo», «Admin não troca o user_id de um membro», «Admin continua a mudar a visibilidade», «Admin continua a mudar o papel», «O ranking continua a mudar-se pela função própria»; e ainda «Admin não passa um membro para outro espaço», «D continua fora dos espaços», «A pessoa continua a mudar o próprio nome», «O nome novo fica gravado» e os privilégios (colunas de `profiles`, `anon` sem leitura, UPDATE de `space_members` só nas quatro colunas via `information_schema.column_privileges`, como o Claude sugeriu para o R-02, e `my_profile` só para `authenticated`).
+- `0004_rls_points.test.sql`: o assert 17 («Update direto continua bloqueado») passa a `throws_ok` 42501, como o ROADMAP previa; o plan continua 25.
+- App: sem mudança. Só lê `id, display_name` dos perfis e só escreve as duas flags de visibilidade em `space_members`; nenhum ficheiro lê `birth_date` nem `gender`.
+- Testes: Postgres local com 0001 a 0016, pgTAP 294/294 (0001 a 0015 com 278, 0016 com 16). Lumina dev: 0016 aplicada a 16/12/2026; pgTAP 0001 20/20, 0004 25/25, 0008 19/19 (o assert 6 é um `matches`, que a captura não apanha, verificado à parte com a mesma expressão), 0009 12/12 e 0016 16/16 (92, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Achados fechados: **A3** e **N4** (commit deste ramo, ver `git log feat/fix-profile-columns`).
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Revisão do Claude de 15/12/2026 (vista a 16/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-15» (Caixa de Troca, sobre o `f71f08e`). Confirma que a 0015 fecha o C2 e o S4 sem furos novos.
+  - **M1** (média, processo): janela entre o R-01 f e o R-01 k em que um admin convidado apagaria o espaço. Hoje não se reproduz, porque o A1 ainda impede apagar o espaço (`spaces_delete` é `is_admin(id)` e a cascata bate no `keep_one_admin`). Anotado no R-01 f e na decisão pendente 23: por defeito o R-01 f segue a opção A (a `spaces_delete` passa logo a exigir o owner, o que só antecipa a decisão 18), com os testes «Só o owner apaga o espaço» e «Admin convidado não apaga o espaço».
+  - **M2** (média): fusão no main já (v3, limite de 15 ramos) contra a decisão 11 confirmada no chat (a seguir ao R-02). Decisão pendente 24. Com este ramo ficam 28 ramos no GitHub, contando o `main`. Nada fundido.
+  - **B2** (baixa, conhecido): o diálogo de acerto dá o erro genérico a quem deve. Continua no R-01 j; a sugestão de o subir para logo a seguir ao R-01 e não foi aplicada sem o Filipe.
+  - **B3** (baixa, testes): **confirmado** no Postgres local (sonda `/workspace/lumina-work/r01e/probe-b3-mutant.sql`): com a `belongs_or_belonged` sem os ramos `paid_by` e `settlements`, o 0015 continua 13/13. Os dois testes propostos entram no R-01 j.
+  - **B4** (baixa): R-55 escrito pelo Grok (v3, decisão 13), por confirmar no chat. Decisão pendente 25.
+  - **B5** (baixa): R-52 bloqueado pela loja (v3, decisão 11), por confirmar no chat. Decisão pendente 26.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12.
+- Outros ficheiros novos com «Lumina» desde 15/12: imagens de ecrãs e catálogos do ChatGPT (15/12) e a «Vigia técnica» do Grok. Não são decisões nem relatórios; não mudaram a fila.
+
+## Revisão do Claude de 14/12/2026 e ficheiros novos no Drive (vistos a 15/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-14» (Caixa de Troca, sobre o `769bccb`):
+  - **D1** (crítica, processo): o C2 estava fora da fila. Já resolvido pelas decisões do Filipe de 14/12 (C2 em segundo lugar) e fechado neste ramo.
+  - **B1** (baixa): confirmado no Postgres local com a 0015 (sonda `/workspace/lumina-work/c2/probe-b1.sql`): o admin escreve `executed_by = B` numa tarefa por fazer, C conclui e o executor continua B. Entra no R-01 g, com o teste «Tarefa por fazer não tem executor».
+  - A2 e N3: o Claude confirma que estão fechados. Os dois asserts sugeridos (concluída para cancelada limpa o executor; reabrir com o executor fora do espaço passa) entram no R-01 g.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12 (os ficheiros lá já estavam tratados).
+- Outros ficheiros novos de 14/12 e 15/12 com «Lumina» no nome: imagens de ecrãs e catálogos feitas pelo ChatGPT e documentos de pesquisa de concorrentes. Não são decisões nem relatórios: não mudaram a fila. As ideias de concorrentes só entram com a folha de propostas aprovada e o OK do Filipe no chat.
+
+## Bloqueios
+- Nenhum.
+
 ## Presentes (versões finais)
 - `backend/supabase/migrations/0001_spaces_members.sql`
 - `backend/supabase/migrations/0002_floorplan.sql`
@@ -11,6 +141,12 @@
 - `backend/supabase/migrations/0008_auth_space_rpcs.sql` (RPC `create_space` e trigger `on_auth_user_created` → `handle_new_user`)
 - `backend/supabase/migrations/0009_security_definer_grants.sql` (search_path fixo e grants das funções SECURITY DEFINER)
 - `backend/supabase/migrations/0010_dashboard_display_names.sql` (`space_dashboard` com `display_name` no ranking e nos saldos)
+- `backend/supabase/migrations/0011_task_insert_guard.sql` (R-01)
+- `backend/supabase/migrations/0012_task_update_guard.sql` (R-01 b)
+- `backend/supabase/migrations/0013_expense_guard.sql` (R-01 c e N1)
+- `backend/supabase/migrations/0014_task_executor_guard.sql` (R-01 d: A2 e N3)
+- `backend/supabase/migrations/0015_settlement_guard.sql` (C2 e S4)
+- `backend/supabase/migrations/0016_profile_columns.sql` (R-01 e: A3 e N4)
 - `backend/supabase/seed/0002_floorplan_templates.sql`
 - `backend/supabase/tests/0001_rls_spaces_members.test.sql` (plan 20)
 - `backend/supabase/tests/0002_rls_floorplan.test.sql` (plan 24)
@@ -22,16 +158,22 @@
 - `backend/supabase/tests/0008_auth_space_rpcs.test.sql` (plan 19)
 - `backend/supabase/tests/0009_security_definer_grants.test.sql` (plan 12)
 - `backend/supabase/tests/0010_dashboard_display_names.test.sql` (plan 6)
+- `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14)
+- `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22)
+- `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22)
+- `backend/supabase/tests/0014_task_executor_guard.test.sql` (plan 14)
+- `backend/supabase/tests/0015_settlement_guard.test.sql` (plan 13)
+- `backend/supabase/tests/0016_profile_columns.test.sql` (plan 16)
 - `docs/estrutura.md`
 - `docs/archive/`: originais, patches e fragmentos substituídos (só para referência)
 
 Nota: os planos 25/22/21 foram calculados na montagem (não vinham indicados); batem certo com o número de asserts e passaram todos.
 
 ## Em falta
-- Nada nas migrações 0001-0010.
+- Nada nas migrações 0001-0014.
 
 ## Projeto Supabase `Lumina dev` (ref `oilmnibrvcvppqzpfnyl`, eu-west-1)
-- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05).
+- Migrações aplicadas: `spaces_members`, `floorplan`, `tasks_shopping`, `tasks_shopping_fix` (correção da 0003, idempotente), `points`, `expenses`, `luma`, `dashboards`, `auth_space_rpcs` (0008) (sem erros, 2026-11-03), `0009_security_definer_grants` e `0010_dashboard_display_names` (sem erros, 2026-11-05), `0011_task_insert_guard` e `0012_task_update_guard` (sem erros, 2026-12-12), `0013_expense_guard` (sem erros, 2026-12-13), `0014_task_executor_guard` (sem erros, 2026-12-14), `0015_settlement_guard` (sem erros, 2026-12-15), `0016_profile_columns` (sem erros, 2026-12-16).
   - Num projeto novo basta a 0003 atual; `tasks_shopping_fix` só existe no Lumina dev porque a 0003 original já lá estava.
 - Seed `0002_floorplan_templates` aplicado.
 - Extensão `pgtap` ativa no schema `extensions`.
@@ -77,7 +219,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - `lib/features/*`: 11 ecrãs placeholder; `lib/shared/widgets/placeholder_screen.dart`.
 - `l10n/app_pt_PT.arb` (+ `app_pt.arb` vazio, exigido pelo gen-l10n como fallback).
 - Chaves nunca versionadas: `.env` ignorado, `.env.example` só com o URL.
-- Pastas `android/ios/web` ainda não versionadas (geram-se com `flutter create`, ver `app/README.md`).
+- Pastas `android/ios/web` versionadas desde o branch `feat/platforms` (ver secção própria).
 - Local (box, 2026-11-03): `flutter analyze` sem problemas; `flutter test` 14/14.
 - CI `.github/workflows/ci.yml`: job Flutter (format, analyze, test) e job Supabase (CLI local, migrações, seed, `supabase test db`).
 
@@ -118,8 +260,210 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ## Branch `feat/tasks-list` (lista de tarefas)
 - `/tasks` deixa de ser placeholder. Com espaço escolhido: lista em "Por fazer" (`todo` e `in_progress`), "Feitas" (`done`) e "Canceladas" (`cancelled`, só leitura, só se houver itens). Com pelo menos uma tarefa, os cabeçalhos Por fazer e Feitas aparecem sempre (mesmo vazios). Lista vazia usa `tasksEmpty`.
 - Não há RPC de criar nem de concluir nas migrações 0001–0010. A app faz `select` / `insert` / `update` em `tasks`, sob RLS. O trigger `validate_task` preenche `created_by`, `conceived_by` e, ao passar a `done`, `completed_at` e `executed_by`. Sem migração nova.
-- Criar pede só o título (1–120, validado na app antes da rede) via FAB. Concluir é a checkbox em Por fazer; feitas ficam só de leitura (não reabre). A UI não cancela. Sem zona, prazo, pontos, materiais, verificação nem realtime.
+- Criar pede o título (1–120, validado na app antes da rede) via FAB; no `feat/task-zone` também se pode escolher zona e prazo. Concluir é a checkbox em Por fazer; feitas ficam só de leitura (não reabre). A UI não cancela. Sem pontos, verificação nem realtime. Os materiais estão no F1-B.
 - O painel ganha um atalho para `/tasks` (ícone, `push`), senão a rota ficava sem entrada a partir do ecrã que a app abre.
 - Texto novo em `l10n/app_pt_PT.arb` (inclui `tasksSectionCancelled`). Estados de carregamento, erro ("Tentar outra vez"), vazio e puxar para atualizar. Sem retry automático do Riverpod.
 - Spec: `docs/superpowers/specs/2026-11-06-tasks-list-design.md`. Plano: `docs/superpowers/plans/2026-11-06-tasks-list.md`.
 - Testes Flutter: 64/64 (2026-11-23), `flutter analyze` sem avisos.
+
+## Branch `feat/platforms` (pastas Android, iOS e Web)
+- Geradas com `flutter create --platforms android,ios,web --org pt.lumina --project-name lumina .` (Flutter 3.47.9), a org que já estava no `app/README.md`. `lib/`, `test/`, `pubspec.yaml`, `pubspec.lock` e `analysis_options.yaml` ficaram iguais (o `test/widget_test.dart` de exemplo foi apagado).
+- Identificador: `com.culturagratis.lumina` (Android `applicationId`/`namespace`/pacote Kotlin e iOS `PRODUCT_BUNDLE_IDENTIFIER`). Decisão de 2026-11-28: é o domínio do Filipe (culturagratis.com) e não há orçamento para outro. O nome visível continua "Lumina".
+- Nome visível "Lumina" em Android (`android:label`), iOS (`CFBundleDisplayName`, `CFBundleName`) e Web (`<title>`, `apple-mobile-web-app-title`, manifest).
+- Locale pt-PT: `CFBundleDevelopmentRegion` e `CFBundleLocalizations` no `Info.plist`, `developmentRegion`/`knownRegions` no projeto Xcode, `lang="pt-PT"` no `index.html` e `lang` no `manifest.json`.
+- Web: descrição em pt-PT no `index.html` e no manifest; cor do manifest igual à semente do tema (`#00BFA6`).
+- Android: permissão `INTERNET` no manifest principal (sem ela o release não chegava ao Supabase).
+- Ícones e ecrã de arranque continuam os de origem do Flutter.
+- Sem chaves nem segredos nas pastas de plataforma: as chaves continuam a entrar por `--dart-define`.
+- Local (box, 2026-11-23): `flutter analyze` sem problemas, `flutter test` 64/64, `flutter build web` ok, `flutter build apk --debug` ok (JDK 21, Android SDK 36). iOS não compilado (precisa de macOS com Xcode).
+
+- Deep link de auth: `com.culturagratis.lumina://login-callback`. Intent-filter no Android, `CFBundleURLTypes` no iOS. No `feat/members-extras` há um segundo intent-filter Android para `host=invite` (o tipo de URL iOS já cobria o esquema). O `signUp` envia `emailRedirectTo` com este URI (na web, o origin atual). Não há ecrã de reset de palavra-passe ainda. O `supabase_flutter` 2.18.3 trata o callback sozinho (`detectSessionInUri` ligado por defeito, via `app_links` 7.2.2).
+- Redirect URLs no Supabase Lumina dev (2026-11-29): Site URL `com.culturagratis.lumina://login-callback`. Additional Redirect URLs: o mesmo deep link, `http://localhost:*` e `http://127.0.0.1:*`. Quando houver um origin web de produção, acrescentá-lo também.
+
+## Plano de incrementos da Fase 1 (2026-11-29)
+- Doc no repo: `docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`.
+- Cópia no Drive (pasta 06 · Relatórios e Estado): https://docs.google.com/document/d/1i6OTro2sgOauz_DbnAqIhrMPzLLTqWU0XqbIDrNVvcM/edit?usp=drivesdk
+- Ordem: compras (F1-A, feito em `feat/shopping-list`), materiais da tarefa (F1-B, `feat/task-materials`), despesas (F1-C, `feat/expenses`), acertos entre membros (F1-C b, `feat/settlements`), membros e convites (F1-D, `feat/members`), deep link e visibilidade (F1-D b, `feat/members-extras`), planta simbólica (F1-E, `feat/floorplan`), zonas e prazo nas tarefas (`feat/task-zone`), Luma (F1-F, `feat/luma`), texto de privacidade (F1-G, `feat/privacy`), confirmar e reabrir tarefas (`feat/task-verify`). Das ideias da caixa de 18/11, só o texto de privacidade entra neste ciclo. As outras ficam para a Fase 2, o lançamento ou mais tarde.
+
+## Branch `feat/shopping-list` (lista de compras)
+- `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
+- Sem migração nova. A app faz `select` / `insert` / `update` em `shopping_items`, sob RLS. O trigger `shopping_bought` preenche `bought_at` e `bought_by` ao passar a `bought`. Se o item veio de um material da tarefa, o trigger `shopping_bought_sync` limpa `is_missing`.
+- Criar pede só o nome (1–80, validado na app antes da rede) via FAB; a quantidade fica 1 por defeito. Marcar comprado é a checkbox em Por comprar; comprados ficam só de leitura. A UI não cancela. Os materiais da tarefa (ligação completa) ficam no incremento F1-B.
+- O painel ganha um atalho para `/shopping`.
+- Texto novo em `l10n/app_pt_PT.arb`. Sem retry automático do Riverpod.
+
+## Branch `feat/task-materials` (materiais da tarefa)
+- Ao tocar numa tarefa em `/tasks`, abre o ecrã de materiais. Nas tarefas `todo` e `in_progress` pode-se acrescentar um material (nome 1–80) e ligar ou desligar «Em falta (vai para as compras)» (ligado por defeito). Feitas e canceladas são só de leitura.
+- Sem migração nova. `insert` / `update` em `task_supplies` sob RLS. O trigger `sync_supply_to_shopping` cria ou atualiza o item na lista quando `is_missing` passa a verdadeiro, e cancela-o (se ainda estiver `needed`) quando a falta é desmarcada. Marcar o item como comprado já limpava `is_missing` (F1-A).
+- Na lista de compras, um item com tarefa de origem mostra «Da tarefa: {título}» (select com `tasks!source_task_id(title)`). Se o id existir mas o título não for visível, mostra «De uma tarefa».
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/expenses` (despesas com rateio)
+- Branch a partir de `feat/task-materials` (`d2f161a`). F1-C.
+- `/expenses` deixa de ser placeholder. Com espaço escolhido: saldo (`my_balance`: a receber, a dever, ou em dia), lista de despesas (título, valor, data, quem pagou, modo de rateio) e criação via RPC `create_expense` com rateio igual, por pesos ou valores exactos. Valor escrito em euros (ex. 12,50) e gravado em cêntimos. Quem pagou e os participantes saem dos membros do espaço (`space_members` + `profiles`).
+- Sem migração nova. Select em `expenses` sob RLS; criar só pela RPC (não há insert directo). Acertos (`settlements`) ficam para o passo seguinte.
+- O painel ganha um atalho para `/expenses`. `ExpenseParticipant.toJson` passa a enviar `amount_cents`, como o SQL espera.
+- Texto novo em `l10n/app_pt_PT.arb`. Sem retry automático do Riverpod.
+
+## Branch `feat/settlements` (acertos entre membros)
+- Branch a partir de `feat/expenses` (`4d7742a`). F1-C b.
+- No ecrã de despesas: botão «Registar acerto», lista de acertos e atualização do saldo. Quem pagou, quem recebeu e o valor (euros na UI, cêntimos na base). Insert em `settlements` sob RLS: o autor tem de ser um dos dois, ou admin. Com dois membros e saldo diferente de zero, o diálogo pré-preenche o sentido e o valor.
+- Sem migração nova. Sem apagar acertos neste passo.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/members` (membros e convites)
+- Branch a partir de `feat/settlements` (`ef11737`). F1-D.
+- `/members` deixa de ser placeholder. Lista nome e papel. Um admin cria convite (insert em `space_invites` sob RLS), vê os pendentes e copia o código ou a ligação. Em Espaços, «Tenho um convite» aceita o código via `accept_invite` e escolhe esse espaço.
+- Sem migração nova. O deep link e as flags de visibilidade ficaram no F1-D b.
+- O painel ganha um atalho para `/members`.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/members-extras` (deep link do convite e visibilidade)
+- Branch a partir de `feat/members` (`06a80bd`). F1-D b.
+- A ligação `com.culturagratis.lumina://invite/<código>` abre a app (intent-filter Android `host=invite`; no iOS o tipo de URL do esquema já cobria qualquer host) e a rota `/invite/:token`. Sem sessão pede para entrar e volta ao convite a seguir. Com sessão, aceita, escolhe o espaço e vai ao painel.
+- No ecrã de membros, um admin liga ou desliga `can_see_expenses` e `can_see_others_tasks` nos membros comuns. Os admins não têm estes interruptores (restrição `admin_full_visibility`).
+- Sem migração nova. Update em `space_members` sob RLS (`members_update`, só admin).
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/floorplan` (planta simbólica)
+- Branch a partir de `feat/members-extras` (`def42ec`). F1-E.
+- `/floorplan` deixa de ser placeholder. Com espaço escolhido: grelha e lista de zonas. Um admin aplica um modelo (`apply_floorplan_template`, substitui as zonas), começa em branco, cria, ajusta ou apaga uma zona (nome, tipo, coluna, linha, largura e altura; a app rejeita o que não cabe ou se sobrepõe).
+- Sem migração nova. Select / insert / update / delete em `floorplans` e `zones` sob RLS (`floorplans_admin` / `zones_admin` só para admin). Aplicar modelo só pela RPC.
+- O painel ganha um atalho para `/floorplan`. Ligar a tarefa a uma zona e o prazo ficaram no `feat/task-zone`.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/task-zone` (zona e prazo nas tarefas)
+- Branch a partir de `feat/floorplan` (`29d6c23`). Passo curto depois do F1-E.
+- Ao criar uma tarefa, pode escolher-se uma zona da planta e um prazo. A lista mostra a zona e «Até …» ou «Atrasada (…)». No detalhe, uma tarefa aberta deixa mudar ou limpar zona e prazo; feitas e canceladas são só de leitura neste ponto.
+- Sem migração nova. Select / insert / update de `zone_id` e `due_at` em `tasks` sob RLS. A zona tem de pertencer ao espaço (trigger `validate_task`).
+- Reabrir, verificação e pontos ficaram para o `feat/task-verify`.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/luma` (regras, propostas e aprovação)
+- Branch a partir de `feat/task-zone` (`ee67782`). F1-F. O nome no plano também previa `feat/luma-proposals`; o pedido usou `feat/luma`.
+- `/luma` deixa de ser placeholder. Só um admin pede uma proposta (`luma_propose`) para um período (no máximo 31 dias), vê os itens (regra, responsável, prazo e motivo: responsável fixo ou rotação) e aprova ou rejeita, com confirmação. Aprovar cria as tarefas; o CPE já vai na RPC (`planned_by` = admin que aprovou).
+- O admin gere regras: título, pontos (0 a 100), repetição (diária, semanal com dia, mensal no dia 1), responsável fixo ou rotação, zona opcional, e pode desativar a regra.
+- Sem serviços pagos e sem APIs de IA. A ideia 1 («quem contribuiu menos») continua na Fase 2.
+- Sem migração nova. Select / insert / update sob RLS; gerar, aprovar e rejeitar só pelas RPCs da 0006 (só admin). As propostas só os admins as vêem.
+- Atalho no painel para `/luma`.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/privacy` (texto honesto de privacidade)
+- Branch a partir de `feat/luma` (`85a2ea6`). F1-G. O plano também previa `feat/privacy-text`; o pedido usou `feat/privacy`.
+- `/privacy` mostra «Os teus dados» em pt-PT: dados na União Europeia (eu-west-1), isolamento por espaço e RLS, cifra em repouso do fornecedor, sem cifra ponta a ponta, e a promessa de exportar e apagar a conta antes das lojas.
+- Só texto. Sem RPC de exportação e sem prazo de retenção inventado.
+- Atalho «Os teus dados» no painel (ícone na barra).
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/task-verify` (confirmar e reabrir tarefas)
+- Branch a partir de `feat/privacy` (`570cb7e`). O plano deixava reabrir, verificação e pontos para um passo à parte (ficaram de fora do PR #4; zona e prazo já estão no `feat/task-zone`).
+- Uma tarefa feita mostra os pontos e se está por confirmar ou confirmada. Confirmar chama `verify_task`: outra pessoa, ou um admin, é que confirma; quem a fez não confirma a sua, salvo se for admin. A RPC é que escreve os pontos (`task_done` e, se houve prazo e foi a tempo, o bónus).
+- Reabrir põe a tarefa de novo em `todo`. Só quem a pode editar (admin, quem criou, ou o responsável). Se já estava confirmada, o trigger `reset_verification` estorna os pontos e limpa a confirmação.
+- Sem migração nova. O select de `tasks` passa a trazer `points`, `executed_by`, `verified_at`, `created_by` e `assignee_id`. Reabrir é `update` de `status` sob RLS. Confirmar só pela RPC.
+- Texto novo em `l10n/app_pt_PT.arb`.
+
+## Branch `feat/fix-deeplink-dialogs` (links e janelas de gravação)
+- Branch a partir de `feat/task-verify` (`f7f84ac`). Correção pedida por uma revisão estática, não uma feature nova.
+- Android e iOS passam a desligar o tratamento nativo de links do Flutter (`flutter_deeplinking_enabled` / `FlutterDeepLinkingEnabled` = false). Desde o Flutter 3.27 esse tratamento vem ligado e entra em conflito com o `app_links`, que é quem entrega a confirmação de email e o convite ao Supabase. Não substitui um teste com um email real no telemóvel.
+- Enquanto uma janela grava (compras, tarefas, materiais, despesas, acertos, espaços, convite, zona, regra da Luma), não fecha por toque fora nem pelo botão de voltar. O botão de cancelar continua, mas só antes ou depois da gravação. Assim a lista não fica desatualizada se a gravação acabar depois de a janela ter sido fechada.
+
+## Branch `feat/roadmap` (roteiro e teste da lista de tarefas)
+- Branch a partir de `feat/fix-deeplink-dialogs` (`db65960`). Sem migração nova nem código de funcionalidade.
+- `docs/ROADMAP.md`: fila ordenada de itens pequenos (um dia cada, com aceitação), decisões pendentes, direção visual (inspirada em jogos de simulação de casa, adaptada, sem copiar nada) e o contrato da rotina diária das 09:00 (Lisboa).
+- Teste «mostra zona e prazo na lista» (`tasks_screen_test.dart`) corrigido: usava o prazo fixo 3/12/2026, que passou a «atrasada» e deixou de mostrar «Até 3/12/2026». Agora o prazo é hoje mais três dias, calculado no teste, e a verificação usa `formatDay`. Os testes já não dependem da data de execução.
+- Achado a corrigir primeiro (R-01 do roteiro): os triggers `protect_task_points` e `protect_task_assignment` só correm em update. Um membro comum pode criar uma tarefa com pontos altos, com responsável ou já concluída. Ainda por reproduzir com pgTAP e corrigir em migração.
+
+## Branch `feat/fix-task-insert-guard` (R-01, lacuna do insert em tarefas)
+- Branch a partir de `feat/roadmap` (`5d1ce3f`).
+- Migração `backend/supabase/migrations/0011_task_insert_guard.sql`: trigger `guard_task_insert` BEFORE INSERT em `tasks`. Se o papel é `authenticated` e quem cria não é admin do espaço, recusa estado diferente de `todo`, pontos diferentes de 10, `assignee_id`, `planned_by`, `executed_by`, `verified_at`/`verified_by` e `rule_id`. O admin continua a poder definir esses campos. `luma_approve` é SECURITY DEFINER, por isso `current_setting(`role`)` não é `authenticated` e as tarefas da Luma passam.
+- pgTAP `backend/supabase/tests/0011_task_insert_guard.test.sql` (plan 14).
+- A app já cria tarefas só com `space_id`, `title`, `zone_id` e `due_at` (`createTaskPayload`), por isso não muda.
+- Postgres local (migrações 0001 a 0011): pgTAP 0001 a 0010 continuam verdes (193) e o 0011 passa 14/14. Total 207.
+- Migração 0011 aplicada no Lumina dev a 2026-12-12 (na execução do R-01 b), pgTAP 0011 lá 14/14.
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Branch `feat/fix-task-update-guard` (R-01 b, colunas sensíveis de tarefas em update)
+- Branch a partir de `feat/fix-task-insert-guard` (`abcb301`). C3 da auditoria do Claude de 10/12/2026, parte do update.
+- Reproduzido antes da correção (Postgres local com 0001 a 0011, pgTAP novo): 17 dos 22 testes falhavam. Um membro comum passou a tarefa para outro espaço onde é admin, trocou `created_by`, `conceived_by`, `created_at` e `rule_id`, concluiu e empurrou o prazo no mesmo update, mudou `completed_at` e o prazo de uma tarefa feita, escreveu e limpou `verified_at`/`verified_by`. O executor não deu para trocar nesse teste só porque a tarefa já tinha mudado de espaço.
+- Migração `backend/supabase/migrations/0012_task_update_guard.sql`: trigger `guard_task_update` BEFORE UPDATE em `tasks`, SECURITY INVOKER, que só atua quando `current_user` é `authenticated` (ou `anon`). Dentro de RPCs e triggers SECURITY DEFINER (`verify_task`, `reset_verification`) o `current_user` é o dono das funções, por isso passam.
+  - Para todos, admin incluído: `space_id`, `created_by` e `created_at` não mudam por update direto.
+  - Membro comum: também não muda `conceived_by`, `rule_id`, `executed_by`, `completed_at`, `verified_at`/`verified_by`, nem `due_at` se a tarefa está feita ou fica feita nesse update. Título, descrição, zona, estado (concluir e reabrir) e prazo de uma tarefa aberta continuam livres. Pontos, responsável e `planned_by` continuam nos triggers que já existiam.
+  - Admin: pode corrigir o resto (executor, prazo de tarefa feita, etc.).
+  - O nome começa por `guard_`, por isso corre antes de `protect_*`, `reset_verification` e `validate_task` e vê os valores tal como o pedido os mandou.
+- pgTAP `backend/supabase/tests/0012_task_update_guard.test.sql` (plan 22): cada caso acima, `verify_task` por um membro comum, reabrir com estorno dos pontos, voltar a concluir, correções do admin.
+- Nota sobre a 0011: o comentário diz que `luma_approve` passa porque `current_setting('role')` não é `authenticated` dentro de uma SECURITY DEFINER. Não é bem assim: esse GUC não muda dentro dessas funções. Passa porque `luma_approve` só corre para admins e o guard deixa os admins. O comportamento está certo e testado; só o comentário é impreciso (a 0011 já está aplicada, por isso fica como está).
+- App: sem mudanças de código. Os updates que a app faz (`markDonePayload`, `reopenPayload`, `updateTaskDetailsPayload`) só mandam `status`, `zone_id` e `due_at`, e o detalhe só edita zona e prazo em tarefas abertas. Teste Flutter novo confirma que nenhum payload de update leva colunas guardadas.
+- Testes: Postgres local com 0001 a 0012, pgTAP 229/229 (0001 a 0011 com 207, 0012 com 22). Lumina dev: 0011 e 0012 aplicadas, pgTAP 0011 14/14 e 0012 22/22 (captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 164/164.
+- Sem alteração visível na app, por isso não há APK novo.
+- Relatórios do Claude: nenhum novo sobre a Lumina depois da auditoria de 10/12 (procurado na Caixa de Troca a 2026-12-12).
+- Ramo `origin/infra/github-pro-2026-12-12` (CODEOWNERS, modelo de PR, workflow `database-tests.yml`): não faz parte da cadeia, parte de outro ponto, e não foi tocado.
+
+## Branch `feat/fix-expense-update` (R-01 c, dinheiro das despesas fechado depois de criadas, mais o N1)
+- Branch a partir de `feat/fix-task-update-guard` (`6615b6b`). C1 da auditoria do Claude de 10/12/2026 e N1 da de 13/12/2026, no mesmo ramo porque mexem os dois nas despesas.
+- Reproduzido antes da correção (Postgres local com 0001 a 0012, pgTAP novo): 16 dos 22 testes falhavam. O criador mudou o valor, quem pagou, o espaço (para um onde é admin), o rateio, a moeda, quem criou e a origem; o admin também mudou o valor; o saldo de B deixou de bater certo. No rateio exato, uma parte sem `amount_cents` (ou com `null`) passou e os saldos do espaço deixaram de somar zero; participantes num objeto em vez de lista davam um erro técnico em vez da mensagem em pt-PT. Captura em `/workspace/lumina-work/r01c/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0013_expense_guard.sql`:
+  - Privilégios por coluna em `expenses`: `revoke update` a `anon` e `authenticated`, `grant update (title, spent_at)` a `authenticated`. Por update direto só se mudam título e data, para toda a gente, admin incluído (para corrigir um valor, apaga-se e cria-se de novo; apagar fica no R-11). A política `expenses_update` fica igual (quem pode editar a linha). As partes (`expense_shares`) continuam sem política de escrita.
+  - `create_expense` (create or replace, os grants da 0009 mantêm-se): `p_participants` tem de ser uma lista; no rateio exato cada participante leva `amount_cents` («No rateio exato cada participante leva um valor»); a verificação final passa a `acc is distinct from p_amount`. O `coalesce(part, 0)` saiu, já não é preciso.
+- pgTAP `backend/supabase/tests/0013_expense_guard.test.sql` (plan 22): privilégios por coluna (`authenticated` só `title` e `spent_at`, `anon` nenhuma), cada coluna de dinheiro recusada ao criador, valor recusado ao admin, partes intactas, título e data editáveis, saldo de B intacto, os casos do N1, rateio exato certo e saldos do espaço a somar zero.
+- App: sem mudanças de código. A app nunca faz update de despesas (só lista e cria pela RPC) e o formulário já manda `amount_cents` para cada participante no rateio exato. Dois testes Flutter novos: o rateio exato leva sempre `amount_cents` (incluindo 0) e o repositório de despesas não tem `.update(` nem `.upsert(`.
+- Testes: Postgres local com 0001 a 0013, pgTAP 251/251 (0001 a 0012 com 229, 0013 com 22). Lumina dev: 0013 aplicada, pgTAP 0013 22/22 e 0005 22/22 (captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 166/166.
+- Sem alteração visível na app, por isso não há APK novo.
+
+## Branch `feat/fix-reopen-executor` (R-01 d, executor ao reabrir e executor de tarefas confirmadas)
+- Branch a partir de `feat/fix-expense-update` (`34179c2`). A2 da auditoria do Claude de 10/12/2026 e N3 da de 13/12/2026.
+- Reproduzido antes da correção (Postgres local com 0001 a 0013, pgTAP novo): 10 dos 14 testes falhavam e a transação abortava no fim. Depois de reabrir uma tarefa por confirmar, `executed_by` ficava com B; quando C voltava a concluir, o executor continuava B e a confirmação não dava pontos a C. O admin trocou o executor de uma tarefa confirmada (sozinho ou no mesmo pedido em que reabria) e, ao reabrir, B ficou com +50 e C com -50. Variante nova: o admin limpou `verified_at`/`verified_by` por update direto sem reabrir, e aí o reabrir já não estornava nada. Captura em `/workspace/lumina-work/r01d/pre-fix-tap.txt` (fora do repo).
+- Migração `backend/supabase/migrations/0014_task_executor_guard.sql` (create or replace de duas funções, sem triggers novos):
+  - `validate_task`: ao sair de `done`, `executed_by` passa sempre a nulo, para toda a gente. A limpeza vem antes da verificação de pertença, por isso reabrir uma tarefa cujo executor já saiu do espaço deixa de falhar por esse motivo (parte pequena do S2; o resto do S2 fica no R-01 k).
+  - `guard_task_update`: para todos, admin incluído, `verified_at`/`verified_by` só mudam pela `verify_task` (SECURITY DEFINER) e pelo reabrir (o `reset_verification` corre depois do guard e limpa-os); numa tarefa confirmada o executor só muda depois de reabrir («Reabre a tarefa antes de mudar quem a fez», 42501). O admin continua a corrigir o executor de uma tarefa concluída por confirmar. O resto do guard da 0012 fica igual.
+  - Grants iguais aos da 0009 e da 0012 (repetidos no fim).
+- pgTAP `backend/supabase/tests/0014_task_executor_guard.test.sql` (plan 14): o cenário do A2 com os pontos a irem para C, o N3 com os três caminhos do admin recusados, o membro comum recusado, o reabrir pelo admin com B e C a zero nessa tarefa, o admin a não confirmar por update, a correção do executor numa tarefa por confirmar e a confirmação a pagar a quem ficou.
+- App: sem mudança de comportamento. O `reopenPayload` só manda `status` (o comentário passou a explicar a 0014). Teste Flutter novo: reabrir não leva executor nem confirmação. O falso do repositório já limpava o executor ao reabrir.
+- Testes: Postgres local com 0001 a 0014, pgTAP 265/265 (0001 a 0013 com 251, 0014 com 14). Lumina dev: 0014 aplicada, pgTAP 0003 20/20, 0004 25/25, 0006 21/21, 0009 12/12, 0011 14/14, 0012 22/22 e 0014 14/14 (128, captura TAP com rollback). `dart format` sem alterações, `flutter analyze` sem problemas, `flutter test` 167/167.
+- Sem alteração visível na app, por isso não há APK novo.
+- Nota da box: o Postgres local (embedded-postgres) e o `.git` do SDK do Flutter perderam pastas vazias numa substituição da box. Reinstalei o pacote em `/workspace/lumina-work/pg-local`, criei um diretório de dados novo (`data-2026-12-14`, o antigo ficou intacto), instalei o pgTAP 1.3.3 nesse Postgres e recriei as pastas vazias em falta no `.git` do Flutter. Nada disto mexe no repo.
+
+## Revisão do Claude de 13/12/2026 e auditoria semanal de 13/12/2026
+- Relatórios «[CLAUDE] Lumina revisão 2026-12-13» e «[CLAUDE] Lumina auditoria 2026-12-13 (semanal)», os dois sobre o commit `34179c2`. Tratados nesta execução (ramo `feat/fix-reopen-executor`). Na mesma pasta estão a nota «[CLAUDE] Lumina_NOTA_migracoes_0014_0015_0016» com SQL proposto (0014 a 0016, não corrido pelo Claude) e o documento de decisões v3 (decisão 20 do ROADMAP). A 0014 deste ramo partiu do 0014 proposto, com os testes refeitos e corridos, e acrescenta a variante de limpar a confirmação. A 0015 e a 0016 propostas não foram usadas: dependem das decisões 16, 18 e 19.
+- Revisão: o C1 e o N1 estão fechados, sem problemas na 0013. **V1** (média): confirmado com SQL no Postgres local (duas despesas de 9×10^18 cêntimos e o `space_dashboard` dá «bigint out of range»); vai para o R-01 h, com o valor do teto na decisão 17. Sugestão de juntar ao 0013 um assert para a parte negativa do N1: anotada, o caso já é coberto pelo check da 0005, fica para o R-02.
+- Semanal, confirmados com SQL no Postgres local (com a 0014 aplicada), sondas em `/workspace/lumina-work/r01d/probe-semanal.sql` e `probe-s5-v1.sql`:
+  - **S1** (alta): E, admin, criou um convite de admin, foi removido e voltou a entrar como admin com esse código. Passa à frente como correção no R-01 k.
+  - **S2** (alta): depois de B sair, o admin não mudou o título nem cancelou a tarefa aberta de B, e C não confirmou a tarefa que B concluiu («Responsável/executor tem de ser membro do espaço»). Não reverifiquei a parte da Luma. R-01 k.
+  - **S5** (média): material marcado em falta depois de comprado fica em falta, e o item continua `bought`. R-01 k.
+- Semanal, lidos e não reverificados: S3 e S4 (decisões 18 e 19), S6 e S10 (R-01 h), S7 (R-01 l novo), S8 (R-01 g), S9 e S11 a S21 (lista de baixos no ROADMAP).
+- Sem falsos positivos encontrados nesta execução.
+- O Claude volta a recomendar fundir a cadeia na `main` e apagar `feat/shopping`. A rotina não faz merge nem apaga ramos; fica com o Filipe (decisões 11 e 20).
+
+## Auditoria do Claude de 10/12/2026
+- Relatório «[CLAUDE] Lumina auditoria 2026-12-10», ramo `feat/roadmap`, commit `5d1ce3f`. Tratado nesta execução.
+- Confirmados num Postgres local com as migrações 0001 a 0010, antes da 0011:
+  - C3 / R-01: membro comum criou tarefa com `points` 100, `status` done, responsável e `planned_by`. Corrigido neste ramo.
+  - C1: o criador mudou `amount_cents` de 100 para 1000000 e o `my_balance` passou de 50 para 999950. Fica no R-01 c.
+  - C2: quem devia registou um acerto para alguém de fora do espaço e o saldo mudou. A correção depende de decidir quem regista o acerto (quem recebe, ou confirmação). Pergunta anotada abaixo.
+  - A1: apagar o espaço falhou com «O espaço precisa de pelo menos um admin». Fica no R-01 f. Apagar a conta continua na decisão 8.
+  - A2: depois de reabrir sem confirmação e passar a tarefa a outra pessoa, `executed_by` ficou o executor antigo. Fica no R-01 d.
+  - A3: um colega leu `birth_date` e `gender` de outro perfil. Fica no R-01 e.
+- O resto das variantes de update do C3 (trocar executor, limpar confirmação, mudar prazo depois de feita) não foi repetido uma a uma nesta execução; entra no R-01 b para ser reproduzido antes da correção.
+- Médias e baixas ficaram no fim do ROADMAP. M1, M2, M7 e B8 foram descritos como testados pelo Claude, mas não os voltei a correr aqui.
+
+## Auditoria do Claude de 13/12/2026
+- Relatório «[CLAUDE] Lumina auditoria 2026-12-13», ramo `feat/fix-task-update-guard`, commit `6615b6b`. Tratado nesta execução (ramo `feat/fix-expense-update`).
+- Confirmados com pgTAP no Postgres local:
+  - **N1** (crítica): rateio exato com uma parte em falta saltava a verificação da soma. Corrigido neste ramo (0013).
+  - **C1** (crítica, de 10/12): testado outra vez antes da correção, o criador e o admin mudavam o valor. Corrigido neste ramo (0013).
+  - **N2** (média): o responsável empurrou um prazo já vencido num update à parte. Vai para o R-01 i, à espera da decisão 14 (opção A ou B).
+  - **N3** (média): o admin trocou o executor de uma tarefa confirmada e, ao reabrir, B ficou com +60 e C com -60. Junto ao R-01 d.
+  - **N4** (alta): o admin trocou o `user_id` de uma linha de membro e meteu lá outra pessoa. Junto ao R-01 e, que já está à frente na fila.
+  - **N5** (baixa): um membro comum criou uma tarefa com `conceived_by` de outra pessoa e `created_at` de há três anos. No R-01 g.
+  - Sondas em `/workspace/lumina-work/r01c/probe-anexoB.sql` (anexo B do Claude, corrido com a 0013 já aplicada: N1 4/4 verde, N2 a N5 falham como descrito).
+- **N6** (processo): aceite. M1, M2, M3, M7 e B8 passaram para a Fila com caixa (R-01 g e R-01 h), M6 é o R-01 j, M5 juntou-se ao R-04 e M4 ao R-33.
+- **N7** (pontos de tarefas criadas por membros) e **N2**: decisões do Filipe (14 e 15 do ROADMAP).
+- **N8** (critérios diferentes nos guardas): lido, sem falha hoje; entra no R-01 g.
+- Sem falsos positivos encontrados nesta execução. Não reverifiquei M3 a M6 nem B1 a B9 (lidos pelo Claude no código).
+- Sugestão de reordenar a fila (polish visual depois da 1.0, adiantar R-26, R-33 e R-47) e de um teste à `information_schema.column_privileges` no R-02: anotadas no ROADMAP, a ordem não mudou sem o Filipe. O 0013 já verifica os privilégios por coluna de `expenses`.
+- Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
+
+## Decisões à espera do Filipe
+- Revisto a 20/12/2026 no ramo `feat/fix-owner-guard`: P2 (pendente 27), quando o owner apaga a conta ou sai, a posse passa para o admin mais antigo (A, recomendada pelo Claude) ou fica bloqueado até a passar (B, puxa o R-56). O R-01 f é o próximo; a parte de apagar o espaço pode avançar, a de apagar a conta espera pela 27. Continuam as pendentes 23 a 26.
+- Revisto a 16/12/2026 no ramo `feat/fix-profile-columns`: nenhuma decisão nova na «00». Da revisão do Claude de 15/12 ficam quatro perguntas (pendentes 23 a 26 do ROADMAP): M1, se a `spaces_delete` passa a exigir o owner já no R-01 f (por defeito sim, opção A, só antecipa a decisão 18); M2, fundir já e limite de 15 ramos ou manter a fusão a seguir ao R-02; B4, se a política de privacidade (R-55) é escrita pelo Grok; B5, se o R-52 fica bloqueado por não haver Google Play. Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
+- Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
+- Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).

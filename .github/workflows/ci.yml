@@ -5,10 +5,18 @@ on:
     branches: [main, 'feat/**']
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: lumina-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flutter:
     name: Flutter analyze + test
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: app
@@ -28,6 +36,7 @@ jobs:
   supabase:
     name: Supabase migrações + pgTAP
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/auth_redirect.dart';
+
 /// Erros de autenticação que a UI sabe traduzir.
 enum AuthFailure {
   invalidCredentials,
@@ -85,6 +87,7 @@ class SupabaseAuthRepository implements AuthRepository {
       email: email,
       password: password,
       data: {'display_name': displayName},
+      emailRedirectTo: authEmailRedirectTo(),
     );
     // O perfil é criado na BD pelo trigger on_auth_user_created (0008).
     return res.session == null

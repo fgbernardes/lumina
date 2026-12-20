@@ -20,7 +20,18 @@ class DashboardScreen extends ConsumerWidget {
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.navDashboard)),
+        appBar: AppBar(
+          title: Text(t.navDashboard),
+          actions: [
+            IconButton(
+              key: const Key('dash-privacy'),
+              tooltip: t.navPrivacy,
+              icon: const Icon(Icons.policy_outlined),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
+            ),
+          ],
+        ),
         body: _Message(
           text: t.dashNoSpace,
           action: t.dashChooseSpace,
@@ -38,6 +49,46 @@ class DashboardScreen extends ConsumerWidget {
               tooltip: t.navTasks,
               icon: const Icon(Icons.task_alt),
               onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.tasks),
+            ),
+            IconButton(
+              tooltip: t.navShopping,
+              icon: const Icon(Icons.shopping_cart),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
+            ),
+            IconButton(
+              key: const Key('dash-expenses'),
+              tooltip: t.navExpenses,
+              icon: const Icon(Icons.payments),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+            ),
+            IconButton(
+              key: const Key('dash-members'),
+              tooltip: t.navMembers,
+              icon: const Icon(Icons.group),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.members),
+            ),
+            IconButton(
+              key: const Key('dash-floorplan'),
+              tooltip: t.navFloorplan,
+              icon: const Icon(Icons.grid_view),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
+            ),
+            IconButton(
+              key: const Key('dash-luma'),
+              tooltip: t.navLuma,
+              icon: const Icon(Icons.auto_awesome),
+              onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.luma),
+            ),
+            IconButton(
+              key: const Key('dash-privacy'),
+              tooltip: t.navPrivacy,
+              icon: const Icon(Icons.policy_outlined),
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
             ),
             IconButton(
               tooltip: t.dashChooseSpace,

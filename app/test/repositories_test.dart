@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
@@ -69,6 +71,56 @@ void main() {
 
   test('my_balance converte para int', () async {
     expect(await ExpensesRepository(FakeRpc(-1250)).myBalance('s'), -1250);
+  });
+
+  test(
+    'create_expense mapeia participantes exactos com amount_cents',
+    () async {
+      final rpc = FakeRpc('exp-2');
+      await ExpensesRepository(rpc).createExpense(
+        spaceId: 's',
+        title: 'Gás',
+        amountCents: 3000,
+        paidBy: 'u1',
+        split: SplitMethod.exact,
+        participants: const [
+          ExpenseParticipant('u1', amountCents: 2000),
+          ExpenseParticipant('u2', amountCents: 1000),
+        ],
+      );
+      expect(rpc.params!['p_split'], 'exact');
+      expect(rpc.params!['p_participants'], [
+        {'user_id': 'u1', 'amount_cents': 2000},
+        {'user_id': 'u2', 'amount_cents': 1000},
+      ]);
+    },
+  );
+
+  test('rateio exato: cada participante leva sempre amount_cents (0013)', () {
+    // A 0013 recusa rateio exato com algum participante sem valor.
+    final params = createExpenseParams(
+      spaceId: 's',
+      title: 'Luz',
+      amountCents: 1000,
+      paidBy: 'u1',
+      split: SplitMethod.exact,
+      participants: const [
+        ExpenseParticipant('u1', amountCents: 0),
+        ExpenseParticipant('u2', amountCents: 1000),
+      ],
+    );
+    final parts = params['p_participants'] as List;
+    expect(parts.every((p) => (p as Map).containsKey('amount_cents')), isTrue);
+    expect(parts.first, {'user_id': 'u1', 'amount_cents': 0});
+  });
+
+  test('a app não faz update direto de despesas (0013 fecha o valor)', () {
+    // Na 0013 o authenticated só tem update de title e spent_at em expenses.
+    // Se um dia a app editar despesas, só pode mandar essas colunas.
+    final src = File('lib/data/repositories/expenses_repository.dart')
+        .readAsStringSync();
+    expect(src.contains('.update('), isFalse);
+    expect(src.contains('.upsert('), isFalse);
   });
 
   test('luma propose/approve/reject', () async {

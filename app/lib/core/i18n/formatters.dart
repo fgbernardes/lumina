@@ -1,5 +1,8 @@
 import 'package:intl/intl.dart';
 
+import '../../domain/models/enums.dart';
+import '../../domain/models/luma.dart';
+import '../../domain/models/task.dart';
 import 'gen/app_localizations.dart';
 
 final _euros = NumberFormat.currency(
@@ -39,6 +42,170 @@ String zoneLabel(AppLocalizations t, String? raw) {
     'restroom' => t.zoneRestroom,
     'shelving' => t.zoneShelving,
     'workbench' => t.zoneWorkbench,
+    'balcony' => t.zoneBalcony,
+    'outdoor' => t.zoneOutdoor,
+    'storage_area' => t.zoneStorageArea,
+    'workspace' => t.zoneWorkspace,
+    'other' => t.zoneOther,
     _ => raw,
   };
+}
+
+/// Nome de um modelo de planta (`template.*`).
+String templateLabel(AppLocalizations t, String nameKey) => switch (nameKey) {
+  'template.t2_apartment' => t.templateT2Apartment,
+  'template.garage' => t.templateGarage,
+  'template.warehouse' => t.templateWarehouse,
+  _ => nameKey,
+};
+
+/// Tipo de zona, para o seletor de edição.
+String zoneKindLabel(AppLocalizations t, ZoneKind kind) => switch (kind) {
+  ZoneKind.kitchen => t.zoneKindKitchen,
+  ZoneKind.livingRoom => t.zoneKindLivingRoom,
+  ZoneKind.bedroom => t.zoneKindBedroom,
+  ZoneKind.bathroom => t.zoneKindBathroom,
+  ZoneKind.laundry => t.zoneKindLaundry,
+  ZoneKind.balcony => t.zoneKindBalcony,
+  ZoneKind.hallway => t.zoneKindHallway,
+  ZoneKind.garageBay => t.zoneKindGarageBay,
+  ZoneKind.storageArea => t.zoneKindStorageArea,
+  ZoneKind.workspace => t.zoneKindWorkspace,
+  ZoneKind.outdoor => t.zoneKindOutdoor,
+  ZoneKind.other => t.zoneKindOther,
+};
+
+/// Data curta em pt-PT (ex. 3/11/2026). Sem DateFormat, para não
+/// depender de initializeDateFormatting nos testes de unidade.
+String formatDay(DateTime d) =>
+    '${d.day}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Só o dia civil, no calendário local, para `date` do Postgres.
+String formatIsoDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+/// Interpreta `YYYY-MM-DD` como data local (evita atrasar um dia em UTC+).
+DateTime parseIsoDate(String raw) {
+  final p = raw.split('-');
+  return DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+}
+
+/// Euros escritos pelo utilizador (12,50 ou 12.50) para cêntimos.
+/// Devolve null se estiver vazio, não for um número, tiver mais de duas
+/// casas decimais, ou o valor não for maior que zero.
+int? parseEurosToCents(String raw) {
+  var s = raw.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '');
+  if (s.isEmpty) return null;
+  if (s.contains(',') && s.contains('.')) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      s = s.replaceAll('.', '').replaceAll(',', '.');
+    } else {
+      s = s.replaceAll(',', '');
+    }
+  } else if (s.contains(',')) {
+    s = s.replaceAll(',', '.');
+  }
+  final parts = s.split('.');
+  if (parts.length > 2) return null;
+  final whole = parts[0];
+  final frac = parts.length == 2 ? parts[1] : '';
+  if (frac.length > 2) return null;
+  if (whole.isEmpty || !RegExp(r'^\d+$').hasMatch(whole)) return null;
+  if (frac.isNotEmpty && !RegExp(r'^\d+$').hasMatch(frac)) return null;
+  final cents = int.parse(whole) * 100 + int.parse(frac.padRight(2, '0'));
+  if (cents <= 0) return null;
+  return cents;
+}
+
+/// Peso de um participante no rateio por quotas. Aceita vírgula ou ponto.
+num? parseShareWeight(String raw) {
+  final s = raw.trim().replaceAll(',', '.');
+  if (s.isEmpty) return null;
+  final n = num.tryParse(s);
+  if (n == null || n <= 0) return null;
+  return n;
+}
+
+/// Linha da lista: zona, prazo e, se estiver feita, se já foi confirmada.
+String taskDetailsLine(
+  AppLocalizations t,
+  Task task, {
+  String? zoneName,
+  DateTime? now,
+}) {
+  final parts = <String>[];
+  if (zoneName != null && zoneName.isNotEmpty) {
+    parts.add(zoneLabel(t, zoneName));
+  }
+  if (task.dueAt != null) {
+    final day = formatDay(task.dueAt!);
+    parts.add(
+      isTaskOverdue(task, now ?? DateTime.now())
+          ? t.tasksDueOverdue(day)
+          : t.tasksDueUntil(day),
+    );
+  }
+  if (task.status == TaskStatus.done) {
+    parts.add(task.isVerified ? t.tasksVerified : t.tasksPendingVerify);
+  }
+  return parts.join(' · ');
+}
+
+String proposalStatusLabel(AppLocalizations t, ProposalStatus status) =>
+    switch (status) {
+      ProposalStatus.pending => t.lumaStatusPending,
+      ProposalStatus.approved => t.lumaStatusApproved,
+      ProposalStatus.rejected => t.lumaStatusRejected,
+    };
+
+String recurrenceLabel(AppLocalizations t, Recurrence recurrence) =>
+    switch (recurrence) {
+      Recurrence.daily => t.lumaRecurrenceDaily,
+      Recurrence.weekly => t.lumaRecurrenceWeekly,
+      Recurrence.monthly => t.lumaRecurrenceMonthly,
+    };
+
+String assignmentModeLabel(AppLocalizations t, AssignmentMode mode) =>
+    switch (mode) {
+      AssignmentMode.fixed => t.lumaModeFixed,
+      AssignmentMode.rotation => t.lumaModeRotation,
+    };
+
+String lumaReasonLabel(AppLocalizations t, String? reason) => switch (reason) {
+  'fixa' => t.lumaReasonFixed,
+  'rotação' => t.lumaReasonRotation,
+  null || '' => '',
+  _ => reason,
+};
+
+String weekdayLabel(AppLocalizations t, int day) => switch (day) {
+  1 => t.lumaWeekday1,
+  2 => t.lumaWeekday2,
+  3 => t.lumaWeekday3,
+  4 => t.lumaWeekday4,
+  5 => t.lumaWeekday5,
+  6 => t.lumaWeekday6,
+  7 => t.lumaWeekday7,
+  _ => '$day',
+};
+
+String proposalPeriodLine(AppLocalizations t, DateTime start, DateTime end) =>
+    t.lumaPeriodRange(formatDay(start), formatDay(end));
+
+/// Linha de um item da proposta: título, pessoa, prazo e motivo.
+String proposalItemLine(
+  AppLocalizations t, {
+  required LumaProposalItem item,
+  String? assigneeName,
+}) {
+  final parts = <String>[
+    if (item.ruleTitle != null && item.ruleTitle!.isNotEmpty) item.ruleTitle!,
+    if (assigneeName != null && assigneeName.isNotEmpty) assigneeName,
+    formatDay(item.dueAt),
+    if (lumaReasonLabel(t, item.reason).isNotEmpty)
+      lumaReasonLabel(t, item.reason),
+  ];
+  return parts.join(' · ');
 }

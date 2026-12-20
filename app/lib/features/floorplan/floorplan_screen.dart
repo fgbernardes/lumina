@@ -1,14 +1,744 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
-import '../../shared/widgets/placeholder_screen.dart';
+import '../../core/router/app_router.dart';
+import '../../data/repositories/floorplan_repository.dart';
+import '../../data/repositories/providers.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/floorplan.dart';
+import '../../domain/models/space_member.dart';
 
-class FloorplanScreen extends StatelessWidget {
+/// Planta simbólica do espaço: grelha de zonas, modelos e edição mínima.
+class FloorplanScreen extends ConsumerWidget {
   const FloorplanScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => PlaceholderScreen(
-    title: AppLocalizations.of(context).navFloorplan,
-    icon: Icons.grid_view,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final spaceId = ref.watch(currentSpaceProvider);
+    void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    if (spaceId == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t.navFloorplan)),
+        body: _Message(
+          text: t.dashNoSpace,
+          action: t.dashChooseSpace,
+          onAction: toSpaces,
+        ),
+      );
+    }
+    final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final isAdmin = (members.value ?? const <SpaceMember>[]).any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.navFloorplan),
+        actions: [
+          if (isAdmin) ...[
+            IconButton(
+              key: const Key('floorplan-templates'),
+              tooltip: t.floorplanApply,
+              icon: const Icon(Icons.dashboard_customize),
+              onPressed: () => _pickTemplate(context, ref, spaceId),
+            ),
+            IconButton(
+              key: const Key('floorplan-add'),
+              tooltip: t.floorplanAdd,
+              icon: const Icon(Icons.add),
+              onPressed: () => _addZone(context, ref, spaceId),
+            ),
+          ],
+        ],
+      ),
+      body: _FloorplanBody(spaceId: spaceId, isAdmin: isAdmin),
+    );
+  }
+}
+
+class _FloorplanBody extends ConsumerWidget {
+  const _FloorplanBody({required this.spaceId, required this.isAdmin});
+  final String spaceId;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final plan = ref.watch(floorplanForSpaceProvider(spaceId));
+    final zones = ref.watch(zonesForSpaceProvider(spaceId));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(floorplanForSpaceProvider(spaceId));
+        ref.invalidate(zonesForSpaceProvider(spaceId));
+        await Future.wait([
+          ref.read(floorplanForSpaceProvider(spaceId).future),
+          ref.read(zonesForSpaceProvider(spaceId).future),
+        ]);
+      },
+      child: plan.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 80),
+            _Message(
+              text: t.floorplanLoadError,
+              action: t.retry,
+              onAction: () {
+                ref.invalidate(floorplanForSpaceProvider(spaceId));
+                ref.invalidate(zonesForSpaceProvider(spaceId));
+              },
+            ),
+          ],
+        ),
+        data: (fp) {
+          if (zones.hasError) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                const SizedBox(height: 80),
+                _Message(
+                  text: t.floorplanLoadError,
+                  action: t.retry,
+                  onAction: () =>
+                      ref.invalidate(zonesForSpaceProvider(spaceId)),
+                ),
+              ],
+            );
+          }
+          if (zones.isLoading && !zones.hasValue) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final items = zones.value ?? const <Zone>[];
+          if (fp == null) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 48),
+                Text(
+                  t.floorplanEmpty,
+                  key: const Key('floorplan-empty'),
+                  textAlign: TextAlign.center,
+                ),
+                if (isAdmin) ...[
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('floorplan-apply'),
+                    onPressed: () => _pickTemplate(context, ref, spaceId),
+                    child: Text(t.floorplanApply),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const Key('floorplan-blank'),
+                    onPressed: () => _startBlank(context, ref, spaceId),
+                    child: Text(t.floorplanBlank),
+                  ),
+                ],
+              ],
+            );
+          }
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              _FloorplanGrid(
+                plan: fp,
+                zones: items,
+                onZoneTap: (z) =>
+                    _openZone(context, ref, spaceId, fp, items, z),
+              ),
+              const SizedBox(height: 16),
+              for (final z in items)
+                ListTile(
+                  key: Key('floorplan-item-${z.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(zoneLabel(t, z.name)),
+                  subtitle: Text(zoneKindLabel(t, z.kind)),
+                  onTap: () => _openZone(context, ref, spaceId, fp, items, z),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FloorplanGrid extends StatelessWidget {
+  const _FloorplanGrid({
+    required this.plan,
+    required this.zones,
+    required this.onZoneTap,
+  });
+  final Floorplan plan;
+  final List<Zone> zones;
+  final void Function(Zone zone) onZoneTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AspectRatio(
+      aspectRatio: plan.gridCols / plan.gridRows,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final cell = (c.maxWidth / plan.gridCols).clamp(1.0, 200.0);
+          return Container(
+            key: const Key('floorplan-grid'),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: Stack(
+              children: [
+                for (final z in zones)
+                  Positioned(
+                    left: z.x * cell,
+                    top: z.y * cell,
+                    width: z.width * cell,
+                    height: z.height * cell,
+                    child: Material(
+                      color: zoneFill(z.kind),
+                      child: InkWell(
+                        key: Key('floorplan-zone-${z.id}'),
+                        onTap: () => onZoneTap(z),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Text(
+                            zoneLabel(t, z.name),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+Color zoneFill(ZoneKind kind) => switch (kind) {
+  ZoneKind.kitchen => const Color(0xFFB3E5C8),
+  ZoneKind.livingRoom => const Color(0xFFBBDEFB),
+  ZoneKind.bedroom => const Color(0xFFD1C4E9),
+  ZoneKind.bathroom => const Color(0xFFB2EBF2),
+  ZoneKind.laundry => const Color(0xFFC8E6C9),
+  ZoneKind.balcony => const Color(0xFFFFE0B2),
+  ZoneKind.hallway => const Color(0xFFFFECB3),
+  ZoneKind.garageBay => const Color(0xFFB0BEC5),
+  ZoneKind.storageArea => const Color(0xFFD7CCC8),
+  ZoneKind.workspace => const Color(0xFFFFCCBC),
+  ZoneKind.outdoor => const Color(0xFFDCEDC8),
+  ZoneKind.other => const Color(0xFFE0E0E0),
+};
+
+Future<void> _reload(WidgetRef ref, String spaceId) async {
+  ref.invalidate(floorplanForSpaceProvider(spaceId));
+  ref.invalidate(zonesForSpaceProvider(spaceId));
+  await Future.wait([
+    ref.read(floorplanForSpaceProvider(spaceId).future),
+    ref.read(zonesForSpaceProvider(spaceId).future),
+  ]);
+}
+
+Future<void> _startBlank(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+) async {
+  final t = AppLocalizations.of(context);
+  try {
+    await ref.read(floorplanRepositoryProvider).createEmpty(spaceId);
+    await _reload(ref, spaceId);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.floorplanBlankError)));
+    }
+  }
+}
+
+Future<void> _pickTemplate(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+) async {
+  final t = AppLocalizations.of(context);
+  List<FloorplanTemplate> templates;
+  try {
+    templates = await ref.read(floorplanTemplatesProvider.future);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.floorplanApplyError)));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  final spaces = ref.read(mySpacesProvider).value ?? const [];
+  final kind = spaces.where((s) => s.id == spaceId).firstOrNull?.kind;
+  final sorted = sortTemplates([...templates], prefer: kind);
+  final chosen = await showDialog<FloorplanTemplate>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t.floorplanApplyTitle),
+      content: SizedBox(
+        width: 360,
+        height: 320,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.floorplanApplyHint),
+            const SizedBox(height: 12),
+            if (sorted.isEmpty)
+              Text(t.floorplanApplyError)
+            else
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final tpl in sorted)
+                      ListTile(
+                        key: Key('floorplan-template-${tpl.id}'),
+                        title: Text(templateLabel(t, tpl.nameKey)),
+                        onTap: () => Navigator.of(ctx).pop(tpl),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(t.close),
+        ),
+      ],
+    ),
+  );
+  if (chosen == null || !context.mounted) return;
+  try {
+    await ref
+        .read(floorplanRepositoryProvider)
+        .applyTemplate(spaceId, chosen.id);
+    await _reload(ref, spaceId);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.floorplanApplyError)));
+    }
+  }
+}
+
+Future<void> _addZone(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+) async {
+  final t = AppLocalizations.of(context);
+  var plan = await ref.read(floorplanForSpaceProvider(spaceId).future);
+  if (plan == null) {
+    try {
+      plan = await ref.read(floorplanRepositoryProvider).createEmpty(spaceId);
+      await _reload(ref, spaceId);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.floorplanBlankError)));
+      }
+      return;
+    }
+  }
+  if (!context.mounted) return;
+  final zones = await ref.read(zonesForSpaceProvider(spaceId).future);
+  if (!context.mounted) return;
+  final spot =
+      suggestZonePlacement(
+        existing: zones,
+        cols: plan.gridCols,
+        rows: plan.gridRows,
+      ) ??
+      (x: 0, y: 0);
+  await _editZoneDialog(
+    context,
+    ref,
+    spaceId: spaceId,
+    plan: plan,
+    existing: zones,
+    initial: Zone(
+      id: '',
+      floorplanId: plan.id,
+      spaceId: spaceId,
+      name: '',
+      kind: ZoneKind.other,
+      x: spot.x,
+      y: spot.y,
+      width: 3,
+      height: 3,
+      sortOrder: zones.length,
+    ),
+    isNew: true,
+  );
+}
+
+Future<void> _openZone(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+  Floorplan plan,
+  List<Zone> existing,
+  Zone zone,
+) async {
+  await _editZoneDialog(
+    context,
+    ref,
+    spaceId: spaceId,
+    plan: plan,
+    existing: existing,
+    initial: zone,
+    isNew: false,
+  );
+}
+
+Future<void> _editZoneDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String spaceId,
+  required Floorplan plan,
+  required List<Zone> existing,
+  required Zone initial,
+  required bool isNew,
+}) async {
+  final members = ref.read(spaceMembersForSpaceProvider(spaceId)).value ?? [];
+  final myId = ref.read(authRepositoryProvider).userId;
+  final isAdmin = members.any(
+    (m) => m.userId == myId && m.role == SpaceRole.admin,
+  );
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _ZoneDialog(
+      plan: plan,
+      existing: existing,
+      initial: initial,
+      isNew: isNew,
+      readOnly: !isAdmin,
+      onSave: (zone) async {
+        final repo = ref.read(floorplanRepositoryProvider);
+        if (isNew) {
+          await repo.createZone(
+            floorplanId: zone.floorplanId,
+            spaceId: zone.spaceId,
+            name: zone.name,
+            kind: zone.kind,
+            x: zone.x,
+            y: zone.y,
+            width: zone.width,
+            height: zone.height,
+            sortOrder: zone.sortOrder,
+          );
+        } else {
+          await repo.updateZone(zone);
+        }
+        await _reload(ref, spaceId);
+      },
+      onDelete: isNew
+          ? null
+          : () async {
+              await ref
+                  .read(floorplanRepositoryProvider)
+                  .deleteZone(initial.id);
+              await _reload(ref, spaceId);
+            },
+    ),
+  );
+}
+
+class _ZoneDialog extends StatefulWidget {
+  const _ZoneDialog({
+    required this.plan,
+    required this.existing,
+    required this.initial,
+    required this.isNew,
+    required this.readOnly,
+    required this.onSave,
+    this.onDelete,
+  });
+  final Floorplan plan;
+  final List<Zone> existing;
+  final Zone initial;
+  final bool isNew;
+  final bool readOnly;
+  final Future<void> Function(Zone zone) onSave;
+  final Future<void> Function()? onDelete;
+
+  @override
+  State<_ZoneDialog> createState() => _ZoneDialogState();
+}
+
+class _ZoneDialogState extends State<_ZoneDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _x;
+  late final TextEditingController _y;
+  late final TextEditingController _width;
+  late final TextEditingController _height;
+  late ZoneKind _kind;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(
+      text: widget.isNew ? '' : widget.initial.name,
+    );
+    _x = TextEditingController(text: '${widget.initial.x}');
+    _y = TextEditingController(text: '${widget.initial.y}');
+    _width = TextEditingController(text: '${widget.initial.width}');
+    _height = TextEditingController(text: '${widget.initial.height}');
+    _kind = widget.initial.kind;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _x.dispose();
+    _y.dispose();
+    _width.dispose();
+    _height.dispose();
+    super.dispose();
+  }
+
+  Zone _draft() => Zone(
+    id: widget.initial.id,
+    floorplanId: widget.initial.floorplanId,
+    spaceId: widget.initial.spaceId,
+    name: _name.text.trim(),
+    kind: _kind,
+    x: int.tryParse(_x.text.trim()) ?? -1,
+    y: int.tryParse(_y.text.trim()) ?? -1,
+    width: int.tryParse(_width.text.trim()) ?? 0,
+    height: int.tryParse(_height.text.trim()) ?? 0,
+    sortOrder: widget.initial.sortOrder,
+  );
+
+  String _issueText(AppLocalizations t, ZonePlacementIssue issue) =>
+      switch (issue) {
+        ZonePlacementIssue.name => t.floorplanZoneNameInvalid,
+        ZonePlacementIssue.bounds => t.floorplanZoneBounds,
+        ZonePlacementIssue.overlap => t.floorplanZoneOverlap,
+      };
+
+  Future<void> _save() async {
+    final t = AppLocalizations.of(context);
+    final zone = _draft();
+    final issue = zonePlacementIssue(
+      name: zone.name,
+      zone: zone,
+      cols: widget.plan.gridCols,
+      rows: widget.plan.gridRows,
+      others: widget.existing,
+    );
+    if (issue != null) {
+      setState(() => _error = _issueText(t, issue));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(zone);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.floorplanSaveError;
+        });
+      }
+    }
+  }
+
+  Future<void> _delete() async {
+    final t = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onDelete!();
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.floorplanDeleteError;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final title = widget.isNew
+        ? t.floorplanAdd
+        : widget.readOnly
+        ? zoneLabel(t, widget.initial.name)
+        : t.floorplanEdit;
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('floorplan-zone-name'),
+                controller: _name,
+                enabled: !widget.readOnly,
+                decoration: InputDecoration(labelText: t.floorplanZoneName),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 8),
+              DropdownMenu<ZoneKind>(
+                key: const Key('floorplan-zone-kind'),
+                enabled: !widget.readOnly,
+                initialSelection: _kind,
+                label: Text(t.floorplanZoneKind),
+                onSelected: widget.readOnly
+                    ? null
+                    : (v) {
+                        if (v != null) setState(() => _kind = v);
+                      },
+                dropdownMenuEntries: [
+                  for (final k in ZoneKind.values)
+                    DropdownMenuEntry(value: k, label: zoneKindLabel(t, k)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-x'),
+                      controller: _x,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: t.floorplanZoneX),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-y'),
+                      controller: _y,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: t.floorplanZoneY),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-width'),
+                      controller: _width,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: t.floorplanZoneWidth,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('floorplan-zone-height'),
+                      controller: _height,
+                      enabled: !widget.readOnly,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: t.floorplanZoneHeight,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  key: const Key('floorplan-zone-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          if (!widget.isNew && !widget.readOnly && widget.onDelete != null)
+            TextButton(
+              key: const Key('floorplan-zone-delete'),
+              onPressed: _busy ? null : _delete,
+              child: Text(t.floorplanZoneDelete),
+            ),
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.close),
+          ),
+          if (!widget.readOnly)
+            FilledButton(
+              key: const Key('floorplan-zone-save'),
+              onPressed: _busy ? null : _save,
+              child: Text(t.floorplanZoneSave),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.text,
+    required this.action,
+    required this.onAction,
+  });
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onAction, child: Text(action)),
+        ],
+      ),
+    ),
   );
 }

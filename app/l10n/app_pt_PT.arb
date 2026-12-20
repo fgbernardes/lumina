@@ -11,6 +11,7 @@
   "navExpenses": "Despesas",
   "navDashboard": "Painel",
   "navLuma": "Luma",
+  "navPrivacy": "Os teus dados",
   "navAdminPanel": "Administração",
   "placeholderSoon": "Em construção",
   "signInTitle": "Entrar no Lumina",
@@ -50,6 +51,7 @@
   "spaceNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
   "spaceCreateError": "Não deu para criar o espaço.",
   "cancel": "Cancelar",
+  "close": "Fechar",
   "create": "Criar",
   "kindHouse": "Casa",
   "kindGarage": "Garagem",
@@ -151,5 +153,292 @@
   "tasksCompleteError": "Não deu para marcar a tarefa como feita.",
   "tasksSectionTodo": "Por fazer",
   "tasksSectionDone": "Feitas",
-  "tasksSectionCancelled": "Canceladas"
+  "tasksSectionCancelled": "Canceladas",
+  "tasksPoints": "{count} pontos",
+  "@tasksPoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksPendingVerify": "Por confirmar",
+  "tasksVerified": "Confirmada",
+  "tasksVerify": "Confirmar",
+  "tasksVerifyHint": "Os pontos só entram quando outra pessoa, ou um admin, confirma. Não confirmas a tua.",
+  "tasksVerifyError": "Não deu para confirmar a tarefa.",
+  "tasksReopen": "Reabrir",
+  "tasksReopenHint": "Volta a Por fazer. Se já estava confirmada, os pontos desta tarefa são estornados.",
+  "tasksReopenError": "Não deu para reabrir a tarefa.",
+  "shoppingEmpty": "Ainda não há nada para comprar. Acrescenta o primeiro item.",
+  "shoppingLoadError": "Não deu para carregar a lista de compras.",
+  "shoppingCreate": "Novo item",
+  "shoppingCreateTitle": "Novo item",
+  "shoppingName": "Nome",
+  "shoppingNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
+  "shoppingCreateError": "Não deu para acrescentar o item.",
+  "shoppingBuyError": "Não deu para marcar o item como comprado.",
+  "shoppingSectionNeeded": "Por comprar",
+  "shoppingSectionBought": "Comprados",
+  "shoppingSectionCancelled": "Cancelados",
+  "shoppingFromTask": "Da tarefa: {title}",
+  "@shoppingFromTask": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppingFromTaskUnknown": "De uma tarefa",
+  "tasksSupplies": "Materiais",
+  "tasksNoSupplies": "Ainda não há materiais nesta tarefa.",
+  "tasksSupplyAdd": "Novo material",
+  "tasksSupplyAddTitle": "Novo material",
+  "tasksSupplyName": "Nome",
+  "tasksSupplyNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
+  "tasksSupplyMissing": "Em falta (vai para as compras)",
+  "tasksSupplyAddError": "Não deu para acrescentar o material.",
+  "tasksSupplyUpdateError": "Não deu para atualizar o material.",
+  "tasksSupplyLoadError": "Não deu para carregar os materiais.",
+  "expensesEmpty": "Ainda não há despesas neste espaço.",
+  "expensesLoadError": "Não deu para carregar as despesas.",
+  "expensesCreate": "Nova despesa",
+  "expensesCreateTitle": "Nova despesa",
+  "expensesTitle": "Título",
+  "expensesTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
+  "expensesAmount": "Valor em euros",
+  "expensesAmountInvalid": "O valor tem de ser maior que zero, em euros (ex. 12,50).",
+  "expensesSpentAt": "Data",
+  "expensesPaidBy": "Quem pagou",
+  "expensesPaidByLabel": "Pago por {name}",
+  "@expensesPaidByLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesSplit": "Rateio",
+  "expensesSplitEqual": "Igual",
+  "expensesSplitShares": "Pesos",
+  "expensesSplitExact": "Valores exactos",
+  "expensesParticipants": "Participantes",
+  "expensesParticipantsInvalid": "Escolhe pelo menos um participante.",
+  "expensesWeight": "Peso",
+  "expensesWeightInvalid": "O peso tem de ser maior que zero.",
+  "expensesShareAmount": "Parte em euros",
+  "expensesExactSumInvalid": "As partes têm de somar o total.",
+  "expensesCreateError": "Não deu para criar a despesa.",
+  "expensesMembersError": "Não deu para carregar os membros.",
+  "expensesBalanceCredit": "Tens a receber {amount}",
+  "@expensesBalanceCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesBalanceDebt": "Deves {amount}",
+  "@expensesBalanceDebt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expensesBalanceEven": "Estás em dia.",
+  "expensesSettle": "Registar acerto",
+  "expensesSettleTitle": "Registar acerto",
+  "expensesSettleFrom": "Quem pagou",
+  "expensesSettleTo": "Quem recebeu",
+  "expensesSettleSamePerson": "O acerto tem de ser entre duas pessoas diferentes.",
+  "expensesSettleNeedTwo": "O acerto precisa de pelo menos duas pessoas no espaço.",
+  "expensesSettleError": "Não deu para registar o acerto.",
+  "expensesSettleLoadError": "Não deu para carregar os acertos.",
+  "expensesSettlements": "Acertos",
+  "expensesSettleLabel": "{from} pagou {amount} a {to}",
+  "@expensesSettleLabel": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "membersEmpty": "Ainda não há ninguém listado neste espaço.",
+  "membersLoadError": "Não deu para carregar os membros.",
+  "membersInvite": "Novo convite",
+  "membersInviteTitle": "Convite criado",
+  "membersInviteHint": "Parte este código com quem queres acrescentar. Essa pessoa entra em Espaços, com sessão iniciada, e cola o código.",
+  "membersInviteCode": "Código",
+  "membersInviteCopyCode": "Copiar código",
+  "membersInviteCopyLink": "Copiar ligação",
+  "membersInviteCopiedCode": "Código copiado.",
+  "membersInviteCopiedLink": "Ligação copiada.",
+  "membersInviteCreateError": "Não deu para criar o convite.",
+  "membersInvites": "Convites por aceitar",
+  "membersInvitesLoadError": "Não deu para carregar os convites.",
+  "membersInviteExpires": "Expira a {date}",
+  "@membersInviteExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesAcceptInvite": "Tenho um convite",
+  "spacesAcceptInviteTitle": "Aceitar convite",
+  "spacesAcceptInviteToken": "Código do convite",
+  "spacesAcceptInviteInvalid": "Cola o código do convite.",
+  "spacesAcceptInviteError": "Não deu para aceitar o convite. Confirma o código e se ainda é válido.",
+  "membersSeeExpenses": "Vê as despesas",
+  "membersSeeOthersTasks": "Vê as tarefas dos outros",
+  "membersVisibilityError": "Não deu para atualizar a visibilidade.",
+  "inviteTitle": "Convite para um espaço",
+  "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
+  "inviteReady": "Aceita este convite para entrares no espaço.",
+  "inviteAccept": "Aceitar convite",
+  "inviteEnter": "Entrar para aceitar",
+  "floorplanEmpty": "Ainda não há planta neste espaço.",
+  "floorplanLoadError": "Não deu para carregar a planta.",
+  "floorplanApply": "Aplicar um modelo",
+  "floorplanApplyTitle": "Escolher um modelo",
+  "floorplanApplyHint": "Isto substitui as zonas que já existirem nesta planta.",
+  "floorplanApplyError": "Não deu para aplicar o modelo.",
+  "floorplanBlank": "Começar em branco",
+  "floorplanBlankError": "Não deu para criar a planta.",
+  "floorplanAdd": "Nova zona",
+  "floorplanEdit": "Editar zona",
+  "floorplanZoneName": "Nome",
+  "floorplanZoneKind": "Tipo",
+  "floorplanZoneX": "Coluna",
+  "floorplanZoneY": "Linha",
+  "floorplanZoneWidth": "Largura",
+  "floorplanZoneHeight": "Altura",
+  "floorplanZoneSave": "Guardar",
+  "floorplanZoneDelete": "Apagar zona",
+  "floorplanZoneNameInvalid": "O nome tem de ter entre 1 e 60 caracteres.",
+  "floorplanZoneBounds": "A zona não cabe na grelha.",
+  "floorplanZoneOverlap": "Esta zona sobrepõe-se a outra.",
+  "floorplanSaveError": "Não deu para guardar a zona.",
+  "floorplanDeleteError": "Não deu para apagar a zona.",
+  "templateT2Apartment": "Apartamento T2",
+  "templateGarage": "Garagem",
+  "templateWarehouse": "Armazém",
+  "zoneBalcony": "Varanda",
+  "zoneOutdoor": "Exterior",
+  "zoneStorageArea": "Arrumos",
+  "zoneWorkspace": "Área de trabalho",
+  "zoneOther": "Outra",
+  "zoneKindKitchen": "Cozinha",
+  "zoneKindLivingRoom": "Sala",
+  "zoneKindBedroom": "Quarto",
+  "zoneKindBathroom": "Casa de banho",
+  "zoneKindLaundry": "Lavandaria",
+  "zoneKindBalcony": "Varanda",
+  "zoneKindHallway": "Hall",
+  "zoneKindGarageBay": "Lugar de garagem",
+  "zoneKindStorageArea": "Arrumos",
+  "zoneKindWorkspace": "Área de trabalho",
+  "zoneKindOutdoor": "Exterior",
+  "zoneKindOther": "Outra",
+  "tasksZone": "Zona",
+  "tasksDue": "Prazo",
+  "tasksNoDue": "Sem prazo",
+  "tasksDueUntil": "Até {date}",
+  "@tasksDueUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksDueOverdue": "Atrasada ({date})",
+  "@tasksDueOverdue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksDetailsError": "Não deu para atualizar a tarefa.",
+  "tasksClearDue": "Limpar prazo",
+  "lumaAdminOnly": "Só os administradores pedem e revêem as propostas da Luma.",
+  "lumaTabProposals": "Propostas",
+  "lumaTabRules": "Regras",
+  "lumaPeriodStart": "Início",
+  "lumaPeriodEnd": "Fim",
+  "lumaPropose": "Pedir proposta",
+  "lumaPeriodInvalid": "O período tem de ter um fim igual ou posterior ao início, no máximo 31 dias.",
+  "lumaProposeError": "Não deu para pedir a proposta.",
+  "lumaLoadError": "Não deu para carregar as propostas.",
+  "lumaEmpty": "Ainda não há propostas. Escolhe o período e pede uma à Luma.",
+  "lumaNoItems": "Esta proposta não tem tarefas. Confirma se há regras ativas.",
+  "lumaStatusPending": "Pendente",
+  "lumaStatusApproved": "Aprovada",
+  "lumaStatusRejected": "Rejeitada",
+  "lumaPeriodRange": "{start} a {end}",
+  "@lumaPeriodRange": {
+    "placeholders": {
+      "start": { "type": "String" },
+      "end": { "type": "String" }
+    }
+  },
+  "lumaApprove": "Aprovar",
+  "lumaReject": "Rejeitar",
+  "lumaCancel": "Cancelar",
+  "lumaApproveConfirm": "Aprovar esta proposta cria as tarefas no espaço. Queres continuar?",
+  "lumaRejectConfirm": "Rejeitar esta proposta. Queres continuar?",
+  "lumaApproveError": "Não deu para aprovar a proposta.",
+  "lumaRejectError": "Não deu para rejeitar a proposta.",
+  "lumaApproved": "{count, plural, =0{A proposta foi aprovada, sem tarefas novas.} =1{A proposta foi aprovada. Foi criada 1 tarefa.} other{A proposta foi aprovada. Foram criadas {count} tarefas.}}",
+  "@lumaApproved": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "lumaRejected": "A proposta foi rejeitada.",
+  "lumaReasonFixed": "Responsável fixo",
+  "lumaReasonRotation": "Rotação",
+  "lumaModeFixed": "Responsável fixo",
+  "lumaModeRotation": "Rotação",
+  "lumaRecurrenceDaily": "Todos os dias",
+  "lumaRecurrenceWeekly": "Todas as semanas",
+  "lumaRecurrenceMonthly": "Todo o mês (dia 1)",
+  "lumaWeekday": "Dia da semana",
+  "lumaWeekday1": "Segunda",
+  "lumaWeekday2": "Terça",
+  "lumaWeekday3": "Quarta",
+  "lumaWeekday4": "Quinta",
+  "lumaWeekday5": "Sexta",
+  "lumaWeekday6": "Sábado",
+  "lumaWeekday7": "Domingo",
+  "lumaRulesEmpty": "Ainda não há regras. Uma regra diz à Luma que tarefa repetir, com que pontos e quem a faz.",
+  "lumaRulesLoadError": "Não deu para carregar as regras.",
+  "lumaAddRule": "Nova regra",
+  "lumaEditRule": "Editar regra",
+  "lumaRuleTitle": "Título",
+  "lumaRulePoints": "Pontos",
+  "lumaRuleRecurrence": "Repetição",
+  "lumaRuleMode": "Atribuição",
+  "lumaRuleFixedUser": "Responsável",
+  "lumaRuleRotation": "Ordem da rotação",
+  "lumaRuleActive": "Regra ativa",
+  "lumaRuleSave": "Guardar",
+  "lumaRuleTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
+  "lumaRulePointsInvalid": "Os pontos têm de estar entre 0 e 100.",
+  "lumaRuleWeekdayInvalid": "Escolhe o dia da semana.",
+  "lumaRuleFixedInvalid": "Escolhe o responsável fixo.",
+  "lumaRuleRotationInvalid": "Escolhe pelo menos uma pessoa para a rotação.",
+  "lumaRuleSaveError": "Não deu para guardar a regra.",
+  "lumaRuleInactive": "Inativa",
+  "privacyEu": "Os dados da Lumina ficam na União Europeia, na região eu-west-1 do fornecedor.",
+  "privacyRls": "Cada espaço está isolado dos outros. O acesso às linhas na base de dados segue políticas RLS: só os membros vêem o que é do seu espaço. Algumas coisas, como as propostas da Luma, só os administradores as vêem.",
+  "privacyEncryption": "O fornecedor cifra os dados em repouso. Não há cifra ponta a ponta: quem opera a infra-estrutura técnica pode, em princípio, aceder aos dados.",
+  "privacyExport": "Antes de a app ir para as lojas, vais poder exportar os teus dados e apagar a conta. Isso ainda não está disponível nesta versão."
 }

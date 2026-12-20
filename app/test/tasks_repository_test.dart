@@ -8,6 +8,7 @@ Task _task(
   TaskStatus status,
   DateTime created, {
   DateTime? completed,
+  DateTime? due,
   String title = 't',
 }) => Task(
   id: id,
@@ -16,6 +17,7 @@ Task _task(
   status: status,
   createdAt: created,
   completedAt: completed,
+  dueAt: due,
 );
 
 void main() {
@@ -44,6 +46,42 @@ void main() {
     });
     expect(done.status, TaskStatus.done);
     expect(done.completedAt, DateTime.utc(2026, 11, 2, 18, 30));
+    expect(done.points, 10);
+    expect(done.verifiedAt, isNull);
+
+    final verified = taskFromRow({
+      'id': 't2b',
+      'space_id': 's1',
+      'title': 'Varrer',
+      'status': 'done',
+      'points': 20,
+      'created_at': '2026-11-01T09:00:00Z',
+      'completed_at': '2026-11-02T18:30:00Z',
+      'executed_by': 'u2',
+      'verified_at': '2026-11-03T12:00:00Z',
+      'created_by': 'u1',
+      'assignee_id': 'u2',
+    });
+    expect(verified.points, 20);
+    expect(verified.executedBy, 'u2');
+    expect(verified.createdBy, 'u1');
+    expect(verified.assigneeId, 'u2');
+    expect(verified.isVerified, isTrue);
+    expect(done.zoneId, isNull);
+    expect(done.dueAt, isNull);
+
+    final located = taskFromRow({
+      'id': 't3',
+      'space_id': 's1',
+      'title': 'Loiçar',
+      'status': 'todo',
+      'created_at': '2026-11-01T10:00:00Z',
+      'completed_at': null,
+      'zone_id': 'z-k',
+      'due_at': '2026-12-03T20:00:00.000',
+    });
+    expect(located.zoneId, 'z-k');
+    expect(located.dueAt, DateTime(2026, 12, 3, 20));
   });
 
   test('sortTasks: todo, in_progress, feitas, canceladas no fim', () {
@@ -70,6 +108,219 @@ void main() {
       'space_id': 's',
       'title': 'Loiçar',
     });
+    expect(
+      createTaskPayload(
+        spaceId: 's',
+        title: 'Loiçar',
+        zoneId: 'z-k',
+        dueAt: DateTime(2026, 12, 3, 20),
+      )['zone_id'],
+      'z-k',
+    );
+    expect(updateTaskDetailsPayload(zoneId: null, dueAt: null), {
+      'zone_id': null,
+      'due_at': null,
+    });
     expect(markDonePayload(), {'status': 'done'});
+    expect(reopenPayload(), {'status': 'todo'});
+  });
+
+  test('updates da app não tocam nas colunas guardadas (0011 a 0014)', () {
+    // Só admins ou RPCs mudam estas colunas; a app nunca as manda num update.
+    const guarded = {
+      'space_id',
+      'created_by',
+      'created_at',
+      'conceived_by',
+      'planned_by',
+      'executed_by',
+      'completed_at',
+      'verified_at',
+      'verified_by',
+      'rule_id',
+      'points',
+      'assignee_id',
+    };
+    final payloads = [
+      markDonePayload(),
+      reopenPayload(),
+      updateTaskDetailsPayload(zoneId: 'z', dueAt: DateTime.utc(2026, 12, 20)),
+      updateTaskDetailsPayload(zoneId: null, dueAt: null),
+    ];
+    for (final p in payloads) {
+      expect(p.keys.toSet().intersection(guarded), isEmpty, reason: '$p');
+    }
+    // O prazo só se edita com a tarefa aberta (a 0012 recusa-o numa feita).
+    expect(markDonePayload().containsKey('due_at'), isFalse);
+  });
+
+  test('reabrir não leva executor nem confirmação (a 0014 limpa)', () {
+    // A 0014 recusa mexer na confirmação por update direto, mesmo a admins,
+    // e limpa o executor ao reabrir. A app só manda o estado.
+    final p = reopenPayload();
+    expect(p.containsKey('executed_by'), isFalse);
+    expect(p.containsKey('verified_at'), isFalse);
+    expect(p.containsKey('verified_by'), isFalse);
+    expect(p, {'status': 'todo'});
+  });
+
+  test('canVerifyTask e canReopenTask seguem a RLS e a RPC', () {
+    Task done({
+      String? executedBy,
+      String? createdBy,
+      String? assigneeId,
+      bool verified = false,
+    }) => Task(
+      id: 't',
+      spaceId: 's',
+      title: 'Loiçar',
+      status: TaskStatus.done,
+      createdAt: DateTime.utc(2026, 11, 1),
+      executedBy: executedBy,
+      createdBy: createdBy,
+      assigneeId: assigneeId,
+      verifiedAt: verified ? DateTime.utc(2026, 11, 3) : null,
+    );
+
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u2'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isFalse,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u1'),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isTrue,
+    );
+    expect(
+      canVerifyTask(
+        task: done(executedBy: 'u2', verified: true),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isFalse,
+    );
+    expect(canVerifyTask(task: done(), userId: 'u1', isAdmin: true), isFalse);
+    final open = Task(
+      id: 't',
+      spaceId: 's',
+      title: 'Loiçar',
+      status: TaskStatus.todo,
+      createdAt: DateTime.utc(2026, 11, 1),
+      executedBy: 'u2',
+    );
+    expect(canVerifyTask(task: open, userId: 'u1', isAdmin: true), isFalse);
+
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canReopenTask(
+        task: done(assigneeId: 'u1'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isTrue,
+    );
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u2'),
+        userId: 'u1',
+        isAdmin: false,
+      ),
+      isFalse,
+    );
+    expect(
+      canReopenTask(
+        task: done(createdBy: 'u2'),
+        userId: 'u1',
+        isAdmin: true,
+      ),
+      isTrue,
+    );
+    expect(canReopenTask(task: open, userId: 'u1', isAdmin: true), isFalse);
+  });
+
+  test('isTaskOverdue só conta tarefas abertas com o dia já passado', () {
+    final now = DateTime(2026, 12, 4, 9);
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 3, 20)),
+        now,
+      ),
+      isTrue,
+    );
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+        now,
+      ),
+      isFalse,
+    );
+    expect(
+      isTaskOverdue(
+        _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
+        now,
+      ),
+      isFalse,
+    );
+    expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
+  });
+
+  test('supplyFromRow e payloads de materiais', () {
+    final supply = supplyFromRow({
+      'id': 'm1',
+      'task_id': 't1',
+      'space_id': 's1',
+      'name': 'Detergente',
+      'quantity': '1.50',
+      'unit': 'L',
+      'is_missing': true,
+      'created_at': '2026-11-01T10:00:00Z',
+    });
+    expect(supply.taskId, 't1');
+    expect(supply.name, 'Detergente');
+    expect(supply.quantity, 1.5);
+    expect(supply.unit, 'L');
+    expect(supply.isMissing, isTrue);
+    expect(isSupplyNameValid('  '), isFalse);
+    expect(isSupplyNameValid('a'), isTrue);
+    expect(isSupplyNameValid('x' * 80), isTrue);
+    expect(isSupplyNameValid('x' * 81), isFalse);
+    expect(createSupplyPayload(taskId: 't1', spaceId: 's', name: '  Leite  '), {
+      'task_id': 't1',
+      'space_id': 's',
+      'name': 'Leite',
+      'is_missing': true,
+    });
+    expect(
+      createSupplyPayload(
+        taskId: 't1',
+        spaceId: 's',
+        name: 'Leite',
+        isMissing: false,
+      ),
+      {'task_id': 't1', 'space_id': 's', 'name': 'Leite', 'is_missing': false},
+    );
+    expect(setSupplyMissingPayload(isMissing: false), {'is_missing': false});
   });
 }

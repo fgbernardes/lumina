@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_invites_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space.dart';
 
@@ -25,9 +26,22 @@ class SpacesScreen extends ConsumerWidget {
     GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
   }
 
+  Future<void> _accept(BuildContext context, WidgetRef ref) async {
+    final id = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _AcceptInviteDialog(),
+    );
+    if (id == null || !context.mounted) return;
+    ref.invalidate(mySpacesProvider);
+    ref.read(currentSpaceProvider.notifier).select(id);
+    GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
+  }
+
   Future<void> _create(BuildContext context, WidgetRef ref) async {
     final id = await showDialog<String>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => const CreateSpaceDialog(),
     );
     if (id == null || !context.mounted) return;
@@ -44,6 +58,12 @@ class SpacesScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(t.navSpaces),
         actions: [
+          IconButton(
+            key: const Key('space-accept-invite'),
+            tooltip: t.spacesAcceptInvite,
+            icon: const Icon(Icons.mail_outline),
+            onPressed: () => _accept(context, ref),
+          ),
           IconButton(
             tooltip: t.signOut,
             icon: const Icon(Icons.logout),
@@ -170,54 +190,155 @@ class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.spaceCreateTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const Key('space-name'),
-              controller: _name,
-              autofocus: true,
-              decoration: InputDecoration(labelText: t.spaceName),
-              validator: (v) {
-                final n = (v ?? '').trim().length;
-                return (n < 1 || n > 80) ? t.spaceNameInvalid : null;
-              },
-            ),
-            DropdownButtonFormField<SpaceKind>(
-              initialValue: _kind,
-              decoration: InputDecoration(labelText: t.spaceKind),
-              items: [
-                for (final k in SpaceKind.values)
-                  DropdownMenuItem(value: k, child: Text(spaceKindLabel(t, k))),
-              ],
-              onChanged: _busy ? null : (k) => setState(() => _kind = k!),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.spaceCreateTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('space-name'),
+                controller: _name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: t.spaceName),
+                validator: (v) {
+                  final n = (v ?? '').trim().length;
+                  return (n < 1 || n > 80) ? t.spaceNameInvalid : null;
+                },
               ),
-          ],
+              DropdownButtonFormField<SpaceKind>(
+                initialValue: _kind,
+                decoration: InputDecoration(labelText: t.spaceKind),
+                items: [
+                  for (final k in SpaceKind.values)
+                    DropdownMenuItem(
+                      value: k,
+                      child: Text(spaceKindLabel(t, k)),
+                    ),
+                ],
+                onChanged: _busy ? null : (k) => setState(() => _kind = k!),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('space-create-submit'),
+            onPressed: _busy ? null : _submit,
+            child: Text(t.create),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
+    );
+  }
+}
+
+class _AcceptInviteDialog extends ConsumerStatefulWidget {
+  const _AcceptInviteDialog();
+
+  @override
+  ConsumerState<_AcceptInviteDialog> createState() =>
+      _AcceptInviteDialogState();
+}
+
+class _AcceptInviteDialogState extends ConsumerState<_AcceptInviteDialog> {
+  final _form = GlobalKey<FormState>();
+  final _token = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final t = AppLocalizations.of(context);
+    setState(() => _error = null);
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      final id = await ref
+          .read(spaceInvitesRepositoryProvider)
+          .accept(_token.text);
+      if (mounted) Navigator.of(context).pop(id);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = t.spacesAcceptInviteError;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.spacesAcceptInviteTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('space-accept-token'),
+                controller: _token,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: t.spacesAcceptInviteToken,
+                ),
+                validator: (v) => isInviteTokenValid(v ?? '')
+                    ? null
+                    : t.spacesAcceptInviteInvalid,
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _error!,
+                    key: const Key('space-accept-error'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-        FilledButton(
-          key: const Key('space-create-submit'),
-          onPressed: _busy ? null : _submit,
-          child: Text(t.create),
-        ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('space-accept-submit'),
+            onPressed: _busy ? null : _submit,
+            child: Text(t.spacesAcceptInviteTitle),
+          ),
+        ],
+      ),
     );
   }
 }

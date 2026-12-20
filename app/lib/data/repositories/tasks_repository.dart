@@ -2,14 +2,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/task_supply.dart';
 
 /// Tarefas do espaço: tabela `tasks` (0003) mais as RPCs que já existiam.
 abstract class TasksRepository {
   Future<List<Task>> listForSpace(String spaceId);
-  Future<Task> create({required String spaceId, required String title});
+  Future<Task> create({
+    required String spaceId,
+    required String title,
+    String? zoneId,
+    DateTime? dueAt,
+  });
+  Future<void> updateDetails(String taskId, {String? zoneId, DateTime? dueAt});
   Future<void> markDone(String taskId);
+  Future<void> reopen(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
+  Future<List<TaskSupply>> listSupplies(String taskId);
+  Future<TaskSupply> addSupply({
+    required String taskId,
+    required String spaceId,
+    required String name,
+    bool isMissing = true,
+  });
+  Future<void> setSupplyMissing(String supplyId, {required bool isMissing});
 }
 
 class SupabaseTasksRepository implements TasksRepository {
@@ -17,7 +33,8 @@ class SupabaseTasksRepository implements TasksRepository {
   final SupabaseClient _client;
 
   static const _columns =
-      'id, space_id, title, status, created_at, completed_at';
+      'id, space_id, title, status, points, created_at, completed_at, '
+      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id';
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -29,18 +46,44 @@ class SupabaseTasksRepository implements TasksRepository {
   }
 
   @override
-  Future<Task> create({required String spaceId, required String title}) async {
+  Future<Task> create({
+    required String spaceId,
+    required String title,
+    String? zoneId,
+    DateTime? dueAt,
+  }) async {
     final row = await _client
         .from('tasks')
-        .insert(createTaskPayload(spaceId: spaceId, title: title))
+        .insert(
+          createTaskPayload(
+            spaceId: spaceId,
+            title: title,
+            zoneId: zoneId,
+            dueAt: dueAt,
+          ),
+        )
         .select(_columns)
         .single();
     return taskFromRow(row);
   }
 
   @override
+  Future<void> updateDetails(
+    String taskId, {
+    String? zoneId,
+    DateTime? dueAt,
+  }) => _client
+      .from('tasks')
+      .update(updateTaskDetailsPayload(zoneId: zoneId, dueAt: dueAt))
+      .eq('id', taskId);
+
+  @override
   Future<void> markDone(String taskId) =>
       _client.from('tasks').update(markDonePayload()).eq('id', taskId);
+
+  @override
+  Future<void> reopen(String taskId) =>
+      _client.from('tasks').update(reopenPayload()).eq('id', taskId);
 
   @override
   Future<void> verifyTask(String taskId) =>
@@ -49,6 +92,48 @@ class SupabaseTasksRepository implements TasksRepository {
   @override
   Future<void> setMyRanking(String spaceId, {required bool show}) => _client
       .rpc('set_my_ranking', params: setMyRankingParams(spaceId, show: show));
+
+  static const _supplyColumns =
+      'id, task_id, space_id, name, quantity, unit, is_missing, created_at';
+
+  @override
+  Future<List<TaskSupply>> listSupplies(String taskId) async {
+    final rows = await _client
+        .from('task_supplies')
+        .select(_supplyColumns)
+        .eq('task_id', taskId)
+        .order('created_at');
+    return [for (final row in rows) supplyFromRow(row)];
+  }
+
+  @override
+  Future<TaskSupply> addSupply({
+    required String taskId,
+    required String spaceId,
+    required String name,
+    bool isMissing = true,
+  }) async {
+    final row = await _client
+        .from('task_supplies')
+        .insert(
+          createSupplyPayload(
+            taskId: taskId,
+            spaceId: spaceId,
+            name: name,
+            isMissing: isMissing,
+          ),
+        )
+        .select(_supplyColumns)
+        .single();
+    return supplyFromRow(row);
+  }
+
+  @override
+  Future<void> setSupplyMissing(String supplyId, {required bool isMissing}) =>
+      _client
+          .from('task_supplies')
+          .update(setSupplyMissingPayload(isMissing: isMissing))
+          .eq('id', supplyId);
 }
 
 /// Título aceite pela check da tabela (1 a 120 depois do trim).
@@ -66,6 +151,17 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
   completedAt: row['completed_at'] == null
       ? null
       : DateTime.parse(row['completed_at'] as String),
+  zoneId: row['zone_id'] as String?,
+  dueAt: row['due_at'] == null
+      ? null
+      : DateTime.parse(row['due_at'] as String).toLocal(),
+  points: (row['points'] as num?)?.toInt() ?? 10,
+  executedBy: row['executed_by'] as String?,
+  verifiedAt: row['verified_at'] == null
+      ? null
+      : DateTime.parse(row['verified_at'] as String).toLocal(),
+  createdBy: row['created_by'] as String?,
+  assigneeId: row['assignee_id'] as String?,
 );
 
 /// Por fazer (todo, depois in_progress, `created_at` asc), feitas
@@ -100,11 +196,67 @@ int _rank(TaskStatus status) => switch (status) {
 Map<String, dynamic> createTaskPayload({
   required String spaceId,
   required String title,
-}) => {'space_id': spaceId, 'title': title.trim()};
+  String? zoneId,
+  DateTime? dueAt,
+}) => {
+  'space_id': spaceId,
+  'title': title.trim(),
+  'zone_id': ?zoneId,
+  'due_at': ?dueAt?.toUtc().toIso8601String(),
+};
+
+Map<String, dynamic> updateTaskDetailsPayload({
+  String? zoneId,
+  DateTime? dueAt,
+}) => {'zone_id': zoneId, 'due_at': dueAt?.toUtc().toIso8601String()};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
+
+/// Volta a `todo`. O trigger `reset_verification` estorna os pontos se
+/// a tarefa já estava confirmada e limpa `verified_at`; desde a 0014 o
+/// `validate_task` limpa sempre `executed_by` ao sair de `done`, por isso
+/// quem voltar a concluir fica como executor.
+Map<String, dynamic> reopenPayload() => {'status': 'todo'};
 
 Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};
 
 Map<String, dynamic> setMyRankingParams(String spaceId, {required bool show}) =>
     {'p_space': spaceId, 'p_show': show};
+
+/// Nome aceite pela check da tabela (1 a 80 depois do trim).
+bool isSupplyNameValid(String raw) {
+  final n = raw.trim().length;
+  return n >= 1 && n <= 80;
+}
+
+num supplyQuantityFrom(Object? value) {
+  if (value is num) return value;
+  return num.parse(value! as String);
+}
+
+TaskSupply supplyFromRow(Map<String, dynamic> row) => TaskSupply(
+  id: row['id'] as String,
+  taskId: row['task_id'] as String,
+  spaceId: row['space_id'] as String,
+  name: row['name'] as String,
+  isMissing: row['is_missing'] as bool,
+  createdAt: DateTime.parse(row['created_at'] as String),
+  quantity: supplyQuantityFrom(row['quantity']),
+  unit: row['unit'] as String?,
+);
+
+Map<String, dynamic> createSupplyPayload({
+  required String taskId,
+  required String spaceId,
+  required String name,
+  bool isMissing = true,
+}) => {
+  'task_id': taskId,
+  'space_id': spaceId,
+  'name': name.trim(),
+  'is_missing': isMissing,
+};
+
+Map<String, dynamic> setSupplyMissingPayload({required bool isMissing}) => {
+  'is_missing': isMissing,
+};
