@@ -11,6 +11,7 @@
 - Lacunas sem item, agora na fila: B1 (decisão 28), B3 e A3 b no R-01 g; A1 b (`space_id` de compras) no R-01 h. Mapa completo em «Achados das auditorias do Claude ainda sem item próprio».
 - **Acertos, resolvido a 20/12/2026:** no chat do projeto, a 13/12, o Filipe tinha escolhido «acerto pendente com confirmação de quem recebe»; a 20/12 confirmou que vale a decisão 16 (só quem recebe, ou um admin, regista), já feita na 0015. Nada a mudar.
 - **Decisão 29 (20/12/2026, 19:01):** posse do espaço quando o owner sai ou apaga a conta. Fecha a pendente 27 e desbloqueia a parte de apagar a conta do R-01 f. Para isso é preciso guardar quem adicionou cada membro e fazer o R-56 antes do R-19. Pendente 30 decidida a 20/12: se não restar ninguém adicionado pelo owner, a posse passa ao membro mais antigo; sem ninguém, o espaço é apagado.
+- **Pendentes 23 e 24 (20/12/2026, 19:05), ambas opção A:** o R-01 f faz já `spaces_delete` só do owner; a fusão no `main` é antecipada e fica com o Filipe. Depois da fusão, a rotina parte do `main` (atualizar esta secção «Ramo de topo» nessa altura).
 - Migrações propostas pelo Claude a 13/12 (`0011_security_fixes_lote1` a `0013_security_fixes_lote3`, na pasta do projeto) **não entram no repo**: colidem com as 0011 a 0017 que já estão na cadeia. Ficam só como referência para os itens acima.
 
 ## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)

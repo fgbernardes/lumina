@@ -95,7 +95,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 
 ### 10. Fusão no main (feita pelo Filipe)
 
-- [ ] **Fusão no main** · sem ramo da rotina · Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12). O ramo `feat/shopping` foi apagado do GitHub a 14/12/2026, depois de se confirmar que foi substituído pelo `feat/shopping-list`, com cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (decisão 22). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
+- [ ] **Fusão no main** · sem ramo da rotina · **Antecipada pela pendente 24 (opção A, 20/12/2026): o Filipe funde já, sem esperar pelo R-02.** Logo a seguir ao R-02, fundir a cadeia de ramos no `main`, incluindo o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping` (decisão 11, 13/12). O ramo `feat/shopping` foi apagado do GitHub a 14/12/2026, depois de se confirmar que foi substituído pelo `feat/shopping-list`, com cópia de segurança em `/workspace/lumina-work/backups/feat-shopping-5ed3e4b.bundle` (decisão 22). A fusão é feita pelo Filipe. A rotina só deixa este item, não faz merge nem PR, e quando chegar aqui regista-o no STATUS e passa ao seguinte. O último commit do ramo `infra` retirou o `database-tests.yml`, por isso a preocupação com dois CI de base de dados já não se aplica.
 
 ### 11. Produção, autenticação, privacidade e termos
 
@@ -210,8 +210,8 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 12. **Direção visual.** Rever as capturas da base visual (tokens, planta de cima e isométrica, barras, Luma) antes de se aplicar o estilo a todos os ecrãs (`visual-apply-core` e `visual-apply-more`), e confirmar que a paleta e o tom da Luma estão certos.
 13. **Notificações e tempo real.** Fora de âmbito na Fase 1 (requisitos, secção 6). Confirmar que a versão final não os inclui.
 
-23. **M1, apagar o espaço no R-01 f** (revisão do Claude de 15/12). Opção A: a `spaces_delete` passa a exigir o owner já no R-01 f; opção B: fazer o R-01 k (ou só o S3) antes do R-01 f. Por defeito o R-01 f segue a opção A, que só antecipa a decisão 18; o Filipe pode mudar.
-24. **M2, fusão no main e limite de ramos** (revisão do Claude de 15/12). A v3 de 13/12 (decisão 4) manda fundir já e fixa um limite de 15 ramos; a decisão 11 confirmada no chat põe a fusão a seguir ao R-02. Opção A: o Filipe funde agora (até ao `f71f08e` ou ao novo topo) e a rotina passa a partir do `main`; opção B: fica a seguir ao R-02 e o limite de 15 ramos deixa de valer (ou muda). Até lá, vale a decisão 11. Fusões são só com o Filipe.
+23. ~~**M1, apagar o espaço no R-01 f.**~~ Decidida pelo Filipe a 20/12/2026: opção A, a `spaces_delete` passa a exigir o owner já no R-01 f.
+24. ~~**M2, fusão no main.**~~ Decidida pelo Filipe a 20/12/2026: opção A, fundir já. O Filipe funde a cadeia no `main` até ao topo atual (com o `infra/github-pro-2026-12-12`, sem o `feat/shopping`); depois da fusão a rotina passa a partir do `main`. Até ele fundir, a rotina continua a partir do ramo de topo do STATUS. O limite de 15 ramos ficou sem resposta.
 25. **B4, quem escreve a política de privacidade (R-55).** A v3 (decisão 13) diz que é o Grok e que a rotina só liga o ecrã; não foi confirmado no chat. Até o Filipe confirmar, o R-55 fica como está.
 26. **B5, R-52 e a loja Android.** A v3 (decisão 11) diz «sem Google Play por agora» e manda marcar o R-52 como bloqueado; liga-se à decisão pendente 7. Só muda com o OK do Filipe.
 
