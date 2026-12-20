@@ -211,7 +211,7 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 13. **Notificações e tempo real.** Fora de âmbito na Fase 1 (requisitos, secção 6). Confirmar que a versão final não os inclui.
 
 23. ~~**M1, apagar o espaço no R-01 f.**~~ Decidida pelo Filipe a 20/12/2026: opção A, a `spaces_delete` passa a exigir o owner já no R-01 f.
-24. ~~**M2, fusão no main.**~~ Decidida pelo Filipe a 20/12/2026: opção A, fundir já. O Filipe funde a cadeia no `main` até ao topo atual (com o `infra/github-pro-2026-12-12`, sem o `feat/shopping`); depois da fusão a rotina passa a partir do `main`. Até ele fundir, a rotina continua a partir do ramo de topo do STATUS. O limite de 15 ramos ficou sem resposta.
+24. ~~**M2, fusão no main.**~~ Decidida pelo Filipe a 20/12/2026: opção A, fundir já. O Filipe funde a cadeia no `main` até ao topo atual (com o `infra/github-pro-2026-12-12`, sem o `feat/shopping`); depois da fusão a rotina passa a partir do `main`. Até ele fundir, a rotina continua a partir do ramo de topo do STATUS. Limite de ramos (Filipe, 20/12/2026, 19:06): passa de 15 para 30.
 25. **B4, quem escreve a política de privacidade (R-55).** A v3 (decisão 13) diz que é o Grok e que a rotina só liga o ecrã; não foi confirmado no chat. Até o Filipe confirmar, o R-55 fica como está.
 26. **B5, R-52 e a loja Android.** A v3 (decisão 11) diz «sem Google Play por agora» e manda marcar o R-52 como bloqueado; liga-se à decisão pendente 7. Só muda com o OK do Filipe.
 
