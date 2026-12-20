@@ -1,9 +1,24 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-profile-columns`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`.
+- **Ramo de topo: `feat/fix-owner-guard`.** A rotina diária parte dele para criar o ramo do item seguinte e, ao acabar, atualiza esta linha para o ramo novo.
+- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/fix-owner-guard` (P1 da revisão do Claude de 16/12, posse do espaço)
+- Branch a partir de `feat/fix-profile-columns` (`f4eeb05`) a 20/12/2026. Correção alta que passou à frente do R-01 f.
+- **P1 (alta), confirmado e fechado.** Um admin convidado fazia-se owner com um update à própria linha, ou criava um convite com `relationship = 'owner'`. Com o R-01 f a dar o delete ao owner, apagava o espaço. Migração `0017_owner_guard.sql`: os convites deixam de poder ser owner (`invite_not_owner`) e o trigger `guard_owner` (sem SECURITY DEFINER, `search_path` fixo, sem EXECUTE para public, anon e authenticated) só deixa o próprio mexer ou remover a linha do owner e impede promover alguém a owner. Antecipa a parte do S3 (decisão 18) que estava no R-01 k.
+- pgTAP `0017_owner_guard.test.sql` (8 testes, nomes da revisão). Antes da migração falhavam o 1, 2, 3, 4, 6 e 8 (`/workspace/lumina-work/p1/pre-fix-tap.txt`); depois, local 302 de 302 em 17 ficheiros.
+- Lumina dev: sem espaços com mais de um owner nem convites owner antes de aplicar; migração `0017_owner_guard` aplicada; com rollback, 0017 8/8, 0016 16/16, 0001 20/20, 0009 12/12.
+- App sem mudanças (não usa `relationship`): dart format limpo, flutter analyze sem problemas, flutter test 167 verdes. Sem APK nem web novos (nada visível mudou).
+- Nota: o owner a apagar o espaço em cascata não é travado pelo `guard_owner` (a linha do owner é dele); o A1 continua no R-01 f.
+
+## Revisão do Claude de 16/12/2026 (vista a 20/12/2026)
+- «[CLAUDE] Lumina revisão 2026-12-16» (Caixa de Troca, sobre o `f4eeb05`). Confirma A3 e N4 fechados.
+  - **P1** (alta): confirmado com teste e fechado no `feat/fix-owner-guard`.
+  - **P2** (média, de desenho, só existe depois do R-01 f): se o owner apagar a conta ou sair, o espaço fica sem dono e ninguém o apaga. Não testável hoje. Decisão pendente 27 do ROADMAP.
+  - Sem falsos positivos.
+- «00 · Governação e Decisões» e «06 · Relatórios e Estado»: nada novo desde 14/12. Outro ficheiro novo: «[GROK] Lumina · Concorrentes 2026-12-16» (pesquisa; não muda a fila sem a folha de propostas e o OK do Filipe).
 
 ## Branch `feat/roadmap-decisoes` (incremento só de documentação, decisões do Filipe de 13/12 e 14/12/2026)
 - Branch a partir de `feat/fix-reopen-executor` (`769bccb`). Pedido do Filipe no chat a 14/12/2026. Só muda `docs/ROADMAP.md`, `docs/STATUS.md` e `docs/estrutura.md`; sem código, sem migrações e sem alterações no Supabase.
@@ -438,6 +453,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Nota do Claude: o ramo `infra/github-pro-2026-12-12` traz outro workflow de base de dados (`database-tests.yml`); ao fundir a cadeia pode haver dois CI de BD. Fica para a decisão 11.
 
 ## Decisões à espera do Filipe
+- Revisto a 20/12/2026 no ramo `feat/fix-owner-guard`: P2 (pendente 27), quando o owner apaga a conta ou sai, a posse passa para o admin mais antigo (A, recomendada pelo Claude) ou fica bloqueado até a passar (B, puxa o R-56). O R-01 f é o próximo; a parte de apagar o espaço pode avançar, a de apagar a conta espera pela 27. Continuam as pendentes 23 a 26.
 - Revisto a 16/12/2026 no ramo `feat/fix-profile-columns`: nenhuma decisão nova na «00». Da revisão do Claude de 15/12 ficam quatro perguntas (pendentes 23 a 26 do ROADMAP): M1, se a `spaces_delete` passa a exigir o owner já no R-01 f (por defeito sim, opção A, só antecipa a decisão 18); M2, fundir já e limite de 15 ramos ou manter a fusão a seguir ao R-02; B4, se a política de privacidade (R-55) é escrita pelo Grok; B5, se o R-52 fica bloqueado por não haver Google Play. Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
