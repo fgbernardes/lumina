@@ -1,14 +1,481 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
-import '../../shared/widgets/placeholder_screen.dart';
+import '../../core/router/app_router.dart';
+import '../../data/repositories/luma_repository.dart';
+import '../../data/repositories/providers.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/luma.dart';
+import '../../domain/models/space_member.dart';
+import 'luma_rule_form.dart';
 
-class LumaScreen extends StatelessWidget {
+/// Propostas e regras da Luma. Só um admin pede, aprova e gere regras.
+class LumaScreen extends ConsumerWidget {
   const LumaScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => PlaceholderScreen(
-    title: AppLocalizations.of(context).navLuma,
-    icon: Icons.auto_awesome,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final spaceId = ref.watch(currentSpaceProvider);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    if (spaceId == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t.navLuma)),
+        body: _Message(
+          text: t.dashNoSpace,
+          action: t.dashChooseSpace,
+          onAction: toSpaces,
+        ),
+      );
+    }
+    final membersValue = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    return membersValue.when(
+      loading: () => Scaffold(
+        appBar: AppBar(title: Text(t.navLuma)),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => Scaffold(
+        appBar: AppBar(title: Text(t.navLuma)),
+        body: _Message(
+          text: t.lumaLoadError,
+          action: t.retry,
+          onAction: () => ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
+        ),
+      ),
+      data: (members) {
+        final isAdmin = members.any(
+          (m) => m.userId == myId && m.role == SpaceRole.admin,
+        );
+        if (!isAdmin) {
+          return Scaffold(
+            appBar: AppBar(title: Text(t.navLuma)),
+            body: _Message(
+              text: t.lumaAdminOnly,
+              key: const Key('luma-admin-only'),
+            ),
+          );
+        }
+        return DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(t.navLuma),
+              actions: [
+                IconButton(
+                  key: const Key('luma-add-rule'),
+                  tooltip: t.lumaAddRule,
+                  icon: const Icon(Icons.add),
+                  onPressed: () => showLumaRuleForm(
+                    context,
+                    ref,
+                    spaceId: spaceId,
+                    members: members,
+                  ),
+                ),
+              ],
+              bottom: TabBar(
+                tabs: [
+                  Tab(text: t.lumaTabProposals),
+                  Tab(text: t.lumaTabRules),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              children: [
+                _ProposalsTab(spaceId: spaceId, members: members),
+                _RulesTab(spaceId: spaceId, members: members),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ProposalsTab extends ConsumerStatefulWidget {
+  const _ProposalsTab({required this.spaceId, required this.members});
+  final String spaceId;
+  final List<SpaceMember> members;
+
+  @override
+  ConsumerState<_ProposalsTab> createState() => _ProposalsTabState();
+}
+
+class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
+  late DateTime _start;
+  late DateTime _end;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final today = DateTime.now();
+    _start = DateTime(today.year, today.month, today.day);
+    _end = _start.add(const Duration(days: 6));
+  }
+
+  Future<void> _pick({required bool start}) async {
+    final now = DateTime.now();
+    final initial = start ? _start : _end;
+    final picked = await showDatePicker(
+      context: context,
+      locale: const Locale('pt', 'PT'),
+      initialDate: initial,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (start) {
+        _start = DateTime(picked.year, picked.month, picked.day);
+      } else {
+        _end = DateTime(picked.year, picked.month, picked.day);
+      }
+    });
+  }
+
+  Future<void> _propose() async {
+    final t = AppLocalizations.of(context);
+    if (!isProposalPeriodValid(_start, _end)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.lumaPeriodInvalid)));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(lumaStoreProvider)
+          .propose(spaceId: widget.spaceId, start: _start, end: _end);
+      ref.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.lumaProposeError)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _review({
+    required LumaProposal proposal,
+    required bool approve,
+  }) async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(approve ? t.lumaApproveConfirm : t.lumaRejectConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.lumaCancel),
+          ),
+          TextButton(
+            key: Key(
+              approve
+                  ? 'luma-approve-ok-${proposal.id}'
+                  : 'luma-reject-ok-${proposal.id}',
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(approve ? t.lumaApprove : t.lumaReject),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final store = ref.read(lumaStoreProvider);
+      if (approve) {
+        final created = await store.approve(proposal.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.lumaApproved(created))));
+      } else {
+        await store.reject(proposal.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.lumaRejected)));
+      }
+      ref.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(approve ? t.lumaApproveError : t.lumaRejectError),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _nameOf(String userId) {
+    for (final m in widget.members) {
+      if (m.userId == userId) return m.displayName;
+    }
+    return AppLocalizations.of(context).dashUnknownMember;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final p = lumaProposalsForSpaceProvider(widget.spaceId);
+    final value = ref.watch(p);
+    return Column(
+      children: [
+        ListTile(
+          key: const Key('luma-start'),
+          title: Text(t.lumaPeriodStart),
+          subtitle: Text(formatDay(_start)),
+          onTap: _busy ? null : () => _pick(start: true),
+        ),
+        ListTile(
+          key: const Key('luma-end'),
+          title: Text(t.lumaPeriodEnd),
+          subtitle: Text(formatDay(_end)),
+          onTap: _busy ? null : () => _pick(start: false),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: FilledButton(
+            key: const Key('luma-propose'),
+            onPressed: _busy ? null : _propose,
+            child: Text(t.lumaPropose),
+          ),
+        ),
+        Expanded(
+          child: value.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => _Message(
+              text: t.lumaLoadError,
+              action: t.retry,
+              onAction: () => ref.invalidate(p),
+            ),
+            data: (proposals) {
+              if (proposals.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      t.lumaEmpty,
+                      key: const Key('luma-empty'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+                child: ListView.builder(
+                  itemCount: proposals.length,
+                  itemBuilder: (context, i) {
+                    final proposal = proposals[i];
+                    return _ProposalCard(
+                      proposal: proposal,
+                      busy: _busy,
+                      nameOf: _nameOf,
+                      onApprove: () =>
+                          _review(proposal: proposal, approve: true),
+                      onReject: () =>
+                          _review(proposal: proposal, approve: false),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProposalCard extends StatelessWidget {
+  const _ProposalCard({
+    required this.proposal,
+    required this.busy,
+    required this.nameOf,
+    required this.onApprove,
+    required this.onReject,
+  });
+
+  final LumaProposal proposal;
+  final bool busy;
+  final String Function(String userId) nameOf;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Card(
+      key: Key('luma-proposal-${proposal.id}'),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              title: Text(
+                proposalPeriodLine(t, proposal.periodStart, proposal.periodEnd),
+              ),
+              subtitle: Text(proposalStatusLabel(t, proposal.status)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            if (proposal.items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(t.lumaNoItems),
+              )
+            else
+              for (final item in proposal.items)
+                ListTile(
+                  key: Key('luma-item-${item.id}'),
+                  dense: true,
+                  title: Text(
+                    proposalItemLine(
+                      t,
+                      item: item,
+                      assigneeName: nameOf(item.assigneeId),
+                    ),
+                  ),
+                ),
+            if (proposal.isPending)
+              OverflowBar(
+                children: [
+                  TextButton(
+                    key: Key('luma-reject-${proposal.id}'),
+                    onPressed: busy ? null : onReject,
+                    child: Text(t.lumaReject),
+                  ),
+                  FilledButton(
+                    key: Key('luma-approve-${proposal.id}'),
+                    onPressed: busy ? null : onApprove,
+                    child: Text(t.lumaApprove),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RulesTab extends ConsumerWidget {
+  const _RulesTab({required this.spaceId, required this.members});
+  final String spaceId;
+  final List<SpaceMember> members;
+
+  String _nameOf(AppLocalizations t, String? userId) {
+    if (userId == null) return t.dashUnknownMember;
+    for (final m in members) {
+      if (m.userId == userId) return m.displayName;
+    }
+    return t.dashUnknownMember;
+  }
+
+  String _subtitle(AppLocalizations t, TaskRule rule, String? zoneName) {
+    final parts = <String>[
+      recurrenceLabel(t, rule.recurrence),
+      if (rule.recurrence == Recurrence.weekly && rule.weekday != null)
+        weekdayLabel(t, rule.weekday!),
+      assignmentModeLabel(t, rule.mode),
+      if (rule.mode == AssignmentMode.fixed) _nameOf(t, rule.fixedUserId),
+      if (rule.mode == AssignmentMode.rotation)
+        rule.membersInOrder.map((m) => _nameOf(t, m.userId)).join(', '),
+      if (zoneName != null && zoneName.isNotEmpty) zoneName,
+      if (!rule.active) t.lumaRuleInactive,
+    ];
+    return parts.where((s) => s.isNotEmpty).join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final p = lumaRulesForSpaceProvider(spaceId);
+    final value = ref.watch(p);
+    final zones = ref.watch(zonesForSpaceProvider(spaceId)).value ?? const [];
+    return value.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => _Message(
+        text: t.lumaRulesLoadError,
+        action: t.retry,
+        onAction: () => ref.invalidate(p),
+      ),
+      data: (rules) {
+        if (rules.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                t.lumaRulesEmpty,
+                key: const Key('luma-rules-empty'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+          child: ListView.builder(
+            itemCount: rules.length,
+            itemBuilder: (context, i) {
+              final rule = rules[i];
+              String? zoneName;
+              for (final z in zones) {
+                if (z.id == rule.zoneId) {
+                  zoneName = zoneLabel(t, z.name);
+                  break;
+                }
+              }
+              return ListTile(
+                key: Key('luma-rule-${rule.id}'),
+                title: Text(rule.title),
+                subtitle: Text(_subtitle(t, rule, zoneName)),
+                onTap: () => showLumaRuleForm(
+                  context,
+                  ref,
+                  spaceId: spaceId,
+                  members: members,
+                  rule: rule,
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.text, this.action, this.onAction, super.key});
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          if (action != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onAction, child: Text(action!)),
+          ],
+        ],
+      ),
+    ),
   );
 }

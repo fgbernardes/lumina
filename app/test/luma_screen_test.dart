@@ -1,0 +1,232 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/i18n/formatters.dart';
+import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/luma.dart';
+import 'package:lumina/domain/models/space_member.dart';
+import 'package:lumina/features/luma/luma_screen.dart';
+
+import 'fakes.dart';
+
+final _members = [
+  const SpaceMember(userId: 'u1', role: SpaceRole.admin, displayName: 'Filipe'),
+  const SpaceMember(userId: 'u2', role: SpaceRole.member, displayName: 'Ana'),
+];
+
+final _pending = LumaProposal(
+  id: 'p1',
+  spaceId: 's1',
+  periodStart: DateTime(2026, 11, 30),
+  periodEnd: DateTime(2026, 12, 6),
+  status: ProposalStatus.pending,
+  createdAt: DateTime(2026, 11, 29, 10),
+  items: [
+    LumaProposalItem(
+      id: 'i1',
+      proposalId: 'p1',
+      ruleId: 'r1',
+      ruleTitle: 'Regar',
+      assigneeId: 'u2',
+      dueAt: DateTime(2026, 11, 30, 20),
+      reason: 'rotação',
+    ),
+  ],
+);
+
+final _weeklyRule = TaskRule(
+  id: 'r1',
+  spaceId: 's1',
+  title: 'Regar',
+  points: 10,
+  recurrence: Recurrence.weekly,
+  weekday: 1,
+  mode: AssignmentMode.rotation,
+  rotationIndex: 0,
+  active: true,
+  createdAt: DateTime(2026, 11, 1),
+  members: const [
+    TaskRuleMember(userId: 'u1', position: 0),
+    TaskRuleMember(userId: 'u2', position: 1),
+  ],
+);
+
+Future<void> _pump(
+  WidgetTester tester, {
+  FakeLumaStore? luma,
+  FakeSpaceMembers? members,
+  bool signedIn = true,
+  SpaceRole myRole = SpaceRole.admin,
+  String? space = 's1',
+}) async {
+  var list = members ?? FakeSpaceMembers(_members);
+  if (myRole != SpaceRole.admin && members == null) {
+    list = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.member,
+        displayName: 'Filipe',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Ana',
+      ),
+    ]);
+  }
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    scoped(
+      localized(child: const LumaScreen()),
+      auth: FakeAuth(signedIn: signedIn),
+      members: list,
+      luma: luma ?? FakeLumaStore(),
+    ),
+  );
+  if (space != null) {
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(LumaScreen)),
+    );
+    await c.read(currentSpaceProvider.notifier).select(space);
+  }
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('sem espaço pede para escolher um', (tester) async {
+    await _pump(tester, space: null);
+    expect(find.text('Ainda não escolheste um espaço.'), findsOneWidget);
+    expect(find.byKey(const Key('luma-propose')), findsNothing);
+  });
+
+  testWidgets('membro comum não pede nem revê propostas', (tester) async {
+    await _pump(
+      tester,
+      myRole: SpaceRole.member,
+      luma: FakeLumaStore(proposals: [_pending]),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('luma-admin-only')), findsOneWidget);
+    expect(find.byKey(const Key('luma-propose')), findsNothing);
+    expect(find.byKey(const Key('luma-proposal-p1')), findsNothing);
+  });
+
+  testWidgets('admin vê a lista vazia e pede uma proposta', (tester) async {
+    final luma = FakeLumaStore();
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    expect(find.byKey(const Key('luma-empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('luma-propose')));
+    await tester.pump();
+    await tester.pump();
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day);
+    final end = start.add(const Duration(days: 6));
+    expect(
+      luma.calls,
+      contains('propose:s1:${formatIsoDate(start)}:${formatIsoDate(end)}'),
+    );
+    expect(find.byKey(const Key('luma-empty')), findsNothing);
+    expect(
+      find.byKey(Key('luma-proposal-${luma.proposals.single.id}')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('lista itens e permite aprovar', (tester) async {
+    final luma = FakeLumaStore(proposals: [_pending]);
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    expect(find.byKey(const Key('luma-proposal-p1')), findsOneWidget);
+    expect(find.byKey(const Key('luma-item-i1')), findsOneWidget);
+    expect(find.textContaining('Regar'), findsOneWidget);
+    expect(find.textContaining('Ana'), findsOneWidget);
+    expect(find.text('Pendente'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('luma-approve-p1')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('luma-approve-ok-p1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('luma-approve-ok-p1')));
+    await tester.pump();
+    await tester.pump();
+    expect(luma.calls, contains('approve:p1'));
+    expect(find.text('Aprovada'), findsOneWidget);
+    expect(
+      find.text('A proposta foi aprovada. Foi criada 1 tarefa.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('rejeita uma proposta pendente', (tester) async {
+    final luma = FakeLumaStore(proposals: [_pending]);
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('luma-reject-p1')));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('luma-reject-ok-p1')));
+    await tester.pump();
+    await tester.pump();
+    expect(luma.calls, contains('reject:p1'));
+    expect(find.text('Rejeitada'), findsOneWidget);
+    expect(find.text('A proposta foi rejeitada.'), findsOneWidget);
+  });
+
+  testWidgets('erro ao carregar e tentar outra vez', (tester) async {
+    final luma = FakeLumaStore(proposals: [_pending]);
+    luma.listError = StateError('net');
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    expect(find.text('Não deu para carregar as propostas.'), findsOneWidget);
+    luma.listError = null;
+    await tester.tap(find.text('Tentar outra vez'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('luma-proposal-p1')), findsOneWidget);
+  });
+
+  testWidgets('lista regras e cria uma com rotação', (tester) async {
+    final luma = FakeLumaStore(rules: [_weeklyRule]);
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    await tester.tap(find.text('Regras'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('luma-rule-r1')), findsOneWidget);
+    expect(find.text('Regar'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('luma-add-rule')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('luma-rule-title')), 'Loiça');
+    await tester.tap(find.byKey(const Key('luma-rule-save')));
+    await tester.pump();
+    expect(find.byKey(const Key('luma-rule-issue')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('luma-rule-rot-u1')));
+    await tester.tap(find.byKey(const Key('luma-rule-rot-u2')));
+    await tester.tap(find.byKey(const Key('luma-rule-save')));
+    await tester.pumpAndSettle();
+    expect(luma.calls, contains('create-rule:Loiça'));
+    expect(find.byKey(Key('luma-rule-${luma.rules.last.id}')), findsOneWidget);
+    expect(find.text('Loiça'), findsOneWidget);
+  });
+
+  testWidgets('edita uma regra existente', (tester) async {
+    final luma = FakeLumaStore(rules: [_weeklyRule]);
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    await tester.tap(find.text('Regras'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('luma-rule-r1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('luma-rule-title')),
+      'Regar plantas',
+    );
+    await tester.tap(find.byKey(const Key('luma-rule-save')));
+    await tester.pumpAndSettle();
+    expect(luma.calls, contains('update-rule:r1'));
+    expect(find.text('Regar plantas'), findsOneWidget);
+  });
+}

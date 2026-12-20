@@ -1,6 +1,124 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/i18n/formatters.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/settlement.dart';
 import '../supabase_client.dart';
+
+/// Lista, cria e lê o saldo das despesas do espaço.
+abstract class ExpenseStore {
+  Future<List<Expense>> listForSpace(String spaceId);
+  Future<String> createExpense({
+    required String spaceId,
+    required String title,
+    required int amountCents,
+    required String paidBy,
+    required SplitMethod split,
+    required List<ExpenseParticipant> participants,
+    DateTime? spentAt,
+    String? shoppingItemId,
+    String? taskId,
+  });
+  Future<int> myBalance(String spaceId);
+  Future<List<Settlement>> listSettlements(String spaceId);
+  Future<Settlement> createSettlement({
+    required String spaceId,
+    required String fromUser,
+    required String toUser,
+    required int amountCents,
+  });
+}
+
+class SupabaseExpenseStore implements ExpenseStore {
+  SupabaseExpenseStore(this._client);
+  final SupabaseClient _client;
+
+  static const _columns =
+      'id, space_id, title, amount_cents, currency, paid_by, split, '
+      'spent_at, shopping_item_id, task_id, created_by, created_at';
+
+  late final ExpensesRepository _rpc = ExpensesRepository(
+    SupabaseRpcClient(_client),
+  );
+
+  @override
+  Future<List<Expense>> listForSpace(String spaceId) async {
+    final rows = await _client
+        .from('expenses')
+        .select(_columns)
+        .eq('space_id', spaceId)
+        .order('spent_at', ascending: false)
+        .order('created_at', ascending: false);
+    return sortExpenses([for (final row in rows) expenseFromRow(row)]);
+  }
+
+  @override
+  Future<String> createExpense({
+    required String spaceId,
+    required String title,
+    required int amountCents,
+    required String paidBy,
+    required SplitMethod split,
+    required List<ExpenseParticipant> participants,
+    DateTime? spentAt,
+    String? shoppingItemId,
+    String? taskId,
+  }) => _rpc.createExpense(
+    spaceId: spaceId,
+    title: title,
+    amountCents: amountCents,
+    paidBy: paidBy,
+    split: split,
+    participants: participants,
+    spentAt: spentAt,
+    shoppingItemId: shoppingItemId,
+    taskId: taskId,
+  );
+
+  @override
+  Future<int> myBalance(String spaceId) => _rpc.myBalance(spaceId);
+
+  static const _settlementColumns =
+      'id, space_id, from_user, to_user, amount_cents, settled_at, created_by';
+
+  @override
+  Future<List<Settlement>> listSettlements(String spaceId) async {
+    final rows = await _client
+        .from('settlements')
+        .select(_settlementColumns)
+        .eq('space_id', spaceId)
+        .order('settled_at', ascending: false);
+    return sortSettlements([for (final row in rows) settlementFromRow(row)]);
+  }
+
+  @override
+  Future<Settlement> createSettlement({
+    required String spaceId,
+    required String fromUser,
+    required String toUser,
+    required int amountCents,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) {
+      throw StateError('Sessão inválida');
+    }
+    final row = await _client
+        .from('settlements')
+        .insert(
+          createSettlementPayload(
+            spaceId: spaceId,
+            fromUser: fromUser,
+            toUser: toUser,
+            amountCents: amountCents,
+            createdBy: uid,
+          ),
+        )
+        .select(_settlementColumns)
+        .single();
+    return settlementFromRow(row);
+  }
+}
 
 class ExpensesRepository {
   ExpensesRepository(this._rpc);
@@ -19,21 +137,112 @@ class ExpensesRepository {
     String? taskId,
   }) async => await _rpc.rpc(
     'create_expense',
-    params: {
-      'p_space': spaceId,
-      'p_title': title,
-      'p_amount': amountCents,
-      'p_paid_by': paidBy,
-      'p_split': toDbEnum(split),
-      'p_participants': participants.map((p) => p.toJson()).toList(),
-      if (spentAt != null)
-        'p_spent_at': spentAt.toIso8601String().substring(0, 10),
-      'p_shopping_item': shoppingItemId,
-      'p_task': taskId,
-    },
+    params: createExpenseParams(
+      spaceId: spaceId,
+      title: title,
+      amountCents: amountCents,
+      paidBy: paidBy,
+      split: split,
+      participants: participants,
+      spentAt: spentAt,
+      shoppingItemId: shoppingItemId,
+      taskId: taskId,
+    ),
   ) as String;
 
   Future<int> myBalance(String spaceId) async =>
       ((await _rpc.rpc('my_balance', params: {'p_space': spaceId})) as num)
           .toInt();
+}
+
+/// Parâmetros de `create_expense` (testável sem rede).
+Map<String, dynamic> createExpenseParams({
+  required String spaceId,
+  required String title,
+  required int amountCents,
+  required String paidBy,
+  required SplitMethod split,
+  required List<ExpenseParticipant> participants,
+  DateTime? spentAt,
+  String? shoppingItemId,
+  String? taskId,
+}) => {
+  'p_space': spaceId,
+  'p_title': title,
+  'p_amount': amountCents,
+  'p_paid_by': paidBy,
+  'p_split': toDbEnum(split),
+  'p_participants': participants.map((p) => p.toJson()).toList(),
+  if (spentAt != null) 'p_spent_at': formatIsoDate(spentAt),
+  'p_shopping_item': shoppingItemId,
+  'p_task': taskId,
+};
+
+/// Título aceite pela check da tabela (1 a 120 depois do trim).
+bool isExpenseTitleValid(String raw) {
+  final n = raw.trim().length;
+  return n >= 1 && n <= 120;
+}
+
+int expenseAmountFrom(Object? value) {
+  if (value is num) return value.toInt();
+  return int.parse(value! as String);
+}
+
+Expense expenseFromRow(Map<String, dynamic> row) => Expense(
+  id: row['id'] as String,
+  spaceId: row['space_id'] as String,
+  title: row['title'] as String,
+  amountCents: expenseAmountFrom(row['amount_cents']),
+  currency: row['currency'] as String,
+  paidBy: row['paid_by'] as String,
+  split: fromDbEnum(SplitMethod.values, row['split'] as String),
+  spentAt: parseIsoDate(row['spent_at'] as String),
+  createdBy: row['created_by'] as String,
+  createdAt: DateTime.parse(row['created_at'] as String),
+  shoppingItemId: row['shopping_item_id'] as String?,
+  taskId: row['task_id'] as String?,
+);
+
+/// Mais recente primeiro (dia da despesa, depois criação).
+List<Expense> sortExpenses(List<Expense> items) {
+  items.sort((a, b) {
+    final byDay = b.spentAt.compareTo(a.spentAt);
+    if (byDay != 0) return byDay;
+    return b.createdAt.compareTo(a.createdAt);
+  });
+  return items;
+}
+
+/// Acerto entre duas pessoas diferentes, com valor positivo.
+bool isSettlementPairValid(String fromUser, String toUser) =>
+    fromUser.isNotEmpty && toUser.isNotEmpty && fromUser != toUser;
+
+Map<String, dynamic> createSettlementPayload({
+  required String spaceId,
+  required String fromUser,
+  required String toUser,
+  required int amountCents,
+  required String createdBy,
+}) => {
+  'space_id': spaceId,
+  'from_user': fromUser,
+  'to_user': toUser,
+  'amount_cents': amountCents,
+  'created_by': createdBy,
+};
+
+Settlement settlementFromRow(Map<String, dynamic> row) => Settlement(
+  id: row['id'] as String,
+  spaceId: row['space_id'] as String,
+  fromUser: row['from_user'] as String,
+  toUser: row['to_user'] as String,
+  amountCents: expenseAmountFrom(row['amount_cents']),
+  settledAt: DateTime.parse(row['settled_at'] as String).toLocal(),
+  createdBy: row['created_by'] as String,
+);
+
+List<Settlement> sortSettlements(List<Settlement> items) {
+  items.sort((a, b) => b.settledAt.compareTo(a.settledAt));
+  return items;
 }

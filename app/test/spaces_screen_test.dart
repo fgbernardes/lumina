@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/features/spaces/spaces_screen.dart';
 
@@ -98,5 +100,55 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Sair'));
     expect(auth.calls, ['signOut']);
+  });
+
+  testWidgets('aceita um convite e escolhe o espaço', (tester) async {
+    final invites = FakeSpaceInvites(acceptResult: 's-inv');
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const SpacesScreen()),
+        spaces: FakeSpaces(),
+        auth: FakeAuth(signedIn: true),
+        invites: invites,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('space-accept-invite')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('space-accept-token')),
+      'tok-xyz',
+    );
+    await tester.tap(find.byKey(const Key('space-accept-submit')));
+    await tester.pumpAndSettle();
+    expect(invites.calls, contains('accept:tok-xyz'));
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(SpacesScreen)),
+    );
+    expect(c.read(currentSpaceProvider), 's-inv');
+  });
+
+  testWidgets('convite inválido fica no diálogo', (tester) async {
+    final invites = FakeSpaceInvites()..acceptError = StateError('bad');
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const SpacesScreen()),
+        spaces: FakeSpaces(),
+        auth: FakeAuth(signedIn: true),
+        invites: invites,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('space-accept-invite')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('space-accept-token')), 'nao');
+    await tester.tap(find.byKey(const Key('space-accept-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Não deu para aceitar o convite. Confirma o código e se ainda é válido.',
+      ),
+      findsOneWidget,
+    );
   });
 }

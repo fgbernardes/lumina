@@ -134,12 +134,12 @@ select throws_ok(
       '00000000-0000-0000-0000-00000000000a', 100, '00000000-0000-0000-0000-00000000000c') $$,
   '42501', null, 'Member não regista acerto de terceiros');
 
-select pg_temp.login('00000000-0000-0000-0000-00000000000b');
+-- Desde a 0015 (C2) regista o acerto quem recebe: A regista que B lhe pagou
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 insert into settlements (space_id, from_user, to_user, amount_cents, created_by) values
   ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000b',
-   '00000000-0000-0000-0000-00000000000a', 32000, '00000000-0000-0000-0000-00000000000b');
+   '00000000-0000-0000-0000-00000000000a', 32000, '00000000-0000-0000-0000-00000000000a');
 
-select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 select is((select balance_cents from expense_balances
             where user_id = '00000000-0000-0000-0000-00000000000a'), 666::bigint,
   'Acerto abate ao saldo de A');

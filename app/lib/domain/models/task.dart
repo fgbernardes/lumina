@@ -1,6 +1,6 @@
 import 'enums.dart';
 
-/// Tarefa visível na lista (migração 0003). Sem zona, prazo, pontos nem CPE.
+/// Tarefa visível na lista (migração 0003), com zona, prazo e confirmação.
 class Task {
   const Task({
     required this.id,
@@ -9,6 +9,13 @@ class Task {
     required this.status,
     required this.createdAt,
     this.completedAt,
+    this.zoneId,
+    this.dueAt,
+    this.points = 10,
+    this.executedBy,
+    this.verifiedAt,
+    this.createdBy,
+    this.assigneeId,
   });
 
   final String id;
@@ -17,4 +24,83 @@ class Task {
   final TaskStatus status;
   final DateTime createdAt;
   final DateTime? completedAt;
+  final String? zoneId;
+  final DateTime? dueAt;
+  final int points;
+  final String? executedBy;
+  final DateTime? verifiedAt;
+  final String? createdBy;
+  final String? assigneeId;
+
+  bool get isOpen =>
+      status == TaskStatus.todo || status == TaskStatus.inProgress;
+
+  bool get isVerified => verifiedAt != null;
+
+  Task copyWith({
+    TaskStatus? status,
+    DateTime? completedAt,
+    String? zoneId,
+    DateTime? dueAt,
+    bool clearZone = false,
+    bool clearDue = false,
+    bool clearCompleted = false,
+    int? points,
+    String? executedBy,
+    bool clearExecuted = false,
+    DateTime? verifiedAt,
+    bool clearVerified = false,
+    String? createdBy,
+    String? assigneeId,
+  }) => Task(
+    id: id,
+    spaceId: spaceId,
+    title: title,
+    status: status ?? this.status,
+    createdAt: createdAt,
+    completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
+    zoneId: clearZone ? null : (zoneId ?? this.zoneId),
+    dueAt: clearDue ? null : (dueAt ?? this.dueAt),
+    points: points ?? this.points,
+    executedBy: clearExecuted ? null : (executedBy ?? this.executedBy),
+    verifiedAt: clearVerified ? null : (verifiedAt ?? this.verifiedAt),
+    createdBy: createdBy ?? this.createdBy,
+    assigneeId: assigneeId ?? this.assigneeId,
+  );
+}
+
+/// Prazo atrasado: dia do prazo anterior a hoje, e a tarefa ainda está aberta.
+bool isTaskOverdue(Task task, DateTime now) {
+  if (task.dueAt == null || !task.isOpen) return false;
+  final due = DateTime(task.dueAt!.year, task.dueAt!.month, task.dueAt!.day);
+  final today = DateTime(now.year, now.month, now.day);
+  return due.isBefore(today);
+}
+
+/// Data do prazo à hora 20:00 local, alinhada com a Luma.
+DateTime taskDueOn(DateTime day) => DateTime(day.year, day.month, day.day, 20);
+
+/// Confirmar dá pontos. O executor não se autoconfirma, salvo se for admin.
+/// Sem `executed_by` a RPC não consegue atribuir os pontos.
+bool canVerifyTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (task.status != TaskStatus.done || task.isVerified) return false;
+  if (task.executedBy == null || userId == null) return false;
+  if (task.executedBy == userId && !isAdmin) return false;
+  return true;
+}
+
+/// Reabrir é um update de `status`. A RLS deixa admin, quem criou ou o responsável.
+bool canReopenTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (task.status != TaskStatus.done) return false;
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == task.createdBy || userId == task.assigneeId;
 }

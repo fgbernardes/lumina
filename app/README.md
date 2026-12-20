@@ -4,11 +4,10 @@ Alvos: Android, iOS e Web. Estrutura conforme `docs/estrutura.md`.
 
 ## Primeira vez
 
-As pastas de plataforma (`android/`, `ios/`, `web/`) não estão versionadas nesta fase. Para as gerar:
+As pastas de plataforma (`android/`, `ios/`, `web/`) já estão versionadas. O identificador da app é `com.culturagratis.lumina` (domínio do Filipe; orçamento zero). Basta:
 
 ```sh
 cd app
-flutter create --platforms android,ios,web --org pt.lumina --project-name lumina .
 flutter pub get   # também corre o gen-l10n (generate: true)
 ```
 
@@ -28,7 +27,11 @@ Sem estas variáveis a app arranca na mesma, sem sessão (só o ecrã Entrar).
 
 ```sh
 flutter gen-l10n && flutter analyze && flutter test
+flutter build web
+flutter build apk --debug   # precisa de JDK 17+ e Android SDK (compileSdk 36)
 ```
+
+O iOS só compila num Mac com Xcode.
 
 ## i18n
 

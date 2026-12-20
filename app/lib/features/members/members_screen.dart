@@ -1,14 +1,365 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
-import '../../shared/widgets/placeholder_screen.dart';
+import '../../core/router/app_router.dart';
+import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_invites_repository.dart';
+import '../../data/repositories/space_members_repository.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/space_invite.dart';
+import '../../domain/models/space_member.dart';
 
-class MembersScreen extends StatelessWidget {
+/// Membros do espaço atual e, para um admin, convites pendentes.
+class MembersScreen extends ConsumerWidget {
   const MembersScreen({super.key});
 
+  Future<void> _invite(
+    BuildContext context,
+    WidgetRef ref,
+    String spaceId,
+  ) async {
+    final t = AppLocalizations.of(context);
+    try {
+      final invite = await ref
+          .read(spaceInvitesRepositoryProvider)
+          .create(spaceId: spaceId);
+      ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _InviteCreatedDialog(invite: invite),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.membersInviteCreateError)));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => PlaceholderScreen(
-    title: AppLocalizations.of(context).navMembers,
-    icon: Icons.group,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final spaceId = ref.watch(currentSpaceProvider);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    if (spaceId == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t.navMembers)),
+        body: _Message(
+          text: t.dashNoSpace,
+          action: t.dashChooseSpace,
+          onAction: toSpaces,
+        ),
+      );
+    }
+    final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    final isAdmin = (members.value ?? const <SpaceMember>[]).any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.navMembers),
+        actions: [
+          if (isAdmin)
+            IconButton(
+              key: const Key('members-invite'),
+              tooltip: t.membersInvite,
+              icon: const Icon(Icons.person_add),
+              onPressed: () => _invite(context, ref, spaceId),
+            ),
+        ],
+      ),
+      body: _MembersBody(spaceId: spaceId, myId: myId, isAdmin: isAdmin),
+    );
+  }
+}
+
+class _MembersBody extends ConsumerWidget {
+  const _MembersBody({
+    required this.spaceId,
+    required this.myId,
+    required this.isAdmin,
+  });
+  final String spaceId;
+  final String? myId;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final list = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+        ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
+        await Future.wait([
+          ref.read(spaceMembersForSpaceProvider(spaceId).future),
+          if (isAdmin) ref.read(pendingInvitesForSpaceProvider(spaceId).future),
+        ]);
+      },
+      child: list.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 80),
+            _Message(
+              text: t.membersLoadError,
+              action: t.retry,
+              onAction: () =>
+                  ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
+            ),
+          ],
+        ),
+        data: (items) {
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 24, bottom: 8),
+                  child: Text(
+                    t.membersEmpty,
+                    key: const Key('members-empty'),
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
+                for (final m in items)
+                  _MemberTile(
+                    member: m,
+                    spaceId: spaceId,
+                    myId: myId,
+                    isAdmin: isAdmin,
+                  ),
+              if (isAdmin) _PendingInvites(spaceId: spaceId),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MemberTile extends ConsumerWidget {
+  const _MemberTile({
+    required this.member,
+    required this.spaceId,
+    required this.myId,
+    required this.isAdmin,
+  });
+  final SpaceMember member;
+  final String spaceId;
+  final String? myId;
+  final bool isAdmin;
+
+  Future<void> _set(
+    BuildContext context,
+    WidgetRef ref, {
+    bool? expenses,
+    bool? tasks,
+  }) async {
+    final t = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setVisibility(
+            spaceId,
+            member.userId,
+            canSeeExpenses: expenses ?? member.canSeeExpenses,
+            canSeeOthersTasks: tasks ?? member.canSeeOthersTasks,
+          );
+      ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersVisibilityError)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final canEdit = isAdmin && member.role != SpaceRole.admin;
+    return Column(
+      key: Key('members-item-${member.userId}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            member.userId == myId
+                ? t.dashMemberYou(
+                    memberDisplayName(member, t.dashUnknownMember),
+                  )
+                : memberDisplayName(member, t.dashUnknownMember),
+          ),
+          subtitle: Text(
+            member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
+          ),
+        ),
+        if (canEdit) ...[
+          SwitchListTile(
+            key: Key('members-see-expenses-${member.userId}'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersSeeExpenses),
+            value: member.canSeeExpenses,
+            onChanged: (v) => _set(context, ref, expenses: v),
+          ),
+          SwitchListTile(
+            key: Key('members-see-tasks-${member.userId}'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersSeeOthersTasks),
+            value: member.canSeeOthersTasks,
+            onChanged: (v) => _set(context, ref, tasks: v),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PendingInvites extends ConsumerWidget {
+  const _PendingInvites({required this.spaceId});
+  final String spaceId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final value = ref.watch(pendingInvitesForSpaceProvider(spaceId));
+    return value.when(
+      loading: () => const SizedBox(height: 16),
+      error: (_, _) => ListTile(
+        key: const Key('members-invites-error'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(t.membersInvitesLoadError),
+        trailing: TextButton(
+          onPressed: () =>
+              ref.invalidate(pendingInvitesForSpaceProvider(spaceId)),
+          child: Text(t.retry),
+        ),
+      ),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 4),
+              child: Text(
+                t.membersInvites,
+                key: const Key('members-invites'),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            for (final i in items)
+              ListTile(
+                key: Key('members-invite-${i.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: SelectableText(i.token),
+                subtitle: Text(t.membersInviteExpires(formatDay(i.expiresAt))),
+                trailing: IconButton(
+                  tooltip: t.membersInviteCopyCode,
+                  onPressed: () => copyInviteCode(context, i.token),
+                  icon: const Icon(Icons.copy),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _InviteCreatedDialog extends StatelessWidget {
+  const _InviteCreatedDialog({required this.invite});
+  final SpaceInvite invite;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.membersInviteTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.membersInviteHint),
+          const SizedBox(height: 12),
+          SelectableText(
+            invite.token,
+            key: const Key('members-invite-token'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('members-invite-copy-code'),
+          onPressed: () => copyInviteCode(context, invite.token),
+          child: Text(t.membersInviteCopyCode),
+        ),
+        TextButton(
+          key: const Key('members-invite-copy-link'),
+          onPressed: () => copyInviteLink(context, invite.token),
+          child: Text(t.membersInviteCopyLink),
+        ),
+        FilledButton(
+          key: const Key('members-invite-done'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.close),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> copyInviteCode(BuildContext context, String token) async {
+  final t = AppLocalizations.of(context);
+  await Clipboard.setData(ClipboardData(text: token));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(t.membersInviteCopiedCode)));
+}
+
+Future<void> copyInviteLink(BuildContext context, String token) async {
+  final t = AppLocalizations.of(context);
+  await Clipboard.setData(ClipboardData(text: inviteShareLink(token)));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(t.membersInviteCopiedLink)));
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.text,
+    required this.action,
+    required this.onAction,
+  });
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onAction, child: Text(action)),
+        ],
+      ),
+    ),
   );
 }
