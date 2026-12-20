@@ -172,7 +172,7 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 
 - **14. Prazo e bónus (N2): decidida, opção A.** Um prazo que já passou só o admin o muda. Entra no R-01 g; o R-01 i fica absorvido.
 - **15. Pontos de tarefas criadas por membros (N7): decidida.** Nascem com 0 pontos; o admin atribui-os depois (R-07). Entra no R-01 g.
-- **16. Acertos (C2): decidida, opção A.** Regista o acerto só quem recebe o dinheiro, ou um admin. Item C2.
+- **16. Acertos (C2): decidida, opção A.** Regista o acerto só quem recebe o dinheiro, ou um admin. Item C2. Reconfirmada pelo Filipe a 20/12/2026 no chat do projeto (substitui a escolha de 13/12 por um acerto pendente com confirmação).
 - **8. Apagar a conta: decidida (13/12).** Apaga o pessoal e deixa as despesas e os acertos com «membro removido». Vai junto com o R-01 f.
 - **17. Teto nos valores (V1): decidida (13/12).** 100000000 cêntimos (1 000 000 €) em despesas e acertos, na base de dados e no formulário. Entra no R-01 h.
 - **11. Fundir a cadeia no main: decidida (13/12).** Logo a seguir ao R-02, com o ramo `infra/github-pro-2026-12-12` e sem o `feat/shopping`. A fusão é feita pelo Filipe.
