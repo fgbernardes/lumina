@@ -1,9 +1,22 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `main`.** Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
-- Cadeia (empilhada, sem PR nem merge ainda): `feat/platforms`, `feat/shopping-list`, `feat/task-materials`, `feat/expenses`, `feat/settlements`, `feat/members`, `feat/members-extras`, `feat/floorplan`, `feat/task-zone`, `feat/luma`, `feat/privacy`, `feat/task-verify`, `feat/fix-deeplink-dialogs`, `feat/roadmap`, `feat/fix-task-insert-guard`, `feat/fix-task-update-guard`, `feat/fix-expense-update`, `feat/fix-reopen-executor`, `feat/roadmap-decisoes`, `feat/roadmap-decisoes-2`, `feat/fix-settlements-c2`, `feat/fix-profile-columns`, `feat/fix-owner-guard`, `feat/roadmap-auditoria-20-12`.
+- **Ramo de topo: `feat/fix-exmember-delete`** (a partir do `main` `d89dc93`, à espera de fusão pelo Filipe). Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
+- Cadeia: fundida no `main` a 20/12/2026 (até `b58ba36`). Por fundir: `feat/fix-exmember-delete`.
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/fix-exmember-delete` (W1 da auditoria do Claude de 20/12, ex-membro apaga o que criou)
+- Branch a partir do `main` (`d89dc93`) a 21/12/2026. Correção alta que passou à frente do R-01 f.
+- **W1 (alta), confirmado e fechado no commit `216659f`.** As políticas `tasks_delete`, `shopping_delete`, `expenses_delete` e `settlements_delete` só pediam «fui eu que criei»; um ex-membro com um DELETE sem filtro apagava tudo o que tinha criado. Migração `0018_exmember_delete.sql`: `is_member(space_id)` nas quatro políticas e, por defesa, no using de `tasks_update` e `expenses_update`. Sem funções novas.
+- pgTAP `0018_exmember_delete.test.sql` (9 testes, nomes da auditoria). Antes da migração falhavam o 2, 4, 5 e 6, local e no Lumina dev (`/workspace/lumina-work/w1/pre-fix-tap.txt`); depois, local 311 de 311 em 18 ficheiros.
+- Lumina dev: migração `0018_exmember_delete` aplicada; com rollback, 0018 9/9, 0017 8/8, 0001 20/20.
+- App sem mudanças: dart format limpo, flutter analyze sem problemas, flutter test 167 verdes. Sem APK nem web novos (nada visível mudou).
+
+## Relatórios e decisões novos no Drive (vistos a 21/12/2026)
+- «[CLAUDE] Lumina auditoria 2026-12-20» («06 · Relatórios e Estado», sobre o `dd8c699`): W1 alta, confirmado com teste e fechado acima. W2 e W3 (médias, precisam de decisão) nas pendentes 31 e 32. W4 (média) junta-se ao Q1 no R-01 f. W5 (média, app, lista de espaços da conta anterior) e W6 a W12 (baixas e cosmético) lidos, ainda não confirmados com teste; ficam por mapear para itens (W7 com o V1 no R-01 h, W9 com o W3 no R-01 g, W11 com o S10 no R-01 h). Sem falsos positivos até agora.
+- «[CLAUDE] Lumina revisão 2026-12-20» (Caixa de Troca): Q1 a Q4 (médias e baixas), lidos e não reconfirmados; entram no R-01 f, como o Claude pede.
+- «[GROK] Lumina · Registo de decisões» («00 · Governação e Decisões», 20/12, 17:06): ADR-015 diz opção B para o P2, diferente da decisão 29 do chat (19:01). Pendente 33 para o Filipe confirmar.
+- «Caixa de Troca · LUM · Lumina» (nova, 20/12): sem entradas.
 
 ## Branch `feat/roadmap-auditoria-20-12` (incremento só de documentação, auditoria do Claude de 10/12 revista a 20/12/2026)
 - Branch a partir de `feat/fix-owner-guard` (`dd8c699`). Feito pelo Claude a pedido do Filipe no chat do projeto a 20/12/2026. Só muda `docs/ROADMAP.md` e `docs/STATUS.md`; sem código, sem migrações e sem alterações no Supabase.
