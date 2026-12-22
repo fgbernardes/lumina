@@ -1,7 +1,7 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-delete-space`** (a partir do `feat/fix-exmember-delete` `08ede6a`, que ainda não está no `main`; à espera de fusão pelo Filipe). Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
+- **Ramo de topo: `main`.** O `feat/fix-exmember-delete` (PR #9, 21/12) e o `feat/fix-delete-space` (22/12) já estão fundidos no `main`. Desde 21/12/2026 (escolha do Filipe) o Claude abre o PR de cada ramo da rotina e funde-o no `main` quando o CI passa, por volta das 10:50. A rotina parte sempre do `main` atualizado (`git fetch` antes de criar o ramo) para criar o ramo do item seguinte. Ao acabar, regista aqui o ramo novo e o seu estado.
 - Cadeia: fundida no `main` a 20/12/2026 (até `b58ba36`). Por fundir: `feat/fix-exmember-delete` e `feat/fix-delete-space` (este parte do primeiro).
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
 
