@@ -1,9 +1,26 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-exmember-delete`** (a partir do `main` `d89dc93`, à espera de fusão pelo Filipe). Desde 20/12/2026 a cadeia está fundida no `main` (decisões 11 e 24). A rotina diária parte do `main` para criar o ramo do item seguinte, e o ramo fica à espera de fusão pelo Filipe (ou por quem ele pedir). Ao acabar, regista aqui o ramo novo e o seu estado.
-- Cadeia: fundida no `main` a 20/12/2026 (até `b58ba36`). Por fundir: `feat/fix-exmember-delete`.
+- **Ramo de topo: `main`.** O `feat/fix-exmember-delete` (PR #9, 21/12) e o `feat/fix-delete-space` (22/12) já estão fundidos no `main`. Desde 21/12/2026 (escolha do Filipe) o Claude abre o PR de cada ramo da rotina e funde-o no `main` quando o CI passa, por volta das 10:50. A rotina parte sempre do `main` atualizado (`git fetch` antes de criar o ramo) para criar o ramo do item seguinte. Ao acabar, regista aqui o ramo novo e o seu estado.
+- Cadeia: fundida no `main` a 20/12/2026 (até `b58ba36`). Por fundir: `feat/fix-exmember-delete` e `feat/fix-delete-space` (este parte do primeiro).
 - Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+
+## Branch `feat/fix-delete-space` (R-01 f, parte 1: apagar o espaço e a linha do owner)
+- Branch a partir do `feat/fix-exmember-delete` (`08ede6a`, topo registado, ainda por fundir) a 22/12/2026.
+- **A1 (apagar o espaço), confirmado e fechado neste ramo (commit no topo do ramo).** `delete from spaces` pelo owner falhava com «O espaço precisa de pelo menos um admin» (cascata em `space_members`). Migração `0019_delete_space.sql`: `spaces_delete` só para quem tem `relationship = 'owner'` (decisão 18, pendente 23 opção A); `ensure_admin_left` e `guard_owner` deixam passar as linhas quando o espaço já foi apagado; ambas sem EXECUTE para public, anon e authenticated, `search_path` fixo, sem SECURITY DEFINER.
+- **Q3 confirmado e fechado:** antes, o admin convidado a apagar o espaço levava 42501 (do `guard_owner`, na cascata); agora apaga 0 linhas sem erro.
+- **Q1 e W4 confirmados e fechados:** o owner conseguia despromover-se (`role = 'member'`) e largar a posse (`relationship = 'tenant'`) havendo outro admin; agora leva 42501.
+- **Decisão 29 (sair):** o owner já não sai do espaço sem passar a posse (42501 havendo outro admin; sem outro admin fica a mensagem de sempre do último admin). A passagem de posse é o R-56.
+- **Q4:** acrescentados «O owner não promove outra pessoa a owner» e «A linha do owner fica admin e owner».
+- pgTAP `0019_delete_space.test.sql` (13 testes). Antes da migração falhavam 9 de 13, local e no Lumina dev (`/workspace/lumina-work/r01f/pre-fix-tap.txt` e `pre-fix-dev-tap.txt`); depois, local 324 de 324 em 19 ficheiros.
+- Lumina dev: migração `0019_delete_space` aplicada; com rollback, 0019 13/13, 0018 9/9, 0017 8/8, 0001 20/20, 0009 12/12.
+- App sem mudanças: dart format limpo, flutter analyze sem problemas, flutter test 167 verdes. Sem APK nem web novos.
+- Falta no R-01 f (parte 2): apagar a conta (decisão 8 e passagem automática da posse da decisão 29) e o Q2 (bypass por `auth.uid()` nulo dentro de funções SECURITY DEFINER).
+
+## Relatórios e decisões novos no Drive (vistos a 22/12/2026)
+- «[GROK] Lumina · Registo de decisões» (mudado a 21/12, 11:02): ADR-015 corrigido, vale a decisão 29, confirmada pelo Filipe a 21/12. Fecha a pendente 33.
+- «[GROK] Lumina · Resumo semanal 2026-12-21» e «[GROK] Lumina · Vigia técnica» (22/12): documentos do próprio Grok, sem achados novos para a fila.
+- Pendentes 31 (W2) e 32 (W3) continuam à espera do Filipe.
 
 ## Branch `feat/fix-exmember-delete` (W1 da auditoria do Claude de 20/12, ex-membro apaga o que criou)
 - Branch a partir do `main` (`d89dc93`) a 21/12/2026. Correção alta que passou à frente do R-01 f.
