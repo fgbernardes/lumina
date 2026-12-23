@@ -78,14 +78,17 @@ class SpaceDashboard {
 
   final List<ZoneSummary> zones;
   final int shoppingNeeded;
-  final int pointsTotal;
+
+  /// null com menos de 3 membros (B3, 0021): o total deixaria deduzir os
+  /// pontos do outro membro.
+  final int? pointsTotal;
   final List<UserAmount> ranking;
   final List<UserAmount>? balances;
 
   factory SpaceDashboard.fromJson(Map<String, dynamic> j) => SpaceDashboard(
     zones: _list(j['zones']).map(ZoneSummary.fromJson).toList(),
     shoppingNeeded: _int(j['shopping_needed']),
-    pointsTotal: _int(j['points_total']),
+    pointsTotal: j['points_total'] == null ? null : _int(j['points_total']),
     ranking: _list(j['ranking'])
         .map(
           (r) => UserAmount(

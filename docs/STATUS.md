@@ -1,9 +1,24 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-delete-account`** (a partir de `main` `00dff5f`, pronto para PR/merge no `main`).
-- Cadeia: `main` até `00dff5f` (PR #11 de `feat/fix-delete-space` fundido a 22/12/2026). Por fundir: `feat/fix-delete-account`.
-- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer: R-01 g).
+- **Ramo de topo: `feat/fix-task-points-guards`** (a partir de `feat/fix-delete-account` `fecb39b`, ainda por fundir).
+- Cadeia: `main` até `00dff5f` (PR #11 de `feat/fix-delete-space` fundido a 22/12/2026). Por fundir: `feat/fix-delete-account` -> `feat/fix-task-points-guards`.
+- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer: R-01 h).
+
+## Branch `feat/fix-task-points-guards` (R-01 g: guardas em tarefas, pontos e Luma)
+- Branch a partir de `feat/fix-delete-account` (`fecb39b`) a 23/12/2026. Migração `0021_task_points_guards.sql`, sem mexer em migrações já aplicadas.
+- **Achados fechados:** N2 (prazo vencido só o admin muda; prazo por vencer continua editável), N5 (`conceived_by` só o próprio ou vazio para membro comum; `created_at` sempre `now()` vindo da API), N7 (tarefa de membro comum nasce com 0 pontos; 0 e 10, o valor por defeito da coluna, são aceites e gravados como 0), N8 (`guard_task_insert`, `guard_task_update`, `protect_task_points` e `protect_task_assignment` em SECURITY INVOKER com `current_user not in ('authenticated', 'anon')`; comentário errado da 0011 corrigido com `comment on function`), M2 (`adjust_points`: só membros do espaço, valor entre -10000 e 10000 sem ser 0, nota obrigatória), M7 com S8 (`luma_propose`: período de 1 a 31 dias, sem sobrepor propostas aprovadas, recusa com outra pendente no espaço), B1 da revisão de 14/12 (`validate_task` limpa `executed_by` e `completed_at` sempre que `status <> 'done'`), B1 da auditoria de 10/12 (decisão 28: ninguém confirma a própria tarefa, nem o admin; quem confirma tem de ver a tarefa), B3 (`points_total` `null` com menos de 3 membros), A3 b (nem o admin cria tarefa já confirmada) e W3 (decisão 32: reabrir tarefa confirmada só o admin; concluir tarefa com responsável só o responsável ou o admin).
+- Testes antigos atualizados: 0011 (a tarefa do membro nasce com 0 pontos), 0012 (o membro comum já não reabre a confirmada, o admin reabre; +1 teste, 23) e 0004 (é o admin que reabre a confirmada).
+- pgTAP `0021_task_points_guards.test.sql` (34 testes). Antes da migração falhavam 21 de 34 (e o 0011 n.º 8 e o 0012 n.º 15 já atualizados), `/workspace/lumina-work/r01g/pre-fix-tap.txt`; depois, local **374 de 374** em 21 ficheiros (`/workspace/lumina-work/r01g/tap.txt`).
+- Lumina dev (`oilmnibrvcvppqzpfnyl`): migração `0021_task_points_guards` aplicada; com rollback, 0021 34/34, 0011 14/14, 0012 23/23, 0006 21/21, 0004 25/25 e 0003 20/20 (`/workspace/lumina-work/r01g/dev-tap.txt`).
+- App: `SpaceDashboard.pointsTotal` passa a `int?` e o painel do espaço esconde a linha «Pontos do espaço» quando vem `null` (B3); no ecrã da Luma, «Pedir proposta» fica desligado com uma proposta pendente e aparece «Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.» (S8). Ecrãs de tarefas sem mudanças (os erros do N7, B1 e W3 chegam pelo erro genérico que já existe). Testes novos: «B3: sem total de pontos com menos de 3 membros» e «S8: com uma proposta pendente o Propor fica desligado». `dart format` limpo, `flutter analyze` sem problemas, `flutter test` 169 verdes.
+- APK `/workspace/lumina-work/apk/lumina-dev-2026-12-23.apk` (arm64-v8a, 20 697 622 bytes) e web preview em `/workspace/lumina-work/web-preview` servido em `http://127.0.0.1:8080` (200).
+
+## Revisão do Claude de 22/12/2026 (vista a 23/12/2026)
+- **F1:** já fechado no PR #11 (`feat/fix-delete-space`).
+- **F2 (baixa), confirmado com SQL local a 23/12:** um admin convidado muda `spaces.created_by` para si (`spaces_update` só pede `is_admin(id)`). Não corrigido na 0021; registado no ROADMAP (R-02 ou migração pequena).
+- **F3 (baixa), confirmado:** o `0019_delete_space.test.sql` só conta 4 das 12 tabelas (`spaces`, `space_members`, `tasks`, `expenses`). Registado no ROADMAP (R-02).
+- **Q2:** já fechado na 0020.
 
 ## Branch `feat/fix-delete-account` (R-01 f, parte 2: apagar a conta, passagem automática de posse e Q2)
 - Branch a partir do `main` (`00dff5f`) a 22/12/2026 (23h40, hora de Lisboa). Fecha o **R-01 f** por completo.

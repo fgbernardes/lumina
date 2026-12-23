@@ -218,12 +218,13 @@ class SpaceDashboardPanel extends ConsumerWidget {
             t.dashShoppingNeeded,
             '${d.shoppingNeeded}',
           ),
-          _Stat(
-            'space-points',
-            Icons.star,
-            t.dashPointsTotal,
-            '${d.pointsTotal}',
-          ),
+          if (d.pointsTotal != null)
+            _Stat(
+              'space-points',
+              Icons.star,
+              t.dashPointsTotal,
+              '${d.pointsTotal}',
+            ),
           _Section(t.dashRanking),
           if (d.ranking.isEmpty)
             _Empty(t.dashRankingEmpty, key: const Key('ranking-empty'))

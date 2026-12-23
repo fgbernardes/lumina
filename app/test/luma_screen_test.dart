@@ -161,6 +161,28 @@ void main() {
     );
   });
 
+  testWidgets('S8: com uma proposta pendente o Propor fica desligado', (
+    tester,
+  ) async {
+    final luma = FakeLumaStore(proposals: [_pending]);
+    await _pump(tester, luma: luma);
+    await tester.pump();
+    final button = tester.widget<FilledButton>(
+      find.byKey(const Key('luma-propose')),
+    );
+    expect(button.onPressed, isNull);
+    expect(find.byKey(const Key('luma-pending-hint')), findsOneWidget);
+    expect(
+      find.text(
+        'Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('luma-propose')));
+    await tester.pump();
+    expect(luma.calls.where((c) => c.startsWith('propose:')), isEmpty);
+  });
+
   testWidgets('rejeita uma proposta pendente', (tester) async {
     final luma = FakeLumaStore(proposals: [_pending]);
     await _pump(tester, luma: luma);

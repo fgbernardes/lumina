@@ -68,8 +68,8 @@ select lives_ok(
 select is(
   (select points || '/' || status::text || '/' || coalesce(assignee_id::text, '-')
      from tasks where id = '55555555-5555-5555-5555-555555555511'),
-  '10/todo/-',
-  'A tarefa do membro fica com pontos por defeito, em todo e sem responsável');
+  '0/todo/-',
+  'A tarefa do membro nasce com 0 pontos, em todo e sem responsável (N7, 0021)');
 
 select lives_ok(
   $$ insert into tasks (space_id, title, points, status)
