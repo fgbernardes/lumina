@@ -1,6 +1,6 @@
 # Roteiro da Lumina até à versão final (Android e Web)
 
-Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, e a 2026-12-20 no ramo `feat/roadmap-auditoria-20-12` (lacunas da auditoria do Claude de 10/12 e decisão 28), com as decisões do Filipe confirmadas no chat a 14/12/2026. Revisto no ramo `feat/roadmap-decisoes-2` com as decisões 21 e 22 (14/12/2026, 22:49). C2 feito a 15/12/2026 no ramo `feat/fix-settlements-c2`. R-01 e feito a 16/12/2026 no ramo `feat/fix-profile-columns`, com a revisão do Claude de 15/12 registada. Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
+Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, e a 2026-12-20 no ramo `feat/roadmap-auditoria-20-12` (lacunas da auditoria do Claude de 10/12 e decisão 28), com as decisões do Filipe confirmadas no chat a 14/12/2026. Revisto no ramo `feat/roadmap-decisoes-2` com as decisões 21 e 22 (14/12/2026, 22:49). C2 feito a 15/12/2026 no ramo `feat/fix-settlements-c2`. R-01 e feito a 16/12/2026 no ramo `feat/fix-profile-columns`, com a revisão do Claude de 15/12 registada. Reconciliado a 2026-12-23 no ramo `docs/reconcile-status-fase3` (estado das migrações, PRs #13 e #14 e decisões de 23/12). Este ficheiro é a fila de trabalho. A rotina diária das 09:00 (Lisboa) e quem programa à mão leem-no, pegam no primeiro item por fazer e fazem um incremento por dia.
 
 Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`, cópia no Drive), registo de decisões (ADR-001 a ADR-010), requisitos e histórias de utilizador de 6/11 (RF-01 a RF-32, US-01 a US-12), caixa de ideias (só o texto de privacidade está aprovado para este ciclo) e o que já existe no código (`docs/STATUS.md`).
 
@@ -201,6 +201,17 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 - **32. Reabrir tarefas confirmadas (W3 da auditoria do Claude de 20/12): decidida pelo Filipe no chat do projeto a 21/12/2026, opção A.** Nas palavras dele: «Só o admin». Reabrir uma tarefa já confirmada só o admin; concluir uma tarefa com responsável só o responsável ou o admin. Entra no R-01 g. Testes: «W3 quem fez não reabre a tarefa confirmada», «W3 admin reabre a tarefa confirmada», «W3 membro que não é o responsável não conclui a tarefa».
 
 - **33. Decisão 29 contra ADR-015: decidida pelo Filipe no chat do projeto a 21/12/2026.** «Sim, mantém a de ontem, corrige o ADR.» Vale a decisão 29. O ADR-015 do «[GROK] Lumina · Registo de decisões» foi corrigido a 21/12/2026 para dizer o mesmo que a decisão 29 (com o ponto 4) e regista a opção B como substituída.
+
+## Decisões de 23/12/2026 (resumo; detalhe no registo de decisões do Drive)
+
+- **Objetivo:** 1.0 funcional e segura primeiro, meta sugerida fim de janeiro de 2027 (ADR-030).
+- **Distribuição:** domínio `lumina.indole.pt` e APK Android direto (ADR-025 e ADR-026); 2.ª conta gratuita do Supabase para produção (ADR-024).
+- **Fora da 1.0:** `/onboarding` e `/admin-panel` (ADR-032 e ADR-033); Push e Realtime (ADR-036).
+- **R-43** autorizado (ADR-034). Design visual a cargo de Produto e Experiência (ChatGPT) (ADR-035). Rotina diária pausada (ADR-037).
+- **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
+- **Ideia 1 (a Luma sugere o próximo responsável, ADR-042):** aprovada para a **Fase 2**, com condições de equidade: janela de 30 dias; considera conceção, planeamento, execução, esforço, disponibilidade, responsabilidades e preferências; conta o trabalho invisível (CPE); explicável e não punitiva; precisa de aprovação do admin; a metodologia é validada por Produto e Experiência e pelo Filipe antes de se implementar.
+- **Ideias 2 e 3:** em espera. **Ideia 4:** princípio aprovado, sem código na 1.0. **Ideia 5:** em curso (ADR-043 a ADR-046).
+- **Estado do código:** `0001` a `0021` no `main`; `0022` (G1 a G3) no PR #13 e `0023` (endurecimento `SECURITY DEFINER`) no PR #14, ambos por fundir. Ver [STATUS.md](STATUS.md).
 
 ## Decisões pendentes (não entram na fila até o Filipe decidir)
 

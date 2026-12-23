@@ -1,9 +1,21 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `feat/fix-task-points-guards`** (a partir de `feat/fix-delete-account` `fecb39b`, ainda por fundir).
-- Cadeia: `main` até `00dff5f` (PR #11 de `feat/fix-delete-space` fundido a 22/12/2026). Por fundir: `feat/fix-delete-account` -> `feat/fix-task-points-guards`.
-- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer: R-01 h).
+- **No `main`:** `e9ebab1` (PR #12 fundido pelo Filipe a 23/12/2026, 10:55 hora de Lisboa), com as migrações `0001` a `0021`.
+- **Por fundir, por esta ordem:** PR #13 (`feat/fix-g1-g2-g3`, `33e0fa7`, base `main`, migração `0022`) -> PR #14 (`feat/security-definer-audit`, `aea5d9a`, base `feat/fix-g1-g2-g3`, migração `0023`) -> PR da Fase 3 (`docs/reconcile-status-fase3`, só documentação).
+- **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
+- Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (primeiro `- [ ]` por fazer: R-01 h).
+
+## Segurança da base de dados (Lumina dev, `eu-west-1` Irlanda, UE, a 23/12/2026)
+- **19 tabelas** em `public`, todas com RLS ativo.
+- **31 funções `SECURITY DEFINER`** em `public`: 19 executáveis por `authenticated` (3 endurecidas no PR #14: `accept_invite`, `create_expense` e `set_my_ranking`; 16 mantidas; 0 revogadas; todas com `search_path=public` e sem `EXECUTE` para `public` e `anon`) e 12 internas ou trigger (sem `EXECUTE` para `public`, `anon` e `authenticated`). Detalhe em [SECURITY_DEFINER_AUDIT.md](SECURITY_DEFINER_AUDIT.md) (PR #14).
+- **Aviso `auth_leaked_password_protection`:** a proteção nativa (HaveIBeenPwned) do Supabase só existe no plano Pro ou superior. No plano Free (orçamento zero) o aviso mantém-se; a checklist manual e a alternativa gratuita futura (API k-anonymity SHA-1) estão em [SECURITY_DEFINER_AUDIT.md](SECURITY_DEFINER_AUDIT.md).
+- `schema_migrations` em dev: 22 registos (`0001` a `0021` e a entrada histórica `20261103120312 | tasks_shopping_fix`, de 03/11/2026, sem ficheiro próprio). `0022` e `0023` só foram validadas com rollback; aplicam-se depois do merge autorizado.
+- **Ramos remotos:** 37 no inventário de 23/12, acima do limite de 30 da decisão 24. Limpeza pendente de autorização explícita do Filipe.
+
+## Branch `feat/security-definer-audit` (Fase 2: auditoria `SECURITY DEFINER`, PR #14)
+- Branch a partir de `feat/fix-g1-g2-g3` (`33e0fa7`) a 23/12/2026. Migração `0023_security_definer_hardening.sql` e teste `0023_security_definer_hardening.test.sql`; auditoria em [SECURITY_DEFINER_AUDIT.md](SECURITY_DEFINER_AUDIT.md).
+- pgTAP: antes da migração reproduziram-se falhas em `create_expense`, `accept_invite` e `set_my_ranking`; depois, local **404 de 404** em 23 ficheiros. Lumina dev com rollback: 17/17, `schema_migrations` intacto.
 
 ## Branch `feat/fix-g1-g2-g3` (Fase 1: achados G1, G2 e G3 da revisão de 23/12/2026)
 - Branch a partir de `origin/main` (`e9ebab1`, PR #12 fundido) a 23/12/2026. Migração `0022_delete_account_points_verify.sql`, sem mexer em migrações já aplicadas (`0001` a `0021`).
