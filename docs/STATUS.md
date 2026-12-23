@@ -543,3 +543,10 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Revisto a 16/12/2026 no ramo `feat/fix-profile-columns`: nenhuma decisão nova na «00». Da revisão do Claude de 15/12 ficam quatro perguntas (pendentes 23 a 26 do ROADMAP): M1, se a `spaces_delete` passa a exigir o owner já no R-01 f (por defeito sim, opção A, só antecipa a decisão 18); M2, fundir já e limite de 15 ramos ou manter a fusão a seguir ao R-02; B4, se a política de privacidade (R-55) é escrita pelo Grok; B5, se o R-52 fica bloqueado por não haver Google Play. Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
+
+### Bloco visual e 1.0 (ramo `feat/visual-v1-chatgpt`, pendente de merge)
+
+- Marca oficial integrada a partir de `Logótipo 03.zip` (ChatGPT): assets em `app/assets/brand/`, ícones Android legados e adaptativos, splash screen claro/escuro e ícones + `manifest.json` + `index.html` Web (R-43).
+- Design system centralizado em `app/lib/core/theme/` (`lumina_tokens.dart`, `lumina_theme.dart`, `lumina_widgets.dart`) alinhado com a Prancha Proposta 01 (Opção B) e auditado por testes automáticos de contraste WCAG 2.2 AA (ADR-034, ADR-035).
+- Rotas `/onboarding` e `/admin-panel` retiradas da 1.0 com redirecionamento seguro e estado vazio acolhedor em `SpacesScreen` (ADR-032, ADR-033).
+- Shell responsiva (`LuminaScaffold`: `NavigationBar` em telemóvel e `NavigationRail` em Web desktop) e alinhamento visual de Login, Painel (O meu dia e O nosso espaço), Tarefas, Compras e Despesas.
