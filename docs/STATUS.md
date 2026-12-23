@@ -551,3 +551,4 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - **ADR-032 e ADR-033:** rotas `/onboarding` e `/admin-panel` retiradas da 1.0 com redirecionamento limpo para `/auth` ou `/start`.
 - **ADR-035 (em revisão, R-37 e R-38 ainda abertos):** aplicadas as 10 correções do parecer de 23/12 ao ecrã de entrada e primeiros ecrãs representativos (O meu dia, O nosso espaço, Tarefas, Compras, Despesas) com shell responsiva `LuminaScaffold`. Aprovação visual global de R-37/R-38 e propostas pendentes do Manual Mestre (30 páginas, 62 pranchas, Estrela estática, novos ecrãs) aguardam validação do ChatGPT e do Filipe.
 - **ADR-036:** sem Realtime na 1.0 (atualização por pull-to-refresh e invalidação de providers após mutação).
+- **R-55 (rascunho):** criado `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md` em pt-PT para revisão e validação jurídica do Filipe (ADR-028).

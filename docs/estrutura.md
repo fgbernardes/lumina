@@ -24,7 +24,7 @@ lumina/
 │  ├─ migrations/            # schema SQL + políticas RLS + RPCs (0001 a 0022 no main; 0023 no PR #17)
 │  ├─ seed/                  # templates de planta
 │  └─ tests/                 # testes pgTAP, com tools/ (22 no main; +0023 no PR #17)
-├─ docs/                     # ROADMAP, STATUS, estrutura, SECURITY_DEFINER_AUDIT (PR #17), archive/, superpowers/
+├─ docs/                     # ROADMAP, STATUS, estrutura, SECURITY_DEFINER_AUDIT (PR #17), PRIVACIDADE_E_TERMOS_RASCUNHO (PR #16), archive/, superpowers/
 └─ .github/workflows/        # CI: lint, testes, migrações
 
 Não há pasta `backend/supabase/functions/`: não existem Edge Functions no repositório. A lógica de servidor (distribuição da Luma, rateio de despesas, sincronização das compras) está nas migrações SQL, em funções e triggers do Postgres. Não existe Realtime na 1.0 (ADR-036).
