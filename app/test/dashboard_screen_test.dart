@@ -216,6 +216,24 @@ void main() {
     expect(find.text('Saldos'), findsNothing);
   });
 
+  testWidgets('B3: sem total de pontos com menos de 3 membros', (tester) async {
+    final rpc = _rpc()
+      ..responses['space_dashboard'] = {
+        'zones': <Object>[],
+        'shopping_needed': 0,
+        'points_total': null,
+        'ranking': <Object>[],
+        'balances': null,
+      };
+    await _pump(tester, rpc);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Espaço'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('space-points')), findsNothing);
+    expect(find.text('Pontos do espaço'), findsNothing);
+    expect(find.byKey(const Key('space-shopping')), findsOneWidget);
+  });
+
   testWidgets('espaço: sem nomes mostra Membro; erro com Tentar outra vez', (
     tester,
   ) async {

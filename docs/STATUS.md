@@ -1,9 +1,37 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **Ramo de topo: `main`.** O `feat/fix-exmember-delete` (PR #9, 21/12) e o `feat/fix-delete-space` (22/12) já estão fundidos no `main`. Desde 21/12/2026 (escolha do Filipe) o Claude abre o PR de cada ramo da rotina e funde-o no `main` quando o CI passa, por volta das 10:50. A rotina parte sempre do `main` atualizado (`git fetch` antes de criar o ramo) para criar o ramo do item seguinte. Ao acabar, regista aqui o ramo novo e o seu estado.
-- Cadeia: fundida no `main` a 20/12/2026 (até `b58ba36`). Por fundir: `feat/fix-exmember-delete` e `feat/fix-delete-space` (este parte do primeiro).
-- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer).
+- **Ramo de topo: `feat/fix-task-points-guards`** (a partir de `feat/fix-delete-account` `fecb39b`, ainda por fundir).
+- Cadeia: `main` até `00dff5f` (PR #11 de `feat/fix-delete-space` fundido a 22/12/2026). Por fundir: `feat/fix-delete-account` -> `feat/fix-task-points-guards`.
+- Fila de trabalho: `docs/ROADMAP.md` (primeiro `- [ ]` por fazer: R-01 h).
+
+## Branch `feat/fix-task-points-guards` (R-01 g: guardas em tarefas, pontos e Luma)
+- Branch a partir de `feat/fix-delete-account` (`fecb39b`) a 23/12/2026. Migração `0021_task_points_guards.sql`, sem mexer em migrações já aplicadas.
+- **Achados fechados:** N2 (prazo vencido só o admin muda; prazo por vencer continua editável), N5 (`conceived_by` só o próprio ou vazio para membro comum; `created_at` sempre `now()` vindo da API), N7 (tarefa de membro comum nasce com 0 pontos; 0 e 10, o valor por defeito da coluna, são aceites e gravados como 0), N8 (`guard_task_insert`, `guard_task_update`, `protect_task_points` e `protect_task_assignment` em SECURITY INVOKER com `current_user not in ('authenticated', 'anon')`; comentário errado da 0011 corrigido com `comment on function`), M2 (`adjust_points`: só membros do espaço, valor entre -10000 e 10000 sem ser 0, nota obrigatória), M7 com S8 (`luma_propose`: período de 1 a 31 dias, sem sobrepor propostas aprovadas, recusa com outra pendente no espaço), B1 da revisão de 14/12 (`validate_task` limpa `executed_by` e `completed_at` sempre que `status <> 'done'`), B1 da auditoria de 10/12 (decisão 28: ninguém confirma a própria tarefa, nem o admin; quem confirma tem de ver a tarefa), B3 (`points_total` `null` com menos de 3 membros), A3 b (nem o admin cria tarefa já confirmada) e W3 (decisão 32: reabrir tarefa confirmada só o admin; concluir tarefa com responsável só o responsável ou o admin).
+- Testes antigos atualizados: 0011 (a tarefa do membro nasce com 0 pontos), 0012 (o membro comum já não reabre a confirmada, o admin reabre; +1 teste, 23) e 0004 (é o admin que reabre a confirmada).
+- pgTAP `0021_task_points_guards.test.sql` (34 testes). Antes da migração falhavam 21 de 34 (e o 0011 n.º 8 e o 0012 n.º 15 já atualizados), `/workspace/lumina-work/r01g/pre-fix-tap.txt`; depois, local **374 de 374** em 21 ficheiros (`/workspace/lumina-work/r01g/tap.txt`).
+- Lumina dev (`oilmnibrvcvppqzpfnyl`): migração `0021_task_points_guards` aplicada; com rollback, 0021 34/34, 0011 14/14, 0012 23/23, 0006 21/21, 0004 25/25 e 0003 20/20 (`/workspace/lumina-work/r01g/dev-tap.txt`).
+- App: `SpaceDashboard.pointsTotal` passa a `int?` e o painel do espaço esconde a linha «Pontos do espaço» quando vem `null` (B3); no ecrã da Luma, «Pedir proposta» fica desligado com uma proposta pendente e aparece «Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.» (S8). Ecrãs de tarefas sem mudanças (os erros do N7, B1 e W3 chegam pelo erro genérico que já existe). Testes novos: «B3: sem total de pontos com menos de 3 membros» e «S8: com uma proposta pendente o Propor fica desligado». `dart format` limpo, `flutter analyze` sem problemas, `flutter test` 169 verdes.
+- APK `/workspace/lumina-work/apk/lumina-dev-2026-12-23.apk` (arm64-v8a, 20 697 622 bytes) e web preview em `/workspace/lumina-work/web-preview` servido em `http://127.0.0.1:8080` (200).
+
+## Revisão do Claude de 22/12/2026 (vista a 23/12/2026)
+- **F1:** já fechado no PR #11 (`feat/fix-delete-space`).
+- **F2 (baixa), confirmado com SQL local a 23/12:** um admin convidado muda `spaces.created_by` para si (`spaces_update` só pede `is_admin(id)`). Não corrigido na 0021; registado no ROADMAP (R-02 ou migração pequena).
+- **F3 (baixa), confirmado:** o `0019_delete_space.test.sql` só conta 4 das 12 tabelas (`spaces`, `space_members`, `tasks`, `expenses`). Registado no ROADMAP (R-02).
+- **Q2:** já fechado na 0020.
+
+## Branch `feat/fix-delete-account` (R-01 f, parte 2: apagar a conta, passagem automática de posse e Q2)
+- Branch a partir do `main` (`00dff5f`) a 22/12/2026 (23h40, hora de Lisboa). Fecha o **R-01 f** por completo.
+- **P2 (decisão 29 e pendente 30), decisão 8 e Q2 confirmados e fechados neste ramo (migração `0020_delete_account.sql`).**
+  - `space_members.added_by` (nullable, `on delete set null`) preenchido por `accept_invite` com `inv.invited_by`.
+  - Revistas todas as chaves estrangeiras para `auth.users(id)` sem `on delete`: colunas de autoria/referência (`spaces.created_by`, `space_invites.invited_by`, `tasks.created_by` com remoção de `created_by_or_rule`, `points_events.created_by`, `task_rules.conceived_by`, `luma_proposals.reviewed_by`, `luma_proposal_items.assignee_id`, `expenses.created_by`, `settlements.created_by`) passam a `on delete set null`; colunas contabilísticas (`expenses.paid_by`, `expense_shares.user_id`, `settlements.from_user`, `settlements.to_user`) deixam de ter FK para `auth.users` para manter o `uuid` opaco e a PK de `expense_shares` quando a conta é apagada (os novos movimentos continuam validados em `create_expense` e `settlements_insert`).
+  - **Q2 fechado:** `guard_owner` (sem SECURITY DEFINER, `search_path = public`, sem EXECUTE para public/anon/authenticated) deixa de depender de `auth.uid() is null` para funções SECURITY DEFINER e aceita a GUC local `lumina.owner_handover = 'on'` apenas quando `current_user not in ('authenticated', 'anon')`, impedindo forja por utilizadores autenticados.
+  - Trigger `on_auth_user_deleted` (`BEFORE DELETE ON auth.users`) -> `handle_user_deleted()` (SECURITY DEFINER, `search_path = public`, sem EXECUTE para public/anon/authenticated): desativa regras fixas da Luma atribuídas ao utilizador, passa a posse ao primeiro membro atual adicionado pelo owner (`added_by = old.id`, por `joined_at`), ou ao seguinte se o anterior já saiu, ou ao membro atual mais antigo se não restar ninguém adicionado pelo owner (quem recebe fica também `role = 'admin'`), ou apaga o espaço se não restar mais ninguém; limpa `added_by = null` ainda dentro da janela protegida.
+  - RPC `delete_my_account()` (SECURITY DEFINER, `search_path = public`, EXECUTE só para `authenticated`): apaga o próprio utilizador em `auth.users` com sessão ativa (`auth.uid()`), disparando `on_auth_user_deleted` e todas as cascatas (perfil, pontos, linha de membro).
+  - `space_dashboard(p_space)`: nos saldos (`balances`), utilizadores sem perfil (`p.id is null`) aparecem como `Membro removido` e os saldos continuam a fechar a zero.
+- pgTAP `0020_delete_account.test.sql` (15 testes). Antes da migração falhava (0/15, `/workspace/lumina-work/r01f2/pre-fix-tap.txt`); depois, local **339 de 339** em 20 ficheiros (`/workspace/lumina-work/r01f2/tap.txt`).
+- Lumina dev (`oilmnibrvcvppqzpfnyl`): migração `0020_delete_account` aplicada; com rollback, 0020 15/15, 0019 13/13, 0017 8/8, 0010 6/6, 0009 12/12 e 0001 20/20.
+- App sem mudanças visuais: `dart format` limpo, `flutter analyze` sem problemas, `flutter test` 167 verdes. Sem APK nem web preview novos.
 
 ## Branch `feat/fix-delete-space` (R-01 f, parte 1: apagar o espaço e a linha do owner)
 - Branch a partir do `feat/fix-exmember-delete` (`08ede6a`, topo registado, ainda por fundir) a 22/12/2026.

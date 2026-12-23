@@ -227,6 +227,8 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     final t = AppLocalizations.of(context);
     final p = lumaProposalsForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
+    // S8 (0021): só uma proposta pendente de cada vez no espaço
+    final hasPending = value.value?.any((x) => x.isPending) ?? false;
     return Column(
       children: [
         ListTile(
@@ -245,10 +247,19 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: FilledButton(
             key: const Key('luma-propose'),
-            onPressed: _busy ? null : _propose,
+            onPressed: _busy || hasPending ? null : _propose,
             child: Text(t.lumaPropose),
           ),
         ),
+        if (hasPending)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              t.lumaPendingBlocksPropose,
+              key: const Key('luma-pending-hint'),
+              textAlign: TextAlign.center,
+            ),
+          ),
         Expanded(
           child: value.when(
             loading: () => const Center(child: CircularProgressIndicator()),

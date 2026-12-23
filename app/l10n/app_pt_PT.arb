@@ -376,6 +376,7 @@
   "lumaPropose": "Pedir proposta",
   "lumaPeriodInvalid": "O período tem de ter um fim igual ou posterior ao início, no máximo 31 dias.",
   "lumaProposeError": "Não deu para pedir a proposta.",
+  "lumaPendingBlocksPropose": "Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.",
   "lumaLoadError": "Não deu para carregar as propostas.",
   "lumaEmpty": "Ainda não há propostas. Escolhe o período e pede uma à Luma.",
   "lumaNoItems": "Esta proposta não tem tarefas. Confirma se há regras ativas.",

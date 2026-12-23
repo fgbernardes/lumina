@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pt'),
@@ -114,10 +114,16 @@ select throws_ok(
       where id = '55555555-5555-5555-5555-555555555521' $$,
   '42501', null, 'Membro comum não limpa a confirmação');
 
--- Reabrir continua a funcionar e estorna os pontos
+-- W3 (0021): reabrir uma tarefa confirmada só o admin
+select throws_ok(
+  $$ update tasks set status = 'todo' where id = '55555555-5555-5555-5555-555555555521' $$,
+  '42501', null, 'Membro comum já não reabre a tarefa confirmada (W3)');
+
+-- O admin reabre e os pontos são estornados
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 select lives_ok(
   $$ update tasks set status = 'todo' where id = '55555555-5555-5555-5555-555555555521' $$,
-  'Membro comum reabre a tarefa confirmada');
+  'Admin reabre a tarefa confirmada');
 
 select is(
   (select coalesce(verified_at::text, '-') || '/' || coalesce(executed_by::text, '-')
@@ -130,6 +136,7 @@ select is(
   0, 'Os pontos da confirmação foram estornados');
 
 -- Concluir e confirmar outra vez
+select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select lives_ok(
   $$ update tasks set status = 'done' where id = '55555555-5555-5555-5555-555555555521' $$,
   'Membro comum volta a concluir');

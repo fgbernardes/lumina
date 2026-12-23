@@ -128,8 +128,10 @@ select is((select total from points_balance
   'Com opt-in, C vê pontos de B');
 
 -- ========== Reabrir e voltar a ganhar ==========
-select pg_temp.login('00000000-0000-0000-0000-00000000000b');
+-- Desde a 0021 (W3), reabrir uma tarefa confirmada só o admin
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 update tasks set status = 'todo' where id = '55555555-5555-5555-5555-555555555551';
+select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select is((select verified_at from tasks where id = '55555555-5555-5555-5555-555555555551'),
   null, 'Reabrir limpa a confirmação');
 select is((select points from points_events
