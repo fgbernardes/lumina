@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
+import 'package:lumina/core/theme/lumina_widgets.dart';
 import 'package:lumina/features/dashboard/dashboard_screen.dart';
 
 import 'fakes.dart';
@@ -93,7 +94,7 @@ void main() {
   testWidgets('pessoal: carregamento e depois os números', (tester) async {
     final rpc = _rpc()..gate = Completer<void>();
     await _pump(tester, rpc);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LuminaSkeletonList), findsOneWidget);
     rpc.gate!.complete();
     await tester.pumpAndSettle();
     expect(rpc.calls, contains('my_dashboard:s1'));
@@ -151,14 +152,14 @@ void main() {
   ) async {
     await _pump(tester, _rpc());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Espaço'));
+    await tester.tap(find.text('O nosso espaço'));
     await tester.pumpAndSettle();
     expect(find.text('Cozinha'), findsOneWidget);
     expect(
       find.text('Por fazer 2 · Em curso 1 · Feitas 3 · Canceladas 0'),
       findsOneWidget,
     );
-    expect(find.text('Sem zona'), findsOneWidget);
+    expect(find.text('Sem divisão'), findsOneWidget);
     expect(_trailing('space-shopping', '3'), findsOneWidget);
     expect(_trailing('space-points', '18'), findsOneWidget);
     expect(find.text('1.'), findsOneWidget);
@@ -207,11 +208,11 @@ void main() {
       };
     await _pump(tester, rpc);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Espaço'));
+    await tester.tap(find.text('O nosso espaço'));
     await tester.pumpAndSettle();
-    expect(find.text('Ainda não há zonas nem tarefas.'), findsOneWidget);
-    expect(find.text('Sem zona'), findsNothing);
-    expect(find.text('Ninguém aderiu ao ranking.'), findsOneWidget);
+    expect(find.text('Ainda não há divisões nem tarefas.'), findsOneWidget);
+    expect(find.text('Sem divisão'), findsNothing);
+    expect(find.text('Ninguém aderiu à classificação.'), findsOneWidget);
     expect(find.byKey(const Key('balances')), findsNothing);
     expect(find.text('Saldos'), findsNothing);
   });
@@ -227,7 +228,7 @@ void main() {
       };
     await _pump(tester, rpc);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Espaço'));
+    await tester.tap(find.text('O nosso espaço'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('space-points')), findsNothing);
     expect(find.text('Pontos do espaço'), findsNothing);
@@ -240,7 +241,7 @@ void main() {
     final rpc = _rpc()..errors['space_dashboard'] = Exception('rede');
     await _pump(tester, rpc);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Espaço'));
+    await tester.tap(find.text('O nosso espaço'));
     await tester.pumpAndSettle();
     expect(find.text('Não deu para carregar o painel.'), findsOneWidget);
     rpc.errors.clear();
@@ -269,14 +270,16 @@ void main() {
   testWidgets('atalho do painel para despesas', (tester) async {
     await _pump(tester, _rpc());
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('dash-expenses')), findsOneWidget);
-    expect(find.byTooltip('Despesas'), findsOneWidget);
+    // ADR-050: em desktop (>= 760 px), Tarefas, Compras, Despesas e Luma ficam no NavigationRail,
+    // sem atalhos redundantes na AppBar; mantem-se Atualizar, Membros, Planta e Privacidade.
+    expect(find.byKey(const Key('dash-refresh')), findsOneWidget);
+    expect(find.byTooltip('Atualizar'), findsOneWidget);
+    expect(find.byKey(const Key('dash-expenses')), findsNothing);
+    expect(find.byKey(const Key('dash-luma')), findsNothing);
     expect(find.byKey(const Key('dash-members')), findsOneWidget);
     expect(find.byTooltip('Membros'), findsOneWidget);
     expect(find.byKey(const Key('dash-floorplan')), findsOneWidget);
     expect(find.byTooltip('Planta'), findsOneWidget);
-    expect(find.byKey(const Key('dash-luma')), findsOneWidget);
-    expect(find.byTooltip('Luma'), findsOneWidget);
     expect(find.byKey(const Key('dash-privacy')), findsOneWidget);
     expect(find.byTooltip('Os teus dados'), findsOneWidget);
   });

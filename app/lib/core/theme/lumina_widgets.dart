@@ -359,12 +359,19 @@ class LuminaStatTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            value,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontFamily: LuminaTokens.fontDisplay,
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.onSurface,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontFamily: LuminaTokens.fontDisplay,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
             ),
           ),
         ],
@@ -373,7 +380,7 @@ class LuminaStatTile extends StatelessWidget {
   }
 }
 
-/// Barra de progresso turquesa acompanhada sempre por contagem textual.
+/// Barra de progresso com contraste WCAG 2.2 AA (ADR-052) e contagem textual.
 class LuminaProgressBar extends StatelessWidget {
   const LuminaProgressBar({
     super.key,
@@ -390,6 +397,13 @@ class LuminaProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final fillColor = isDark
+        ? LuminaTokens.progressoPreenchimentoEscuro
+        : LuminaTokens.progressoPreenchimentoClaro;
+    final trackColor = isDark
+        ? LuminaTokens.escuroTrilho
+        : LuminaTokens.trilhoProgresso;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -403,14 +417,19 @@ class LuminaProgressBar extends StatelessWidget {
         const SizedBox(height: 8),
         ClipRRect(
           borderRadius: BorderRadius.circular(LuminaRadius.pill),
-          child: LinearProgressIndicator(value: ratio, minHeight: 10),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 10,
+            color: fillColor,
+            backgroundColor: trackColor,
+          ),
         ),
       ],
     );
   }
 }
 
-/// Estado vazio acolhedor da Lumina.
+/// Estado vazio acolhedor da Lumina, com suporte a mascote Estrela estatica.
 class LuminaEmptyState extends StatelessWidget {
   const LuminaEmptyState({
     super.key,
@@ -418,7 +437,10 @@ class LuminaEmptyState extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.showLogo = false,
+    this.showMascot = false,
     this.actionLabel,
+    this.actionIcon,
+    this.actionKey,
     this.onAction,
     this.secondaryActionLabel,
     this.onSecondaryAction,
@@ -428,7 +450,10 @@ class LuminaEmptyState extends StatelessWidget {
   final String? subtitle;
   final IconData? icon;
   final bool showLogo;
+  final bool showMascot;
   final String? actionLabel;
+  final IconData? actionIcon;
+  final Key? actionKey;
   final VoidCallback? onAction;
   final String? secondaryActionLabel;
   final VoidCallback? onSecondaryAction;
@@ -438,62 +463,84 @@ class LuminaEmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: LuminaCard(
-          padding: const EdgeInsets.all(LuminaSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showLogo)
-                const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 56)
-              else
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? LuminaTokens.escuroMentaSuave
-                        : LuminaTokens.mentaSuave,
-                    borderRadius: BorderRadius.circular(LuminaRadius.md),
-                  ),
-                  child: Icon(
-                    icon ?? Icons.auto_awesome_outlined,
-                    size: 30,
-                    color: isDark
-                        ? LuminaTokens.escuroSucessoTexto
-                        : LuminaTokens.verdeProfundo,
-                  ),
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: LuminaCard(
+            padding: const EdgeInsets.all(LuminaSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: showMascot
+                      ? const LuminaMascot(size: 64)
+                      : showLogo
+                      ? const LuminaLogo(
+                          variant: LuminaLogoVariant.symbol,
+                          height: 56,
+                        )
+                      : Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? LuminaTokens.escuroMentaSuave
+                                : LuminaTokens.mentaSuave,
+                            borderRadius: BorderRadius.circular(
+                              LuminaRadius.md,
+                            ),
+                          ),
+                          child: Icon(
+                            icon ?? Icons.auto_awesome_outlined,
+                            size: 30,
+                            color: isDark
+                                ? LuminaTokens.escuroSucessoTexto
+                                : LuminaTokens.verdeProfundo,
+                          ),
+                        ),
                 ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 Text(
-                  subtitle!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  title,
+                  style: theme.textTheme.titleMedium,
                   textAlign: TextAlign.center,
                 ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    subtitle!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 18),
+                  actionIcon != null
+                      ? FilledButton.icon(
+                          key: actionKey,
+                          onPressed: onAction,
+                          icon: Icon(actionIcon),
+                          label: Text(actionLabel!),
+                        )
+                      : FilledButton(
+                          key: actionKey,
+                          onPressed: onAction,
+                          child: Text(actionLabel!),
+                        ),
+                ],
+                if (secondaryActionLabel != null &&
+                    onSecondaryAction != null) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: onSecondaryAction,
+                    child: Text(secondaryActionLabel!),
+                  ),
+                ],
               ],
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 18),
-                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-              ],
-              if (secondaryActionLabel != null &&
-                  onSecondaryAction != null) ...[
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: onSecondaryAction,
-                  child: Text(secondaryActionLabel!),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -558,6 +605,93 @@ class LuminaLumaBanner extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Bloco de esqueleto de carregamento sem dependencias externas (ADR-051).
+class LuminaSkeleton extends StatelessWidget {
+  const LuminaSkeleton({
+    super.key,
+    this.width = double.infinity,
+    required this.height,
+    this.radius = LuminaRadius.sm,
+  });
+
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: isDark
+            ? LuminaTokens.escuroTrilho.withValues(alpha: 0.55)
+            : LuminaTokens.trilhoProgresso.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+/// Lista de esqueletos de carregamento para paineis e listas 1.0 (ADR-051).
+class LuminaSkeletonList extends StatelessWidget {
+  const LuminaSkeletonList({super.key, this.itemCount = 4});
+
+  final int itemCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'A carregar',
+      child: ListView.separated(
+        padding: const EdgeInsets.all(LuminaSpacing.md),
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: itemCount,
+        separatorBuilder: (_, _) => const SizedBox(height: LuminaSpacing.sm),
+        itemBuilder: (_, index) => LuminaCard(
+          padding: const EdgeInsets.all(LuminaSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LuminaSkeleton(width: index == 0 ? 180 : 140, height: 16),
+              const SizedBox(height: 10),
+              const LuminaSkeleton(height: 12),
+              const SizedBox(height: 8),
+              const LuminaSkeleton(width: 210, height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botao explicito «Atualizar» com alvo tátil minimo de 48x48 dp (ADR-051).
+class LuminaRefreshButton extends StatelessWidget {
+  const LuminaRefreshButton({
+    super.key,
+    required this.onPressed,
+    this.tooltip = 'Atualizar',
+  });
+
+  final VoidCallback onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: const BoxConstraints(
+        minWidth: LuminaTokens.touchMin,
+        minHeight: LuminaTokens.touchMin,
+      ),
+      icon: const Icon(Icons.refresh_rounded),
     );
   }
 }

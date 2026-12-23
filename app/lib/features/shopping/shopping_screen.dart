@@ -57,20 +57,29 @@ class ShoppingScreen extends ConsumerWidget {
     return LuminaScaffold(
       title: t.navShopping,
       currentRoute: AppRoutes.shopping,
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('shopping-create'),
-        onPressed: () => _create(context, ref, spaceId),
-        icon: const Icon(Icons.add),
-        label: Text(t.shoppingCreate),
+      actions: [
+        LuminaRefreshButton(
+          key: const Key('shopping-refresh'),
+          tooltip: t.actionRefresh,
+          onPressed: () {
+            ref.invalidate(shoppingForSpaceProvider(spaceId));
+            ref.invalidate(myDashboardProvider(spaceId));
+            ref.invalidate(spaceDashboardProvider(spaceId));
+          },
+        ),
+      ],
+      body: _ShoppingList(
+        spaceId: spaceId,
+        onCreate: () => _create(context, ref, spaceId),
       ),
-      body: _ShoppingList(spaceId: spaceId),
     );
   }
 }
 
 class _ShoppingList extends ConsumerStatefulWidget {
-  const _ShoppingList({required this.spaceId});
+  const _ShoppingList({required this.spaceId, required this.onCreate});
   final String spaceId;
+  final VoidCallback onCreate;
 
   @override
   ConsumerState<_ShoppingList> createState() => _ShoppingListState();
@@ -104,7 +113,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final p = shoppingForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LuminaSkeletonList(),
       error: (_, _) => _Message(
         text: t.shoppingLoadError,
         action: t.retry,
@@ -115,8 +124,14 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           return Padding(
             padding: const EdgeInsets.all(LuminaSpacing.lg),
             child: LuminaEmptyState(
-              icon: Icons.shopping_bag_outlined,
+              showMascot: true,
               title: t.shoppingEmpty,
+              actionKey: const Key('shopping-create'),
+              actionIcon: Icons.add,
+              actionLabel: t.shoppingCreate,
+              onAction: widget.onCreate,
+              secondaryActionLabel: t.actionRefresh,
+              onSecondaryAction: () => ref.invalidate(p),
               key: const Key('shopping-empty'),
             ),
           );
@@ -144,14 +159,29 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
               LuminaCard(
-                child: LuminaProgressBar(
-                  completed: bought.length,
-                  total: needed.length + bought.length,
-                  label:
-                      '${bought.length} de ${needed.length + bought.length} artigos comprados',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LuminaProgressBar(
+                      completed: bought.length,
+                      total: needed.length + bought.length,
+                      label:
+                          '${bought.length} de ${needed.length + bought.length} artigos comprados',
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('shopping-create'),
+                        onPressed: widget.onCreate,
+                        icon: const Icon(Icons.add),
+                        label: Text(t.shoppingCreate),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               LuminaLumaBanner(

@@ -46,6 +46,11 @@ class DashboardScreen extends ConsumerWidget {
       );
     }
     final isWide = MediaQuery.sizeOf(context).width >= 760;
+    void refreshBoth() {
+      ref.invalidate(myDashboardProvider(spaceId));
+      ref.invalidate(spaceDashboardProvider(spaceId));
+    }
+
     return DefaultTabController(
       length: 2,
       child: LuminaScaffold(
@@ -53,24 +58,10 @@ class DashboardScreen extends ConsumerWidget {
         currentRoute: AppRoutes.dashboard,
         actions: isWide
             ? [
-                IconButton(
-                  tooltip: t.navTasks,
-                  icon: const Icon(Icons.task_alt),
-                  onPressed: () =>
-                      GoRouter.maybeOf(context)?.push(AppRoutes.tasks),
-                ),
-                IconButton(
-                  tooltip: t.navShopping,
-                  icon: const Icon(Icons.shopping_cart),
-                  onPressed: () =>
-                      GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
-                ),
-                IconButton(
-                  key: const Key('dash-expenses'),
-                  tooltip: t.navExpenses,
-                  icon: const Icon(Icons.payments),
-                  onPressed: () =>
-                      GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+                LuminaRefreshButton(
+                  key: const Key('dash-refresh'),
+                  tooltip: t.actionRefresh,
+                  onPressed: refreshBoth,
                 ),
                 IconButton(
                   key: const Key('dash-members'),
@@ -87,26 +78,19 @@ class DashboardScreen extends ConsumerWidget {
                       GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
                 ),
                 IconButton(
-                  key: const Key('dash-luma'),
-                  tooltip: t.navLuma,
-                  icon: const Icon(Icons.auto_awesome),
-                  onPressed: () =>
-                      GoRouter.maybeOf(context)?.push(AppRoutes.luma),
-                ),
-                IconButton(
                   key: const Key('dash-privacy'),
                   tooltip: t.navPrivacy,
                   icon: const Icon(Icons.policy_outlined),
                   onPressed: () =>
                       GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
                 ),
-                IconButton(
-                  tooltip: t.dashChooseSpace,
-                  icon: const Icon(Icons.swap_horiz),
-                  onPressed: toSpaces,
-                ),
               ]
             : [
+                LuminaRefreshButton(
+                  key: const Key('dash-refresh'),
+                  tooltip: t.actionRefresh,
+                  onPressed: refreshBoth,
+                ),
                 PopupMenuButton<String>(
                   key: const Key('dash-more-menu'),
                   icon: const Icon(Icons.more_vert),
@@ -139,8 +123,20 @@ class DashboardScreen extends ConsumerWidget {
               ],
         bottom: TabBar(
           tabs: [
-            Tab(text: t.dashTabMine),
-            Tab(text: t.dashTabSpace),
+            Tab(
+              child: Text(
+                t.dashTabMine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Tab(
+              child: Text(
+                t.dashTabSpace,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         body: TabBarView(
@@ -167,40 +163,42 @@ class MyDashboardView extends ConsumerWidget {
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
       onRetry: () => ref.invalidate(p),
-      children: (d) {
+      twoColumnBuilder: (d) {
         final allClear =
             d.openTasks == 0 &&
             d.overdue == 0 &&
             d.myShoppingNeeded == 0 &&
             d.balanceCents == 0;
-        return [
+        final left = <Widget>[
           LuminaCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.dashTabMine,
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: 52,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: LuminaTokens.turquesa,
-                              borderRadius: BorderRadius.circular(
-                                LuminaRadius.pill,
-                              ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.dashTabMine,
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          width: 52,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: LuminaTokens.turquesa,
+                            borderRadius: BorderRadius.circular(
+                              LuminaRadius.pill,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     LuminaStatusBadge(
                       label: allClear
@@ -275,6 +273,8 @@ class MyDashboardView extends ConsumerWidget {
                 ? LuminaBadgeTone.error
                 : LuminaBadgeTone.success,
           ),
+        ];
+        final right = <Widget>[
           LuminaStatTile(
             tileKey: const Key('my-balance'),
             icon: Icons.euro,
@@ -312,6 +312,7 @@ class MyDashboardView extends ConsumerWidget {
             onTap: () => router?.push(AppRoutes.luma),
           ),
         ];
+        return (left, right);
       },
     );
   }
@@ -331,7 +332,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
       onRetry: () => ref.invalidate(p),
-      children: (d) {
+      twoColumnBuilder: (d) {
         String who(UserAmount u) {
           final name = u.displayName ?? t.dashUnknownMember;
           return u.userId == me ? t.dashMemberYou(name) : name;
@@ -345,7 +346,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
                   z.todo + z.inProgress + z.done + z.cancelled > 0,
             )
             .toList();
-        return [
+        final left = <Widget>[
           LuminaSectionHeader(title: t.dashZones, showAccent: true),
           if (zones.isEmpty)
             LuminaCard(
@@ -411,7 +412,9 @@ class SpaceDashboardPanel extends ConsumerWidget {
               value: '${d.pointsTotal}',
               tone: LuminaBadgeTone.warning,
             ),
-          LuminaSectionHeader(title: t.dashRanking),
+        ];
+        final right = <Widget>[
+          LuminaSectionHeader(title: t.dashRanking, showAccent: true),
           if (d.ranking.isEmpty)
             LuminaCard(
               child: Text(t.dashRankingEmpty, key: const Key('ranking-empty')),
@@ -485,24 +488,28 @@ class SpaceDashboardPanel extends ConsumerWidget {
             onTap: () => router?.push(AppRoutes.luma),
           ),
         ];
+        return (left, right);
       },
     );
   }
 }
 
-/// Carregamento, erro com "Tentar outra vez" e lista com puxar para atualizar.
+/// Carregamento com esqueleto, erro com "Tentar outra vez" e layout responsivo
+/// (1 coluna em mobile, 2 colunas em Web desktop >= 1024 px conforme ADR-050).
 class _AsyncList<T> extends StatelessWidget {
   const _AsyncList({
     required this.value,
     required this.onRefresh,
     required this.onRetry,
-    required this.children,
-  });
+    this.children,
+    this.twoColumnBuilder,
+  }) : assert(children != null || twoColumnBuilder != null);
 
   final AsyncValue<T> value;
   final Future<T> Function() onRefresh;
   final VoidCallback onRetry;
-  final List<Widget> Function(T) children;
+  final List<Widget> Function(T)? children;
+  final (List<Widget>, List<Widget>) Function(T)? twoColumnBuilder;
 
   Future<void> _refresh() async {
     try {
@@ -515,8 +522,9 @@ class _AsyncList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LuminaSkeletonList(),
       error: (_, _) => Padding(
         padding: const EdgeInsets.all(LuminaSpacing.lg),
         child: LuminaEmptyState(
@@ -532,10 +540,46 @@ class _AsyncList<T> extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(LuminaSpacing.md),
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children(d),
-            ),
+            if (isDesktop && twoColumnBuilder != null)
+              Builder(
+                builder: (_) {
+                  final (left, right) = twoColumnBuilder!(d);
+                  return Row(
+                    key: const Key('dash-two-columns'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: left,
+                        ),
+                      ),
+                      const SizedBox(width: LuminaSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: right,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              )
+            else if (twoColumnBuilder != null)
+              Builder(
+                builder: (_) {
+                  final (left, right) = twoColumnBuilder!(d);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [...left, ...right],
+                  );
+                },
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children!(d),
+              ),
           ],
         ),
       ),

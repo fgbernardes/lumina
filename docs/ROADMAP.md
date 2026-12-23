@@ -310,3 +310,10 @@ Achados anteriores ainda abertos: M1, M3, B8 e V1 (R-01 h), M6 (R-01 j), M5 (R-0
 
 - **B1 a B7, B9**: endurecimentos menores (B3 convites gastos por quem já é membro e convites expirados na lista; B5 confirmar uma tarefa que não se vê; B9 pré-visualização do convite, pode ir no R-23). Entram na matriz do R-02 ou no item da funcionalidade respetiva.
 - **Sugestão de ordem do Claude (13/12)**: passar o polish visual (R-30, R-31, R-36) para depois da 1.0. Não aplicada; ficam onde estão até o Filipe decidir.
+
+
+## Atualização Lote 5 (23/12/2026)
+- **PR #17 fundido em `main` (`f820cfb`);** runbook de aplicação das migrações `0022` e `0023` em dev pronto em `docs/RUNBOOK_0022_0023_DEV.md` (aguarda autorização para aplicar em `oilmnibrvcvppqzpfnyl`).
+- **R-37 / R-38 (PR #16, retargeted para `main`):** implementadas as 6 decisões visuais aprovadas (ADR-047 a ADR-052) e as correções obrigatórias de contraste, microcopy, botões integrados, 2 colunas Web, botão «Atualizar», esqueletos de carregamento e ampliação de texto 1.3x/1.5x; capturas `rev4` geradas para validação ADR-035 antes do merge.
+- **R-43:** pacote de testes em dispositivo real (APK debug + guia e checklists) disponibilizado no Drive do projeto; permanece por validar em Samsung real.
+- **R-55:** rascunho atualizado para `v0.2` em `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md`, mantendo placeholders pendentes até publicação.

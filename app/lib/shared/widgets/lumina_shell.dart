@@ -105,23 +105,26 @@ class LuminaScaffold extends ConsumerWidget {
 
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 760;
+    final tightHeader =
+        !isWide && MediaQuery.textScalerOf(context).scale(14) >= 19;
 
     final appBar = AppBar(
       title: Row(
         children: [
           if (!isWide) ...[
             const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 26),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
           ],
           Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
         ],
       ),
       actions: [
-        if (showSpaceChip && spaceName != null)
+        if (showSpaceChip && spaceName != null && !tightHeader)
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: _SpacePill(
               name: spaceName,
+              compact: !isWide,
               onTap: () => router?.go(AppRoutes.spaces),
             ),
           ),
@@ -201,9 +204,14 @@ class LuminaScaffold extends ConsumerWidget {
 }
 
 class _SpacePill extends StatelessWidget {
-  const _SpacePill({required this.name, required this.onTap});
+  const _SpacePill({
+    required this.name,
+    required this.onTap,
+    this.compact = false,
+  });
   final String name;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -214,31 +222,40 @@ class _SpacePill extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(LuminaRadius.pill),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.home_rounded,
-                size: 18,
-                color: isDark
-                    ? LuminaTokens.escuroSucessoTexto
-                    : LuminaTokens.verdeProfundo,
-              ),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(
-                  name,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurface,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: LuminaTokens.touchMin,
+            minHeight: LuminaTokens.touchMin,
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 8 : 14,
+              vertical: 10,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.home_rounded,
+                  size: 18,
+                  color: isDark
+                      ? LuminaTokens.escuroSucessoTexto
+                      : LuminaTokens.verdeProfundo,
+                ),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: compact ? 76 : 140),
+                  child: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

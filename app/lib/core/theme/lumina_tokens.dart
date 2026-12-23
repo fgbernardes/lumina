@@ -32,6 +32,7 @@ class LuminaTokens {
   static const Color bordaSuave = Color(0xFFCBDAD7);
   static const Color textoPrimario = azulPetroleo;
   static const Color textoSecundario = Color(0xFF455D61);
+  static const Color progressoPreenchimentoClaro = verdeProfundo;
   static const Color trilhoProgresso = Color(0xFFCBDAD7);
   static const Color desativado = Color(0xFFDCE5E3);
   static const Color sobreDesativado = Color(0xFF44595B);
@@ -71,6 +72,7 @@ class LuminaTokens {
   static const Color escuroTextoPrimario = marfim;
   static const Color escuroTextoSecundario = Color(0xFFC3D6D4);
   static const Color escuroMentaSuave = Color(0xFF223E40);
+  static const Color progressoPreenchimentoEscuro = escuroPrimario;
   static const Color escuroTrilho = Color(0xFF41595B);
   static const Color escuroDesativado = Color(0xFF334B4D);
   static const Color escuroSobreDesativado = Color(0xFFD1DEDB);

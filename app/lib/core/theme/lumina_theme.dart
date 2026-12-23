@@ -218,16 +218,14 @@ class LuminaTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        elevation: isDark ? 0 : 2,
-        focusElevation: isDark ? 0 : 3,
-        hoverElevation: isDark ? 0 : 3,
-        highlightElevation: isDark ? 0 : 1,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
         disabledElevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.button),
-          side: isDark
-              ? const BorderSide(color: LuminaTokens.escuroBorda, width: 1)
-              : BorderSide.none,
+          side: BorderSide.none,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -287,7 +285,9 @@ class LuminaTheme {
         checkColor: WidgetStateProperty.all(LuminaTokens.onAccent),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: LuminaTokens.turquesa,
+        color: isDark
+            ? LuminaTokens.progressoPreenchimentoEscuro
+            : LuminaTokens.progressoPreenchimentoClaro,
         linearTrackColor: isDark
             ? LuminaTokens.escuroTrilho
             : LuminaTokens.trilhoProgresso,

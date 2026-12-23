@@ -72,8 +72,8 @@
   "roleAdmin": "Admin",
   "roleMember": "Membro",
   "spaceSelected": "Espaço atual",
-  "dashTabMine": "Eu",
-  "dashTabSpace": "Espaço",
+  "dashTabMine": "O meu dia",
+  "dashTabSpace": "O nosso espaço",
   "dashNoSpace": "Ainda não escolheste um espaço.",
   "dashChooseSpace": "Escolher espaço",
   "dashLoadError": "Não deu para carregar o painel.",
@@ -84,9 +84,9 @@
   "dashPoints": "Os teus pontos",
   "dashMyShopping": "Compras que adicionaste por comprar",
   "dashAllClear": "Está tudo em dia.",
-  "dashZones": "Zonas",
-  "dashNoZone": "Sem zona",
-  "dashZonesEmpty": "Ainda não há zonas nem tarefas.",
+  "dashZones": "Divisões",
+  "dashNoZone": "Sem divisão",
+  "dashZonesEmpty": "Ainda não há divisões nem tarefas.",
   "dashZoneCounts": "Por fazer {todo} · Em curso {inProgress} · Feitas {done} · Canceladas {cancelled}",
   "@dashZoneCounts": {
     "placeholders": {
@@ -106,8 +106,8 @@
   },
   "dashShoppingNeeded": "Por comprar",
   "dashPointsTotal": "Pontos do espaço",
-  "dashRanking": "Ranking",
-  "dashRankingEmpty": "Ninguém aderiu ao ranking.",
+  "dashRanking": "Classificação",
+  "dashRankingEmpty": "Ninguém aderiu à classificação.",
   "dashBalances": "Saldos",
   "dashBalancesEmpty": "Ainda não há despesas.",
   "dashUnknownMember": "Membro",
@@ -155,8 +155,8 @@
   "zoneWorkbench": "Bancada",
   "tasksEmpty": "Ainda não há tarefas. Cria a primeira.",
   "tasksLoadError": "Não deu para carregar as tarefas.",
-  "tasksCreate": "Nova tarefa",
-  "tasksCreateTitle": "Nova tarefa",
+  "tasksCreate": "Criar tarefa",
+  "tasksCreateTitle": "Criar tarefa",
   "tasksTitle": "Título",
   "tasksTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
   "tasksCreateError": "Não deu para criar a tarefa.",
@@ -180,10 +180,10 @@
   "tasksReopen": "Reabrir",
   "tasksReopenHint": "Volta a Por fazer. Se já estava confirmada, os pontos desta tarefa são estornados.",
   "tasksReopenError": "Não deu para reabrir a tarefa.",
-  "shoppingEmpty": "Ainda não há nada para comprar. Acrescenta o primeiro item.",
+  "shoppingEmpty": "Ainda não há nada para comprar. Adiciona o primeiro artigo.",
   "shoppingLoadError": "Não deu para carregar a lista de compras.",
-  "shoppingCreate": "Novo item",
-  "shoppingCreateTitle": "Novo item",
+  "shoppingCreate": "Adicionar artigo",
+  "shoppingCreateTitle": "Adicionar artigo",
   "shoppingName": "Nome",
   "shoppingNameInvalid": "O nome tem de ter entre 1 e 80 caracteres.",
   "shoppingCreateError": "Não deu para acrescentar o item.",
@@ -396,8 +396,12 @@
   "lumaPeriodRange": "{start} a {end}",
   "@lumaPeriodRange": {
     "placeholders": {
-      "start": { "type": "String" },
-      "end": { "type": "String" }
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
     }
   },
   "lumaApprove": "Aprovar",
@@ -410,7 +414,9 @@
   "lumaApproved": "{count, plural, =0{A proposta foi aprovada, sem tarefas novas.} =1{A proposta foi aprovada. Foi criada 1 tarefa.} other{A proposta foi aprovada. Foram criadas {count} tarefas.}}",
   "@lumaApproved": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "lumaRejected": "A proposta foi rejeitada.",
@@ -451,5 +457,6 @@
   "privacyEu": "Os dados da Lumina ficam na União Europeia, na região eu-west-1 do fornecedor.",
   "privacyRls": "Cada espaço está isolado dos outros. O acesso às linhas na base de dados segue políticas RLS: só os membros vêem o que é do seu espaço. Algumas coisas, como as propostas da Luma, só os administradores as vêem.",
   "privacyEncryption": "O fornecedor cifra os dados em repouso. Não há cifra ponta a ponta: quem opera a infra-estrutura técnica pode, em princípio, aceder aos dados.",
-  "privacyExport": "Antes de a app ir para as lojas, vais poder exportar os teus dados e apagar a conta. Isso ainda não está disponível nesta versão."
+  "privacyExport": "Antes de a app ir para as lojas, vais poder exportar os teus dados e apagar a conta. Isso ainda não está disponível nesta versão.",
+  "actionRefresh": "Atualizar"
 }

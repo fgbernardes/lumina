@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `221dcd4` (PR #13 fundido pelo Filipe a 23/12/2026), com as migrações `0001` a `0022`.
-- **Por fundir, por esta ordem:** PR #17 (`feat/security-definer-audit` -> `main`, `e5d4603`, 4/4 checks verdes, leva os commits dos PRs #14 e #15: migração `0023` e docs Fase 3) -> PR #16 (`feat/visual-v1-chatgpt` -> `feat/security-definer-audit`, 4/4 checks verdes, R-43 + Kit Visual 1.0 + correções ADR-035).
+- **No `main`:** `f820cfb` (PR #17 fundido a 23/12/2026 com autorização explícita do Filipe no Lote 5), com as migrações `0001` a `0023` e documentação Fase 3.
+- **PR ativo por fundir:** PR #16 (`feat/visual-v1-chatgpt` -> `main`, retargeted após merge do PR #17; inclui R-43, Kit Visual 1.0, decisões ADR-047 a ADR-052, correções ADR-035 rev3/rev4, R-55 v0.2, runbook `0022`/`0023` e proposta de limpeza de ramos). Aguarda validação visual `rev4` antes de qualquer merge.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (primeiro `- [ ]` por fazer: R-01 h).
 
@@ -552,3 +552,13 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - **ADR-035 (em revisão, R-37 e R-38 ainda abertos):** aplicadas as 10 correções do parecer de 23/12 ao ecrã de entrada e primeiros ecrãs representativos (O meu dia, O nosso espaço, Tarefas, Compras, Despesas) com shell responsiva `LuminaScaffold`. Aprovação visual global de R-37/R-38 e propostas pendentes do Manual Mestre (30 páginas, 62 pranchas, Estrela estática, novos ecrãs) aguardam validação do ChatGPT e do Filipe.
 - **ADR-036:** sem Realtime na 1.0 (atualização por pull-to-refresh e invalidação de providers após mutação).
 - **R-55 (rascunho):** criado `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md` em pt-PT para revisão e validação jurídica do Filipe (ADR-028).
+
+
+## Lote 5 (23/12/2026): execução ADR-035 rev3 e preparação rev4
+- **PR #17:** fundido em `main` (`f820cfb`).
+- **PR #16:** base alterada para `main` e `origin/main` integrado (`fe88550`); **ainda não fundido** (aguarda validação visual das capturas `rev4`).
+- **Migrações `0022` e `0023` em dev (`oilmnibrvcvppqzpfnyl`):** confirmadas ainda por aplicar em dev (última aplicada: `0021_task_points_guards`); runbook pronto em [RUNBOOK_0022_0023_DEV.md](RUNBOOK_0022_0023_DEV.md).
+- **Decisões visuais ADR-047 a ADR-052:** registadas no Registo Oficial de Decisões e implementadas no PR #16 (Estrela estática da Luma, separadores «O meu dia» e «O nosso espaço», botões integrados de largura total sem FAB em Tarefas e Compras, layout Web desktop em 2 colunas sem atalhos redundantes na AppBar, botão explícito «Atualizar», esqueletos `LuminaSkeletonList`, e barras de progresso WCAG 2.2 AA: Claro `#00796B` sobre `#CBDAD7` com rácio 3,69:1; Escuro `#64E5D2` sobre `#41595B` com rácio 4,88:1).
+- **R-55:** segunda versão de rascunho (`v0.2 Rascunho`) em [PRIVACIDADE_E_TERMOS_RASCUNHO.md](PRIVACIDADE_E_TERMOS_RASCUNHO.md), baseada na SQL real de `0020` e `0022`.
+- **R-43:** pacote de validação em dispositivo real preparado no Drive do projeto (APK debug + checklists Samsung, splash, ícone adaptativo, PWA e acessibilidade); testes em dispositivo real ainda **não** realizados.
+- **Ramos remotos:** 42 ramos analisados em [PROPOSTA_LIMPEZA_RAMOS.md](PROPOSTA_LIMPEZA_RAMOS.md) (2 a manter, 38 já fundidos candidatos a eliminar após OK, 2 não fundidos a rever); zero ramos eliminados.

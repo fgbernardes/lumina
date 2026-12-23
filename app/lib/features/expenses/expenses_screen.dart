@@ -80,6 +80,16 @@ class ExpensesScreen extends ConsumerWidget {
     return LuminaScaffold(
       title: t.navExpenses,
       currentRoute: AppRoutes.expenses,
+      actions: [
+        LuminaRefreshButton(
+          key: const Key('expenses-refresh'),
+          tooltip: t.actionRefresh,
+          onPressed: () {
+            ref.invalidate(expensesForSpaceProvider(spaceId));
+            ref.invalidate(spaceDashboardProvider(spaceId));
+          },
+        ),
+      ],
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('expenses-create'),
         onPressed: () => _create(context, ref, spaceId),
@@ -124,7 +134,7 @@ class _ExpensesBody extends ConsumerWidget {
         ]);
       },
       child: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LuminaSkeletonList(),
         error: (_, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [

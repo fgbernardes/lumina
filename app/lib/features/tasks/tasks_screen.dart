@@ -56,20 +56,25 @@ class TasksScreen extends ConsumerWidget {
     return LuminaScaffold(
       title: t.navTasks,
       currentRoute: AppRoutes.tasks,
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('tasks-create'),
-        onPressed: () => _create(context, ref, spaceId),
-        icon: const Icon(Icons.add),
-        label: Text(t.tasksCreate),
+      actions: [
+        LuminaRefreshButton(
+          key: const Key('tasks-refresh'),
+          tooltip: t.actionRefresh,
+          onPressed: () => ref.invalidate(tasksForSpaceProvider(spaceId)),
+        ),
+      ],
+      body: _TaskList(
+        spaceId: spaceId,
+        onCreate: () => _create(context, ref, spaceId),
       ),
-      body: _TaskList(spaceId: spaceId),
     );
   }
 }
 
 class _TaskList extends ConsumerStatefulWidget {
-  const _TaskList({required this.spaceId});
+  const _TaskList({required this.spaceId, required this.onCreate});
   final String spaceId;
+  final VoidCallback onCreate;
 
   @override
   ConsumerState<_TaskList> createState() => _TaskListState();
@@ -101,7 +106,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final p = tasksForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LuminaSkeletonList(),
       error: (_, _) => _Message(
         text: t.tasksLoadError,
         action: t.retry,
@@ -112,8 +117,14 @@ class _TaskListState extends ConsumerState<_TaskList> {
           return Padding(
             padding: const EdgeInsets.all(LuminaSpacing.lg),
             child: LuminaEmptyState(
-              icon: Icons.task_alt_rounded,
+              showMascot: true,
               title: t.tasksEmpty,
+              actionKey: const Key('tasks-create'),
+              actionIcon: Icons.add,
+              actionLabel: t.tasksCreate,
+              onAction: widget.onCreate,
+              secondaryActionLabel: t.actionRefresh,
+              onSecondaryAction: () => ref.invalidate(p),
               key: const Key('tasks-empty'),
             ),
           );
@@ -143,14 +154,29 @@ class _TaskListState extends ConsumerState<_TaskList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
               LuminaCard(
-                child: LuminaProgressBar(
-                  completed: done.length,
-                  total: todo.length + done.length,
-                  label:
-                      '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LuminaProgressBar(
+                      completed: done.length,
+                      total: todo.length + done.length,
+                      label:
+                          '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('tasks-create'),
+                        onPressed: widget.onCreate,
+                        icon: const Icon(Icons.add),
+                        label: Text(t.tasksCreate),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               LuminaLumaBanner(
