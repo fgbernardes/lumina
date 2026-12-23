@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'lumina_tokens.dart';
 
-/// Tema centralizado da Lumina (claro e escuro), fiel à Prancha Proposta 01
-/// do ChatGPT e validado para contraste WCAG 2.2 AA.
+/// Tema centralizado da Lumina 1.0 (claro e escuro), alinhado com o
+/// Kit Visual 1.0 (tokens.json), fontes locais Nunito e Inter, e WCAG 2.2 AA.
 class LuminaTheme {
   const LuminaTheme._();
 
@@ -14,58 +14,127 @@ class LuminaTheme {
     final isDark = brightness == Brightness.dark;
     final scheme = isDark ? _darkScheme : _lightScheme;
 
-    final baseText =
-        (isDark
-                ? Typography.material2021().white
-                : Typography.material2021().black)
-            .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
+    const displayStyle = TextStyle(
+      fontFamily: LuminaTokens.fontDisplay,
+      fontWeight: FontWeight.w700,
+    );
+    const bodyStyle = TextStyle(
+      fontFamily: LuminaTokens.fontBody,
+      fontWeight: FontWeight.w400,
+    );
+    const buttonStyle = TextStyle(
+      fontFamily: LuminaTokens.fontBody,
+      fontWeight: FontWeight.w700,
+    );
 
-    final textTheme = baseText.copyWith(
-      headlineLarge: baseText.headlineLarge?.copyWith(
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.6,
+    final textTheme = TextTheme(
+      displayLarge: displayStyle.copyWith(
+        fontSize: 36,
+        height: 44 / 36,
+        color: scheme.onSurface,
       ),
-      headlineMedium: baseText.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.4,
+      displayMedium: displayStyle.copyWith(
+        fontSize: 32,
+        height: 40 / 32,
+        color: scheme.onSurface,
       ),
-      headlineSmall: baseText.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.3,
+      headlineLarge: displayStyle.copyWith(
+        fontSize: 32,
+        height: 40 / 32,
+        color: scheme.onSurface,
       ),
-      titleLarge: baseText.titleLarge?.copyWith(
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.2,
+      headlineMedium: displayStyle.copyWith(
+        fontSize: 28,
+        height: 36 / 28,
+        color: scheme.onSurface,
       ),
-      titleMedium: baseText.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-      titleSmall: baseText.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-      bodyLarge: baseText.bodyLarge?.copyWith(height: 1.4),
-      bodyMedium: baseText.bodyMedium?.copyWith(height: 1.4),
-      labelLarge: baseText.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      headlineSmall: displayStyle.copyWith(
+        fontSize: 24,
+        height: 32 / 24,
+        color: scheme.onSurface,
+      ),
+      titleLarge: displayStyle.copyWith(
+        fontSize: 22,
+        height: 28 / 22,
+        color: scheme.onSurface,
+      ),
+      titleMedium: displayStyle.copyWith(
+        fontSize: 18,
+        height: 24 / 18,
+        color: scheme.onSurface,
+      ),
+      titleSmall: displayStyle.copyWith(
+        fontSize: 16,
+        height: 22 / 16,
+        color: scheme.onSurface,
+      ),
+      bodyLarge: bodyStyle.copyWith(
+        fontSize: 16,
+        height: 24 / 16,
+        color: scheme.onSurface,
+      ),
+      bodyMedium: bodyStyle.copyWith(
+        fontSize: 16,
+        height: 24 / 16,
+        color: scheme.onSurface,
+      ),
+      bodySmall: bodyStyle.copyWith(
+        fontSize: 14,
+        height: 20 / 14,
+        color: scheme.onSurfaceVariant,
+      ),
+      labelLarge: buttonStyle.copyWith(
+        fontSize: 16,
+        height: 24 / 16,
+        color: scheme.onSurface,
+      ),
+      labelMedium: buttonStyle.copyWith(
+        fontSize: 14,
+        height: 20 / 14,
+        color: scheme.onSurface,
+      ),
+      labelSmall: bodyStyle.copyWith(
+        fontSize: 12,
+        height: 16 / 12,
+        color: scheme.onSurfaceVariant,
+      ),
     );
 
     final borderColor = isDark
-        ? LuminaTokens.escuroBorda
+        ? LuminaTokens.escuroBordaSuave
         : LuminaTokens.bordaSuave;
+    final fieldBorderColor = isDark
+        ? LuminaTokens.escuroBorda
+        : LuminaTokens.borda;
+    final focusColor = isDark
+        ? LuminaTokens.focoEscuro
+        : LuminaTokens.focoClaro;
     final scaffoldBg = isDark
         ? LuminaTokens.escuroFundo
-        : LuminaTokens.fundoLavanda;
-    final cardBg = isDark
-        ? LuminaTokens.escuroSuperficie
-        : LuminaTokens.superficie;
+        : LuminaTokens.fundoClaro;
+    final cardBg = isDark ? LuminaTokens.escuroCartao : LuminaTokens.superficie;
+    final disabledBg = isDark
+        ? LuminaTokens.escuroDesativado
+        : LuminaTokens.desativado;
+    final disabledFg = isDark
+        ? LuminaTokens.escuroSobreDesativado
+        : LuminaTokens.sobreDesativado;
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: LuminaTokens.fontBody,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
       textTheme: textTheme,
-      visualDensity: VisualDensity.adaptivePlatformDensity,
+      visualDensity: VisualDensity.standard,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: cardBg,
+        backgroundColor: isDark
+            ? LuminaTokens.escuroSuperficie
+            : LuminaTokens.superficie,
         foregroundColor: scheme.onSurface,
         titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
       ),
@@ -83,8 +152,13 @@ class LuminaTheme {
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          disabledBackgroundColor: disabledBg,
+          disabledForegroundColor: disabledFg,
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LuminaRadius.button),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           textStyle: textTheme.labelLarge,
         ),
       ),
@@ -92,73 +166,122 @@ class LuminaTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: disabledBg,
+          disabledForegroundColor: disabledFg,
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
           elevation: 0,
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LuminaRadius.button),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           textStyle: textTheme.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
-          side: const BorderSide(color: LuminaTokens.turquesa, width: 1.6),
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          side: BorderSide(color: fieldBorderColor, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LuminaRadius.button),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: textTheme.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: scheme.primary,
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           textStyle: textTheme.labelLarge,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          ),
+          textStyle: WidgetStatePropertyAll(textTheme.labelMedium),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(LuminaRadius.button),
+            ),
+          ),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LuminaRadius.button),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? LuminaTokens.escuroSuperficieSuave
+            ? LuminaTokens.escuroSuperficie
             : LuminaTokens.superficie,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+        ),
+        floatingLabelStyle: textTheme.bodySmall?.copyWith(
+          color: scheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(LuminaRadius.md),
-          borderSide: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(color: fieldBorderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(LuminaRadius.md),
-          borderSide: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(color: fieldBorderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(LuminaRadius.md),
-          borderSide: BorderSide(color: scheme.primary, width: 2),
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(
+            color: focusColor,
+            width: LuminaTokens.focusWidth,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(LuminaRadius.md),
-          borderSide: BorderSide(color: scheme.error, width: 1.5),
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(color: scheme.error, width: 1.8),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(
+            color: scheme.error,
+            width: LuminaTokens.focusWidth,
+          ),
         ),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        side: const BorderSide(color: LuminaTokens.turquesa, width: 2),
+        side: BorderSide(color: fieldBorderColor, width: 2),
         fillColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return LuminaTokens.turquesa;
           }
           return Colors.transparent;
         }),
-        checkColor: WidgetStateProperty.all(LuminaTokens.noite),
+        checkColor: WidgetStateProperty.all(LuminaTokens.onAccent),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: LuminaTokens.turquesa,
         linearTrackColor: isDark
-            ? LuminaTokens.escuroSuperficieSuave
+            ? LuminaTokens.escuroTrilho
             : LuminaTokens.trilhoProgresso,
         linearMinHeight: 10,
       ),
@@ -169,7 +292,7 @@ class LuminaTheme {
             ? LuminaTokens.escuroSuperficieSuave
             : LuminaTokens.superficieSuave,
         selectedColor: isDark
-            ? LuminaTokens.escuroInfoFundo
+            ? LuminaTokens.escuroMentaSuave
             : LuminaTokens.mentaSuave,
         labelStyle: textTheme.labelMedium?.copyWith(color: scheme.onSurface),
       ),
@@ -181,39 +304,43 @@ class LuminaTheme {
         labelStyle: textTheme.labelLarge,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: cardBg,
+        backgroundColor: isDark
+            ? LuminaTokens.escuroSuperficie
+            : LuminaTokens.superficie,
         surfaceTintColor: Colors.transparent,
         indicatorColor: isDark
-            ? LuminaTokens.escuroInfoFundo
+            ? LuminaTokens.escuroMentaSuave
             : LuminaTokens.mentaSuave,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return textTheme.labelSmall?.copyWith(
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: cardBg,
+        backgroundColor: isDark
+            ? LuminaTokens.escuroSuperficie
+            : LuminaTokens.superficie,
         indicatorColor: isDark
-            ? LuminaTokens.escuroInfoFundo
+            ? LuminaTokens.escuroMentaSuave
             : LuminaTokens.mentaSuave,
         selectedIconTheme: IconThemeData(color: scheme.primary),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         selectedLabelTextStyle: textTheme.labelMedium?.copyWith(
           color: scheme.onSurface,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
         unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w400,
         ),
       ),
       dividerTheme: DividerThemeData(color: borderColor, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: LuminaTokens.noite,
+        backgroundColor: LuminaTokens.azulPetroleo,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.md),
@@ -224,15 +351,15 @@ class LuminaTheme {
 
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: LuminaTokens.azul,
+    primary: LuminaTokens.verdeProfundo,
     onPrimary: Colors.white,
-    primaryContainer: LuminaTokens.infoFundo,
-    onPrimaryContainer: LuminaTokens.noite,
+    primaryContainer: LuminaTokens.mentaSuave,
+    onPrimaryContainer: LuminaTokens.onAccent,
     secondary: LuminaTokens.turquesa,
-    onSecondary: LuminaTokens.azulPetroleo,
+    onSecondary: LuminaTokens.onAccent,
     secondaryContainer: LuminaTokens.mentaSuave,
-    onSecondaryContainer: LuminaTokens.noite,
-    tertiary: LuminaTokens.verdeProfundo,
+    onSecondaryContainer: LuminaTokens.azulPetroleo,
+    tertiary: LuminaTokens.infoTexto,
     onTertiary: Colors.white,
     tertiaryContainer: LuminaTokens.avisoFundo,
     onTertiaryContainer: LuminaTokens.avisoTexto,
@@ -245,14 +372,14 @@ class LuminaTheme {
     surfaceContainerLowest: LuminaTokens.superficie,
     surfaceContainerLow: LuminaTokens.marfim,
     surfaceContainer: LuminaTokens.superficieSuave,
-    surfaceContainerHigh: LuminaTokens.fundoLavanda,
-    surfaceContainerHighest: Color(0xFFE7EBF6),
+    surfaceContainerHigh: LuminaTokens.mentaSuave,
+    surfaceContainerHighest: LuminaTokens.desativado,
     onSurfaceVariant: LuminaTokens.textoSecundario,
-    outline: LuminaTokens.bordaSuave,
-    outlineVariant: Color(0xFFE6EBF5),
-    shadow: Color(0x1F102858),
-    scrim: Color(0x66102858),
-    inverseSurface: LuminaTokens.noite,
+    outline: LuminaTokens.borda,
+    outlineVariant: LuminaTokens.bordaSuave,
+    shadow: Color(0x14263D42),
+    scrim: Color(0x66263D42),
+    inverseSurface: LuminaTokens.azulPetroleo,
     onInverseSurface: Colors.white,
     inversePrimary: LuminaTokens.escuroPrimario,
   );
@@ -261,34 +388,34 @@ class LuminaTheme {
     brightness: Brightness.dark,
     primary: LuminaTokens.escuroPrimario,
     onPrimary: LuminaTokens.escuroOnPrimario,
-    primaryContainer: LuminaTokens.escuroInfoFundo,
-    onPrimaryContainer: LuminaTokens.escuroInfoTexto,
+    primaryContainer: LuminaTokens.escuroMentaSuave,
+    onPrimaryContainer: LuminaTokens.escuroTextoPrimario,
     secondary: LuminaTokens.turquesa,
-    onSecondary: LuminaTokens.noite,
+    onSecondary: LuminaTokens.onAccent,
     secondaryContainer: LuminaTokens.escuroMentaSuave,
     onSecondaryContainer: LuminaTokens.escuroSucessoTexto,
-    tertiary: LuminaTokens.mel,
-    onTertiary: LuminaTokens.noite,
+    tertiary: LuminaTokens.ambar,
+    onTertiary: LuminaTokens.onAccent,
     tertiaryContainer: LuminaTokens.escuroAvisoFundo,
     onTertiaryContainer: LuminaTokens.escuroAvisoTexto,
     error: LuminaTokens.escuroErroTexto,
-    onError: Color(0xFF3E0B0E),
+    onError: LuminaTokens.onAccent,
     errorContainer: LuminaTokens.escuroErroFundo,
     onErrorContainer: LuminaTokens.escuroErroTexto,
-    surface: LuminaTokens.escuroSuperficie,
+    surface: LuminaTokens.escuroCartao,
     onSurface: LuminaTokens.escuroTextoPrimario,
     surfaceContainerLowest: LuminaTokens.escuroFundo,
     surfaceContainerLow: LuminaTokens.escuroSuperficie,
-    surfaceContainer: LuminaTokens.escuroSuperficieSuave,
-    surfaceContainerHigh: Color(0xFF233968),
-    surfaceContainerHighest: Color(0xFF2A4276),
+    surfaceContainer: LuminaTokens.escuroCartao,
+    surfaceContainerHigh: LuminaTokens.escuroSuperficieSuave,
+    surfaceContainerHighest: LuminaTokens.escuroDesativado,
     onSurfaceVariant: LuminaTokens.escuroTextoSecundario,
     outline: LuminaTokens.escuroBorda,
-    outlineVariant: Color(0xFF223661),
+    outlineVariant: LuminaTokens.escuroBordaSuave,
     shadow: Colors.black,
     scrim: Colors.black87,
     inverseSurface: LuminaTokens.superficie,
-    onInverseSurface: LuminaTokens.noite,
-    inversePrimary: LuminaTokens.azul,
+    onInverseSurface: LuminaTokens.azulPetroleo,
+    inversePrimary: LuminaTokens.verdeProfundo,
   );
 }

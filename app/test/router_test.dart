@@ -84,7 +84,7 @@ void main() {
   testWidgets('sem sessão mostra o ecrã Entrar', (tester) async {
     await tester.pumpWidget(_app(false, '/expenses'));
     await tester.pumpAndSettle();
-    expect(find.text('Entrar no Lumina'), findsOneWidget);
+    expect(find.text('Entrar na Lumina'), findsOneWidget);
   });
 
   testWidgets('com sessão abre cada feature da 1.0', (tester) async {
@@ -113,7 +113,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Convite para um espaço'), findsOneWidget);
     expect(find.byKey(const Key('invite-login')), findsOneWidget);
-    expect(find.text('Entrar no Lumina'), findsNothing);
+    expect(find.text('Entrar na Lumina'), findsNothing);
   });
 
   testWidgets('com sessão, /invite mostra aceitar convite', (tester) async {

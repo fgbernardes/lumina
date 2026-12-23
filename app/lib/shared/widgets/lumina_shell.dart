@@ -141,10 +141,11 @@ class LuminaScaffold extends ConsumerWidget {
               key: const Key('lumina-nav-rail'),
               selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
               onDestinationSelected: onSelect,
-              extended: width >= 1040,
+              extended: width >= LuminaTokens.railBreakpoint,
+              minExtendedWidth: LuminaTokens.railWidth,
               leading: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: width >= 1040
+                child: width >= LuminaTokens.railBreakpoint
                     ? const LuminaLogo(
                         variant: LuminaLogoVariant.horizontal,
                         height: 30,

@@ -4,7 +4,7 @@ import 'lumina_tokens.dart';
 
 enum LuminaLogoVariant { symbol, horizontal, full }
 
-/// Logótipo oficial da Lumina (Logótipo 03 do ChatGPT).
+/// Logotipo oficial da Lumina (Logotipo 03 do ChatGPT).
 class LuminaLogo extends StatelessWidget {
   const LuminaLogo({
     super.key,
@@ -51,7 +51,51 @@ class LuminaLogo extends StatelessWidget {
   }
 }
 
-/// Cartão base da Lumina: cantos arredondados suaves, superfície limpa e borda subtil.
+/// Expressoes futuras da mascote Luma (arquitetura modular preparada para o Lote 01).
+enum LumaExpression { neutral }
+
+/// Mascote oficial Luma Estrela (Kit Visual 1.0: assets/brand/luma_estrela.png).
+class LuminaMascot extends StatelessWidget {
+  const LuminaMascot({
+    super.key,
+    this.size = 44,
+    this.expression = LumaExpression.neutral,
+    this.semanticLabel = 'Luma',
+  });
+
+  final double size;
+  final LumaExpression expression;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = switch (expression) {
+      LumaExpression.neutral => 'assets/brand/luma_estrela.png',
+    };
+    return Image.asset(
+      asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      semanticLabel: semanticLabel,
+      errorBuilder: (_, _, _) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: LuminaTokens.ambar,
+          borderRadius: BorderRadius.circular(LuminaRadius.sm),
+        ),
+        child: Icon(
+          Icons.auto_awesome,
+          color: LuminaTokens.onAccent,
+          size: size * 0.55,
+        ),
+      ),
+    );
+  }
+}
+
+/// Cartao base da Lumina: cantos arredondados suaves, superficie limpa e borda subtil.
 class LuminaCard extends StatelessWidget {
   const LuminaCard({
     super.key,
@@ -76,10 +120,10 @@ class LuminaCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final bg =
         backgroundColor ??
-        (isDark ? LuminaTokens.escuroSuperficie : LuminaTokens.superficie);
+        (isDark ? LuminaTokens.escuroCartao : LuminaTokens.superficie);
     final border =
         borderColor ??
-        (isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave);
+        (isDark ? LuminaTokens.escuroBordaSuave : LuminaTokens.bordaSuave);
 
     final content = Padding(padding: padding, child: child);
     return Container(
@@ -108,7 +152,7 @@ class LuminaCard extends StatelessWidget {
 
 enum LuminaBadgeTone { success, warning, error, info, neutral }
 
-/// Etiqueta semântica acessível: apresenta sempre ícone e texto (nunca só cor).
+/// Etiqueta semantica acessivel: apresenta sempre icone e texto (nunca so cor).
 class LuminaStatusBadge extends StatelessWidget {
   const LuminaStatusBadge({
     super.key,
@@ -172,7 +216,7 @@ class LuminaStatusBadge extends StatelessWidget {
   }
 }
 
-/// Cabeçalho de secção com sublinhado turquesa opcional, fiel às pranchas.
+/// Cabecalho de seccao com sublinhado turquesa opcional.
 class LuminaSectionHeader extends StatelessWidget {
   const LuminaSectionHeader({
     super.key,
@@ -230,7 +274,7 @@ class LuminaSectionHeader extends StatelessWidget {
   }
 }
 
-/// Cartão de indicador numérico (KPI) claro e legível.
+/// Cartao de indicador numerico (KPI) com Nunito 700.
 class LuminaStatTile extends StatelessWidget {
   const LuminaStatTile({
     super.key,
@@ -300,14 +344,15 @@ class LuminaStatTile extends StatelessWidget {
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
               ),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             value,
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontFamily: LuminaTokens.fontDisplay,
+              fontWeight: FontWeight.w700,
               color: theme.colorScheme.onSurface,
             ),
           ),
@@ -339,7 +384,8 @@ class LuminaProgressBar extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -444,12 +490,18 @@ class LuminaEmptyState extends StatelessWidget {
   }
 }
 
-/// Faixa Luma em menta suave, inspirada diretamente nos 5 ecrãs do ChatGPT.
+/// Faixa Luma em menta suave com a mascote oficial Luma Estrela.
 class LuminaLumaBanner extends StatelessWidget {
-  const LuminaLumaBanner({super.key, required this.message, this.onTap});
+  const LuminaLumaBanner({
+    super.key,
+    required this.message,
+    this.onTap,
+    this.expression = LumaExpression.neutral,
+  });
 
   final String message;
   final VoidCallback? onTap;
+  final LumaExpression expression;
 
   @override
   Widget build(BuildContext context) {
@@ -460,23 +512,13 @@ class LuminaLumaBanner extends StatelessWidget {
       backgroundColor: isDark
           ? LuminaTokens.escuroMentaSuave
           : LuminaTokens.mentaSuave,
-      borderColor: isDark ? LuminaTokens.escuroBorda : const Color(0xFFB7EDE2),
+      borderColor: isDark
+          ? LuminaTokens.escuroBordaSuave
+          : const Color(0xFFB7EDE2),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: LuminaTokens.mel,
-              borderRadius: BorderRadius.circular(LuminaRadius.sm),
-            ),
-            child: const Icon(
-              Icons.auto_awesome,
-              color: LuminaTokens.noite,
-              size: 22,
-            ),
-          ),
+          LuminaMascot(size: 44, expression: expression),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -484,14 +526,14 @@ class LuminaLumaBanner extends StatelessWidget {
               children: [
                 Text(
                   'Luma',
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface,
                   ),
                 ),

@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F7F5EF",
-    "theme_color": "#092B91",
+    "theme_color": "#00796B",
     "description": "Lumina: gestão partilhada de casas, garagens e armazéns. Tarefas, compras e despesas no mesmo sítio.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
