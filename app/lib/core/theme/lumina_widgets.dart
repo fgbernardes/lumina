@@ -93,17 +93,18 @@ class LuminaCard extends StatelessWidget {
         border: Border.all(color: border, width: 1),
         boxShadow: LuminaShadows.card(theme.brightness),
       ),
-      child: onTap == null
-          ? content
-          : Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(LuminaRadius.lg),
-              child: InkWell(
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(LuminaRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? content
+            : InkWell(
                 borderRadius: BorderRadius.circular(LuminaRadius.lg),
                 onTap: onTap,
                 child: content,
               ),
-            ),
+      ),
     );
   }
 }

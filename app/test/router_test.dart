@@ -27,12 +27,20 @@ void main() {
       expect(authRedirect(loggedIn: false, location: '/tasks'), '/auth');
       expect(authRedirect(loggedIn: false, location: '/start'), '/auth');
       expect(authRedirect(loggedIn: false, location: '/auth'), isNull);
-      expect(authRedirect(loggedIn: false, location: '/onboarding'), isNull);
     });
+
+    test('ADR-032 e ADR-033: /onboarding e /admin-panel redirecionam na 1.0', () {
+      expect(authRedirect(loggedIn: false, location: '/onboarding'), '/auth');
+      expect(authRedirect(loggedIn: true, location: '/onboarding'), '/start');
+      expect(authRedirect(loggedIn: false, location: '/admin-panel'), '/auth');
+      expect(authRedirect(loggedIn: true, location: '/admin-panel'), '/start');
+    });
+
     test('com sessão, /auth vai para o arranque', () {
       expect(authRedirect(loggedIn: true, location: '/auth'), '/start');
       expect(authRedirect(loggedIn: true, location: '/luma'), isNull);
     });
+
     test('deep link de convite reescreve-se para /invite/<código>', () {
       final uri = Uri.parse('com.culturagratis.lumina://invite/tok-xyz');
       expect(
@@ -48,6 +56,7 @@ void main() {
         isNull,
       );
     });
+
     test('depois de entrar, /auth?from=/invite/... volta ao convite', () {
       expect(
         authRedirect(
@@ -69,7 +78,7 @@ void main() {
     expect(find.text('Entrar no Lumina'), findsOneWidget);
   });
 
-  testWidgets('com sessão abre cada feature', (tester) async {
+  testWidgets('com sessão abre cada feature da 1.0', (tester) async {
     const expected = {
       '/spaces': 'Espaços',
       '/members': 'Membros',
@@ -80,7 +89,6 @@ void main() {
       '/dashboard': 'Painel',
       '/luma': 'Luma',
       '/privacy': 'Os teus dados',
-      '/admin-panel': 'Administração',
     };
     for (final e in expected.entries) {
       await tester.pumpWidget(_app(true, e.key));

@@ -1,32 +1,28 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../features/auth/auth_screen.dart';
-import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/expenses/expenses_screen.dart';
+import '../../features/floorplan/floorplan_screen.dart';
+import '../../features/luma/luma_screen.dart';
+import '../../features/members/members_screen.dart';
+import '../../features/privacy/privacy_screen.dart';
+import '../../features/shopping/shopping_screen.dart';
+import '../../features/spaces/invite_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
-import '../../features/members/members_screen.dart';
-import '../../features/spaces/invite_screen.dart';
-import '../../features/floorplan/floorplan_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
-import '../../features/shopping/shopping_screen.dart';
-import '../../features/expenses/expenses_screen.dart';
-import '../../features/dashboard/dashboard_screen.dart';
-import '../../features/luma/luma_screen.dart';
-import '../../features/privacy/privacy_screen.dart';
-import '../../features/admin_panel/admin_panel_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
   static const start = '/start';
   static const auth = '/auth';
-  static const onboarding = '/onboarding';
   static const spaces = '/spaces';
   static const members = '/members';
   static const invite = '/invite';
@@ -37,14 +33,18 @@ class AppRoutes {
   static const dashboard = '/dashboard';
   static const luma = '/luma';
   static const privacy = '/privacy';
-  static const adminPanel = '/admin-panel';
 
-  static const public = {auth, onboarding};
+  /// Rotas retiradas da 1.0 (ADR-032 e ADR-033): redirecionadas para o fluxo normal.
+  static const removedV1 = {'/onboarding', '/admin-panel'};
+
+  static const public = {auth};
 }
 
 /// Redirect puro (testável): sem sessão só se veem rotas públicas
 /// (incluindo `/invite/:token`). Com sessão, `/auth` volta ao convite
 /// se vier `?from=/invite/...`, senão vai para o arranque.
+/// Rotas removidas da 1.0 (`/onboarding` e `/admin-panel`) redirecionam
+/// para `/auth` (sem sessão) ou `/start` (com sessão).
 /// O deep link `com.culturagratis.lumina://invite/<código>` reescreve-se
 /// para `/invite/<código>`.
 String? authRedirect({
@@ -57,6 +57,9 @@ String? authRedirect({
     final currentPath = (uri ?? Uri(path: location)).path;
     if (currentPath != resolved) return resolved;
     return null;
+  }
+  if (AppRoutes.removedV1.contains(location)) {
+    return loggedIn ? AppRoutes.start : AppRoutes.auth;
   }
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
@@ -83,10 +86,6 @@ GoRouter buildRouter({
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
-    GoRoute(
-      path: AppRoutes.onboarding,
-      builder: (_, _) => const OnboardingScreen(),
-    ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
     GoRoute(
       path: '${AppRoutes.invite}/:token',
@@ -113,10 +112,6 @@ GoRouter buildRouter({
     ),
     GoRoute(path: AppRoutes.luma, builder: (_, _) => const LumaScreen()),
     GoRoute(path: AppRoutes.privacy, builder: (_, _) => const PrivacyScreen()),
-    GoRoute(
-      path: AppRoutes.adminPanel,
-      builder: (_, _) => const AdminPanelScreen(),
-    ),
   ],
 );
 
