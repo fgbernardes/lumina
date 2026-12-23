@@ -109,6 +109,7 @@ class SpacesScreen extends ConsumerWidget {
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(mySpacesProvider.future),
                 child: ListView(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 112),
                   children: [
                     for (final s in list)
                       _SpaceTile(

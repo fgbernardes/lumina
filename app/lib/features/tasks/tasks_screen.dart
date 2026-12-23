@@ -143,7 +143,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
             children: [
               LuminaCard(
                 child: LuminaProgressBar(
@@ -152,6 +152,11 @@ class _TaskListState extends ConsumerState<_TaskList> {
                   label:
                       '${done.length} de ${todo.length + done.length} tarefas concluídas',
                 ),
+              ),
+              LuminaLumaBanner(
+                message: 'Verifica a lista de compras antes de começar.',
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
               ),
               LuminaSectionHeader(
                 title: t.tasksSectionTodo,
@@ -172,12 +177,6 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 for (final task in cancelled)
                   _tile(task, kind: _TileKind.cancelled),
               ],
-              const SizedBox(height: 8),
-              LuminaLumaBanner(
-                message: 'Verifica a lista de compras antes de começar.',
-                onTap: () =>
-                    GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
-              ),
             ],
           ),
         );

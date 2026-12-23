@@ -144,7 +144,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
             children: [
               LuminaCard(
                 child: LuminaProgressBar(
@@ -153,6 +153,11 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                   label:
                       '${bought.length} de ${needed.length + bought.length} artigos comprados',
                 ),
+              ),
+              LuminaLumaBanner(
+                message: 'Confirma a compra antes de registares a despesa.',
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
               ),
               LuminaSectionHeader(
                 title: t.shoppingSectionNeeded,
@@ -173,12 +178,6 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 for (final item in cancelled)
                   _tile(item, kind: _TileKind.cancelled),
               ],
-              const SizedBox(height: 8),
-              LuminaLumaBanner(
-                message: 'Confirma a compra antes de registares a despesa.',
-                onTap: () =>
-                    GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
-              ),
             ],
           ),
         );

@@ -178,7 +178,7 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
       data: (supplies) {
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 112),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),

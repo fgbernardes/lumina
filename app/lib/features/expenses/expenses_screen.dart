@@ -139,7 +139,7 @@ class _ExpensesBody extends ConsumerWidget {
         data: (items) {
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
             children: [
               _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
               if (items.isEmpty)

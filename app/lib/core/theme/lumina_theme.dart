@@ -218,8 +218,16 @@ class LuminaTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
+        elevation: isDark ? 0 : 2,
+        focusElevation: isDark ? 0 : 3,
+        hoverElevation: isDark ? 0 : 3,
+        highlightElevation: isDark ? 0 : 1,
+        disabledElevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.button),
+          side: isDark
+              ? const BorderSide(color: LuminaTokens.escuroBorda, width: 1)
+              : BorderSide.none,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
