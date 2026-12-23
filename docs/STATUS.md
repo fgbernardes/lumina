@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `e9ebab1` (PR #12 fundido pelo Filipe a 23/12/2026, 10:55 hora de Lisboa), com as migrações `0001` a `0021`.
-- **Por fundir, por esta ordem:** PR #13 (`feat/fix-g1-g2-g3`, `33e0fa7`, base `main`, migração `0022`) -> PR #14 (`feat/security-definer-audit`, `aea5d9a`, base `feat/fix-g1-g2-g3`, migração `0023`) -> PR da Fase 3 (`docs/reconcile-status-fase3`, só documentação).
+- **No `main`:** `f820cfb` (PR #17 fundido a 23/12/2026 com autorização explícita do Filipe no Lote 5), com as migrações `0001` a `0023` e documentação Fase 3.
+- **PR ativo por fundir:** PR #16 (`feat/visual-v1-chatgpt` -> `main`, retargeted após merge do PR #17; inclui R-43, Kit Visual 1.0, decisões ADR-047 a ADR-052, correções ADR-035 rev3/rev4, R-55 v0.2, runbook `0022`/`0023` e proposta de limpeza de ramos). Aguarda validação visual `rev4` antes de qualquer merge.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (primeiro `- [ ]` por fazer: R-01 h).
 
@@ -543,3 +543,22 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Revisto a 16/12/2026 no ramo `feat/fix-profile-columns`: nenhuma decisão nova na «00». Da revisão do Claude de 15/12 ficam quatro perguntas (pendentes 23 a 26 do ROADMAP): M1, se a `spaces_delete` passa a exigir o owner já no R-01 f (por defeito sim, opção A, só antecipa a decisão 18); M2, fundir já e limite de 15 ramos ou manter a fusão a seguir ao R-02; B4, se a política de privacidade (R-55) é escrita pelo Grok; B5, se o R-52 fica bloqueado por não haver Google Play. Revisto a 15/12/2026 no ramo `feat/fix-settlements-c2`: nenhuma decisão nova. Atualizado a 14/12/2026 no ramo `feat/roadmap-decisoes-2`. As decisões 21 (Supabase gratuito até a app estar pronta) e 22 (`feat/shopping` substituído e apagado) ficaram decididas.
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
+
+### Bloco visual e 1.0 (PR #16, ramo `feat/visual-v1-chatgpt`, pendente de merge e revisão ADR-035)
+
+- **R-43 (implementado no PR #16, falta validação em dispositivo real):** Logótipo 03 integrado em `app/assets/brand/`, ícones Android legados e adaptativos, splash screen claro/escuro e ícones + favicons corrigidos + `manifest.json` + `index.html` Web.
+- **Kit Visual Lumina 1.0 e Manual Mestre (23/12/2026):** fontes locais OFL `Nunito` (400/700) e `Inter` (400/700) em `app/assets/fonts/` (zero CDNs, zero pesos sintéticos); `tokens.json` reconciliado em claro e escuro (`#00796B` no botão principal com texto branco, 5.32:1 WCAG 2.2 AA; `#263D42` sobre `#F7F5EF`, 10.53:1); mascote `luma_estrela.png` integrada via `LuminaMascot` com 8 dp livres à volta; logótipo horizontal em modo escuro sobre pílula branca (pranchas 54 e 57).
+- **ADR-032 e ADR-033:** rotas `/onboarding` e `/admin-panel` retiradas da 1.0 com redirecionamento limpo para `/auth` ou `/start`.
+- **ADR-035 (em revisão, R-37 e R-38 ainda abertos):** aplicadas as 10 correções do parecer de 23/12 ao ecrã de entrada e primeiros ecrãs representativos (O meu dia, O nosso espaço, Tarefas, Compras, Despesas) com shell responsiva `LuminaScaffold`. Aprovação visual global de R-37/R-38 e propostas pendentes do Manual Mestre (30 páginas, 62 pranchas, Estrela estática, novos ecrãs) aguardam validação do ChatGPT e do Filipe.
+- **ADR-036:** sem Realtime na 1.0 (atualização por pull-to-refresh e invalidação de providers após mutação).
+- **R-55 (rascunho):** criado `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md` em pt-PT para revisão e validação jurídica do Filipe (ADR-028).
+
+
+## Lote 5 (23/12/2026): execução ADR-035 rev3 e preparação rev4
+- **PR #17:** fundido em `main` (`f820cfb`).
+- **PR #16:** base alterada para `main` e `origin/main` integrado (`fe88550`); **ainda não fundido** (aguarda validação visual das capturas `rev4`).
+- **Migrações `0022` e `0023` em dev (`oilmnibrvcvppqzpfnyl`):** confirmadas ainda por aplicar em dev (última aplicada: `0021_task_points_guards`); runbook pronto em [RUNBOOK_0022_0023_DEV.md](RUNBOOK_0022_0023_DEV.md).
+- **Decisões visuais ADR-047 a ADR-052:** registadas no Registo Oficial de Decisões e implementadas no PR #16 (Estrela estática da Luma, separadores «O meu dia» e «O nosso espaço», botões integrados de largura total sem FAB em Tarefas e Compras, layout Web desktop em 2 colunas sem atalhos redundantes na AppBar, botão explícito «Atualizar», esqueletos `LuminaSkeletonList`, e barras de progresso WCAG 2.2 AA: Claro `#00796B` sobre `#CBDAD7` com rácio 3,69:1; Escuro `#64E5D2` sobre `#41595B` com rácio 4,88:1).
+- **R-55:** segunda versão de rascunho (`v0.2 Rascunho`) em [PRIVACIDADE_E_TERMOS_RASCUNHO.md](PRIVACIDADE_E_TERMOS_RASCUNHO.md), baseada na SQL real de `0020` e `0022`.
+- **R-43:** pacote de validação em dispositivo real preparado no Drive do projeto (APK debug + checklists Samsung, splash, ícone adaptativo, PWA e acessibilidade); testes em dispositivo real ainda **não** realizados.
+- **Ramos remotos:** 42 ramos analisados em [PROPOSTA_LIMPEZA_RAMOS.md](PROPOSTA_LIMPEZA_RAMOS.md) (2 a manter, 38 já fundidos candidatos a eliminar após OK, 2 não fundidos a rever); zero ramos eliminados.

@@ -1,22 +1,37 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/env.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
 
-String authFailureText(AppLocalizations t, AuthFailure f) => switch (f) {
+String authFailureText(
+  AppLocalizations t,
+  AuthFailure f, {
+  bool showTechnicalDiagnostics = kDebugMode,
+}) => switch (f) {
   AuthFailure.invalidCredentials => t.authErrInvalidCredentials,
   AuthFailure.emailNotConfirmed => t.authErrEmailNotConfirmed,
   AuthFailure.userExists => t.authErrUserExists,
   AuthFailure.weakPassword => t.authErrWeakPassword,
-  AuthFailure.notConfigured => t.configMissing,
+  AuthFailure.notConfigured =>
+    showTechnicalDiagnostics ? t.configMissing : t.authServiceUnavailable,
   AuthFailure.unknown => t.authErrUnknown,
 };
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.isConfiguredOverride,
+    this.showTechnicalDiagnostics,
+  });
+
+  final bool? isConfiguredOverride;
+  final bool? showTechnicalDiagnostics;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -28,9 +43,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   bool _signUp = false;
+  bool _obscurePassword = true;
   bool _busy = false;
   String? _error;
   String? _info;
+
+  bool get _isConfigured => widget.isConfiguredOverride ?? Env.isConfigured;
+  bool get _showTechnical => widget.showTechnicalDiagnostics ?? kDebugMode;
 
   @override
   void dispose() {
@@ -39,6 +58,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     _name.dispose();
     super.dispose();
   }
+
+  bool _isValidEmail(String v) =>
+      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());
 
   Future<void> _submit() async {
     final t = AppLocalizations.of(context);
@@ -66,9 +88,397 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await repo.signIn(email: _email.text.trim(), password: _password.text);
       }
     } on AuthError catch (e) {
-      if (mounted) setState(() => _error = authFailureText(t, e.failure));
+      if (mounted) {
+        setState(
+          () => _error = authFailureText(
+            t,
+            e.failure,
+            showTechnicalDiagnostics: _showTechnical,
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => _error = t.authErrUnknown);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openResetPassword() async {
+    final t = AppLocalizations.of(context);
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ResetPasswordDialog(
+        initialEmail: _email.text.trim(),
+        showTechnicalDiagnostics: _showTechnical,
+      ),
+    );
+    if (sent == true && mounted) {
+      setState(() {
+        _error = null;
+        _info = t.authResetSent;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = width >= 900;
+
+    final formCard = _buildFormCard(context, t, theme);
+
+    return Scaffold(
+      backgroundColor: isDark ? LuminaTokens.escuroFundo : LuminaTokens.marfim,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: LuminaSpacing.lg,
+              vertical: LuminaSpacing.md,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - LuminaSpacing.lg,
+              ),
+              child: Center(
+                child: isDesktop
+                    ? ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 940),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 40),
+                                child: _DesktopBrandColumn(t: t),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 5,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 440,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      t.signInTitle,
+                                      style: theme.textTheme.headlineMedium,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    formCard,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Center(
+                              child: LuminaLogo(
+                                variant: LuminaLogoVariant.full,
+                                height: 74,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              t.signInTitle,
+                              style: theme.textTheme.headlineSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            formCard,
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFormCard(
+    BuildContext context,
+    AppLocalizations t,
+    ThemeData theme,
+  ) {
+    return LuminaCard(
+      padding: const EdgeInsets.all(LuminaSpacing.lg),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_isConfigured)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _FeedbackBox(
+                  key: const Key('auth-config-banner'),
+                  message: _showTechnical
+                      ? t.configMissing
+                      : t.authServiceUnavailable,
+                  icon: Icons.warning_amber_rounded,
+                  tone: LuminaBadgeTone.warning,
+                ),
+              ),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: Text(t.authSignInTab)),
+                ButtonSegment(value: true, label: Text(t.authSignUpTab)),
+              ],
+              selected: {_signUp},
+              onSelectionChanged: _busy
+                  ? null
+                  : (s) => setState(() {
+                      _signUp = s.first;
+                      _error = null;
+                    }),
+            ),
+            const SizedBox(height: 16),
+            if (_signUp) ...[
+              TextFormField(
+                key: const Key('auth-name'),
+                controller: _name,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: t.authDisplayName,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? t.authNameRequired : null,
+              ),
+              const SizedBox(height: 14),
+            ],
+            TextFormField(
+              key: const Key('auth-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: InputDecoration(
+                labelText: t.authEmail,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                prefixIcon: const Icon(Icons.mail_outline),
+              ),
+              validator: (v) =>
+                  _isValidEmail(v ?? '') ? null : t.authEmailInvalid,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const Key('auth-password'),
+              controller: _password,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: t.authPassword,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  key: const Key('auth-toggle-password'),
+                  constraints: const BoxConstraints(
+                    minWidth: LuminaTokens.touchMin,
+                    minHeight: LuminaTokens.touchMin,
+                  ),
+                  tooltip: _obscurePassword
+                      ? t.authShowPassword
+                      : t.authHidePassword,
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              validator: (v) =>
+                  (v ?? '').length < 6 ? t.authPasswordShort : null,
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            if (!_signUp) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  key: const Key('auth-forgot'),
+                  onPressed: _busy ? null : _openResetPassword,
+                  child: Text(t.authForgotPassword),
+                ),
+              ),
+            ] else
+              const SizedBox(height: 16),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _FeedbackBox(
+                  message: _error!,
+                  icon: Icons.error_outline,
+                  tone: LuminaBadgeTone.error,
+                ),
+              ),
+            if (_info != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _FeedbackBox(
+                  message: _info!,
+                  icon: Icons.info_outline,
+                  tone: LuminaBadgeTone.info,
+                ),
+              ),
+            FilledButton(
+              key: const Key('auth-submit'),
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    )
+                  : Text(_signUp ? t.authSignUpButton : t.authSignInButton),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopBrandColumn extends StatelessWidget {
+  const _DesktopBrandColumn({required this.t});
+  final AppLocalizations t;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const LuminaLogo(variant: LuminaLogoVariant.full, height: 96),
+        const SizedBox(height: 20),
+        Text(
+          t.authTagline,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 20),
+        _BrandHighlight(icon: Icons.task_alt_rounded, text: t.navTasks),
+        const SizedBox(height: 10),
+        _BrandHighlight(icon: Icons.shopping_bag_outlined, text: t.navShopping),
+        const SizedBox(height: 10),
+        _BrandHighlight(icon: Icons.payments_outlined, text: t.navExpenses),
+      ],
+    );
+  }
+}
+
+class _BrandHighlight extends StatelessWidget {
+  const _BrandHighlight({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark
+                ? LuminaTokens.escuroMentaSuave
+                : LuminaTokens.mentaSuave,
+            borderRadius: BorderRadius.circular(LuminaRadius.sm),
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: isDark
+                ? LuminaTokens.escuroSucessoTexto
+                : LuminaTokens.verdeProfundo,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(text, style: theme.textTheme.bodyLarge),
+      ],
+    );
+  }
+}
+
+class _ResetPasswordDialog extends ConsumerStatefulWidget {
+  const _ResetPasswordDialog({
+    required this.initialEmail,
+    required this.showTechnicalDiagnostics,
+  });
+
+  final String initialEmail;
+  final bool showTechnicalDiagnostics;
+
+  @override
+  ConsumerState<_ResetPasswordDialog> createState() =>
+      _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _email = TextEditingController(
+    text: widget.initialEmail,
+  );
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final t = AppLocalizations.of(context);
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .resetPassword(email: _email.text.trim());
+      if (mounted) Navigator.of(context).pop(true);
+    } on AuthError catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = authFailureText(
+            t,
+            e.failure,
+            showTechnicalDiagnostics: widget.showTechnicalDiagnostics,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = t.authResetError);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -77,94 +487,110 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.signInTitle)),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!Env.isConfigured)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(t.configMissing),
-                    ),
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(value: false, label: Text(t.authSignInTab)),
-                      ButtonSegment(value: true, label: Text(t.authSignUpTab)),
-                    ],
-                    selected: {_signUp},
-                    onSelectionChanged: _busy
-                        ? null
-                        : (s) => setState(() {
-                            _signUp = s.first;
-                            _error = null;
-                          }),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_signUp)
-                    TextFormField(
-                      key: const Key('auth-name'),
-                      controller: _name,
-                      decoration: InputDecoration(labelText: t.authDisplayName),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? t.authNameRequired
-                          : null,
-                    ),
-                  TextFormField(
-                    key: const Key('auth-email'),
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: InputDecoration(labelText: t.authEmail),
-                    validator: (v) =>
-                        RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                            .hasMatch((v ?? '').trim())
-                        ? null
-                        : t.authEmailInvalid,
-                  ),
-                  TextFormField(
-                    key: const Key('auth-password'),
-                    controller: _password,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: t.authPassword),
-                    validator: (v) =>
-                        (v ?? '').length < 6 ? t.authPasswordShort : null,
-                    onFieldSubmitted: (_) => _submit(),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  if (_info != null) Text(_info!),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    key: const Key('auth-submit'),
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            _signUp ? t.authSignUpButton : t.authSignInButton,
-                          ),
-                  ),
-                ],
+    return AlertDialog(
+      title: Text(t.authResetTitle),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.authResetHint),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const Key('auth-reset-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: t.authEmail,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
               ),
+              validator: (v) =>
+                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                      .hasMatch((v ?? '').trim())
+                  ? null
+                  : t.authEmailInvalid,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('auth-reset-submit'),
+          onPressed: _busy ? null : _send,
+          child: Text(t.authResetSend),
+        ),
+      ],
+    );
+  }
+}
+
+class _FeedbackBox extends StatelessWidget {
+  const _FeedbackBox({
+    super.key,
+    required this.message,
+    required this.icon,
+    required this.tone,
+  });
+
+  final String message;
+  final IconData icon;
+  final LuminaBadgeTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (bg, fg) = switch (tone) {
+      LuminaBadgeTone.error =>
+        isDark
+            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
+            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
+      LuminaBadgeTone.warning =>
+        isDark
+            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
+            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
+      LuminaBadgeTone.info =>
+        isDark
+            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
+            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
+      _ =>
+        isDark
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
+            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(LuminaRadius.sm),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

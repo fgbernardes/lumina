@@ -4,6 +4,8 @@ Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, e a 2026
 
 Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`, cópia no Drive), registo de decisões (ADR-001 a ADR-010), requisitos e histórias de utilizador de 6/11 (RF-01 a RF-32, US-01 a US-12), caixa de ideias (só o texto de privacidade está aprovado para este ciclo) e o que já existe no código (`docs/STATUS.md`).
 
+> **Nota de estado visual (23/12/2026, PR #16):** R-43 está implementado no PR #16 (pendente de merge e verificação em dispositivo real). R-37 e R-38 permanecem abertos até conclusão da revisão visual ADR-035 e aprovação pelo Filipe das propostas do Manual Mestre (30 páginas) e das 62 pranchas Android/Web. Sem Realtime na 1.0 (ADR-036) e sem `/onboarding` nem `/admin-panel` na 1.0 (ADR-032, ADR-033).
+
 ## Como se usa (contrato da rotina)
 
 1. Lê `docs/STATUS.md`: a secção «Ramo de topo da cadeia» diz de que ramo se parte (desde 20/12/2026, o `main`). Faz `git fetch` e cria o ramo do item (`feat/<nome>`) a partir desse ramo.
@@ -103,7 +105,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 
 - [ ] **R-53** · `docs/production-supabase` · Projeto Supabase de produção, separado do `Lumina dev`, que fica para experiências. **Plano gratuito (decisão 21, 14/12):** o Supabase fica gratuito até a app estar pronta; não há gastos de qualquer tipo até lá, e só depois se reavalia. A decisão 7 de 13/12 (projeto pago) fica substituída por esta. Só documentação e plano: como se aplicam as migrações no projeto novo, cópias de segurança (o plano gratuito não garante cópias) e o que acontece aos dados de teste do `Lumina dev`. **Lugar livre:** o plano gratuito permite 2 projetos ativos; a 14/12/2026 estão ativos o `Lumina dev` e o «Cultura Grátis Lisboa», e o «CGL Ensaio SQL» está em pausa, por isso criar o projeto de produção precisa de um lugar livre. Não criar nenhum projeto nem pôr nenhum em pausa sem o OK do Filipe no chat. Os projetos «Cultura Grátis Lisboa» e «CGL Ensaio SQL» nunca são tocados.
 - [ ] **R-54** · `feat/auth-email-confirmation` · Configuração da autenticação com confirmação de email obrigatória antes de entrar (decisão 8 de 13/12, «Entrada na app»): documentar e verificar confirmação obrigatória, mínimo de palavra-passe, limites de pedidos e endereços de redirecionamento. Na app, tratar o estado «conta por confirmar», com reenvio do email e mensagem clara em pt-PT; hoje só existe o deep link de confirmação. Aceitação: testes de ecrã dos estados por confirmar e reenvio; configuração descrita no `docs/RELEASE.md` sem segredos. A configuração no Supabase é feita com o Filipe.
-- [ ] **R-55** · `docs/privacy-terms` · Política de privacidade e termos a sério: responsável pelo tratamento, base legal, prazos de conservação, como exercer os direitos e o que acontece aos dados quando se apaga a conta (decisão 8). O texto atual do ecrã de privacidade não chega. Aceitação: documentos em `docs/` em pt-PT, coerentes com o que a app faz, e o ecrã de privacidade aponta para eles.
+- [ ] **R-55** · `docs/privacy-terms` · Política de privacidade e termos a sério: responsável pelo tratamento, base legal, prazos de conservação, como exercer os direitos e o que acontece aos dados quando se apaga a conta (decisão 8 / ADR-028). Rascunho inicial em `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md` (PR #16); falta revisão do Filipe e ligação definitiva no ecrã de privacidade.
 
 ### 12. R-03, R-47, R-33, R-26
 
@@ -130,7 +132,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 
 ### 14. O resto
 
-Segue a ordem anterior. R-30, R-31 e R-36 ficam onde estão até o Filipe decidir.
+Segue a ordem anterior. Pela ADR-030 (23/12/2026), R-30, R-31 e R-36 passaram para logo após a 1.0 funcional e segura (alvo sugerido: fim de janeiro de 2027). Pela ADR-036, não há Realtime nem push na 1.0.
 
 - [ ] **R-01 l** · `feat/fix-invite-paste` · S7 da auditoria semanal de 13/12 (média, lido no código, não reverificado): colar a ligação inteira do convite em «Tenho um convite» dá «Convite inválido ou expirado». Correção: normalizar o texto colado com o `inviteRouteFromUri` que já existe e ficar só com o código. Aceitação: teste de unidade (ligação completa dá o código) e teste de ecrã (o repositório falso recebe só o código).
 - [ ] **R-13** · `feat/visual-guide` · Guia da direção visual (`docs/VISUAL.md`), a partir da secção «Direção visual» deste roteiro. Aceitação: referências em palavras (nada de capturas nem assets de terceiros), regras de «inspirado, nunca copiado» (sem nomes, logótipos, assets ou marca do jogo), lista de verificação de contraste e de movimento reduzido, e a descrição dos tokens previstos. Só documentação.
@@ -308,3 +310,10 @@ Achados anteriores ainda abertos: M1, M3, B8 e V1 (R-01 h), M6 (R-01 j), M5 (R-0
 
 - **B1 a B7, B9**: endurecimentos menores (B3 convites gastos por quem já é membro e convites expirados na lista; B5 confirmar uma tarefa que não se vê; B9 pré-visualização do convite, pode ir no R-23). Entram na matriz do R-02 ou no item da funcionalidade respetiva.
 - **Sugestão de ordem do Claude (13/12)**: passar o polish visual (R-30, R-31, R-36) para depois da 1.0. Não aplicada; ficam onde estão até o Filipe decidir.
+
+
+## Atualização Lote 5 (23/12/2026)
+- **PR #17 fundido em `main` (`f820cfb`);** runbook de aplicação das migrações `0022` e `0023` em dev pronto em `docs/RUNBOOK_0022_0023_DEV.md` (aguarda autorização para aplicar em `oilmnibrvcvppqzpfnyl`).
+- **R-37 / R-38 (PR #16, retargeted para `main`):** implementadas as 6 decisões visuais aprovadas (ADR-047 a ADR-052) e as correções obrigatórias de contraste, microcopy, botões integrados, 2 colunas Web, botão «Atualizar», esqueletos de carregamento e ampliação de texto 1.3x/1.5x; capturas `rev4` geradas para validação ADR-035 antes do merge.
+- **R-43:** pacote de testes em dispositivo real (APK debug + guia e checklists) disponibilizado no Drive do projeto; permanece por validar em Samsung real.
+- **R-55:** rascunho atualizado para `v0.2` em `docs/PRIVACIDADE_E_TERMOS_RASCUNHO.md`, mantendo placeholders pendentes até publicação.

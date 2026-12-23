@@ -16,7 +16,7 @@ void main() {
   });
 
   test('zoneLabel traduz chaves, numera e mantém nomes livres', () {
-    expect(zoneLabel(t, null), 'Sem zona');
+    expect(zoneLabel(t, null), 'Sem divisão');
     expect(zoneLabel(t, 'zone.kitchen'), 'Cozinha');
     expect(zoneLabel(t, 'zone.bathroom'), 'Casa de banho');
     expect(zoneLabel(t, 'zone.bedroom_2'), 'Quarto 2');

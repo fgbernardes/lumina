@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../domain/models/enums.dart';
@@ -93,15 +95,21 @@ class SpacesScreen extends ConsumerWidget {
           ),
         ),
         data: (list) => list.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(t.spacesEmpty, textAlign: TextAlign.center),
+            ? Padding(
+                padding: const EdgeInsets.all(LuminaSpacing.lg),
+                child: LuminaEmptyState(
+                  showLogo: true,
+                  title: t.spacesEmpty,
+                  actionLabel: t.spaceCreate,
+                  onAction: () => _create(context, ref),
+                  secondaryActionLabel: t.spacesAcceptInvite,
+                  onSecondaryAction: () => _accept(context, ref),
                 ),
               )
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(mySpacesProvider.future),
                 child: ListView(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 112),
                   children: [
                     for (final s in list)
                       _SpaceTile(
@@ -131,15 +139,39 @@ class _SpaceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final role = space.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
-    return ListTile(
-      leading: const Icon(Icons.home_work),
-      title: Text(space.name),
-      subtitle: Text('${spaceKindLabel(t, space.kind)} · $role'),
-      selected: selected,
-      trailing: selected
-          ? Icon(Icons.check_circle, semanticLabel: t.spaceSelected)
-          : null,
-      onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: LuminaCard(
+        padding: EdgeInsets.zero,
+        borderColor: selected ? LuminaTokens.turquesa : null,
+        child: ListTile(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: selected
+                  ? LuminaTokens.mentaSuave
+                  : LuminaTokens.superficieSuave,
+              borderRadius: BorderRadius.circular(LuminaRadius.sm),
+            ),
+            child: Icon(
+              Icons.home_work_outlined,
+              color: selected ? LuminaTokens.verdeProfundo : LuminaTokens.noite,
+            ),
+          ),
+          title: Text(space.name),
+          subtitle: Text('${spaceKindLabel(t, space.kind)} · $role'),
+          selected: selected,
+          trailing: selected
+              ? Icon(
+                  Icons.check_circle,
+                  color: LuminaTokens.verdeProfundo,
+                  semanticLabel: t.spaceSelected,
+                )
+              : null,
+          onTap: onTap,
+        ),
+      ),
     );
   }
 }

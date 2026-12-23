@@ -1,13 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/features/auth/auth_screen.dart';
 
 import 'fakes.dart';
 
+Widget _authApp(
+  Widget child, {
+  required FakeAuth auth,
+  double textScale = 1.0,
+}) => scoped(
+  MediaQuery(
+    data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+    child: Theme(
+      data: LuminaTheme.light(),
+      child: localized(child: child),
+    ),
+  ),
+  auth: auth,
+);
+
 Future<void> _fill(WidgetTester tester, String email, String pw) async {
   await tester.enterText(find.byKey(const Key('auth-email')), email);
   await tester.enterText(find.byKey(const Key('auth-password')), pw);
+  await tester.ensureVisible(find.byKey(const Key('auth-submit')));
   await tester.tap(find.byKey(const Key('auth-submit')));
   await tester.pumpAndSettle();
 }
@@ -17,9 +34,8 @@ void main() {
     tester,
   ) async {
     final auth = FakeAuth();
-    await tester.pumpWidget(
-      scoped(localized(child: const AuthScreen()), auth: auth),
-    );
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
+    expect(find.text('Entrar na Lumina'), findsOneWidget);
     await _fill(tester, 'nao-email', '123');
     expect(find.text('Escreve um email válido.'), findsOneWidget);
     expect(
@@ -31,9 +47,7 @@ void main() {
 
   testWidgets('entra com email e palavra-passe', (tester) async {
     final auth = FakeAuth();
-    await tester.pumpWidget(
-      scoped(localized(child: const AuthScreen()), auth: auth),
-    );
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
     await _fill(tester, ' ana@exemplo.pt ', 'segredo1');
     expect(auth.calls, ['signIn:ana@exemplo.pt']);
     expect(auth.isSignedIn, isTrue);
@@ -41,9 +55,7 @@ void main() {
 
   testWidgets('mostra erro de credenciais em PT-PT', (tester) async {
     final auth = FakeAuth()..failWith = AuthFailure.invalidCredentials;
-    await tester.pumpWidget(
-      scoped(localized(child: const AuthScreen()), auth: auth),
-    );
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
     await _fill(tester, 'ana@exemplo.pt', 'errada12');
     expect(find.text('Email ou palavra-passe errados.'), findsOneWidget);
   });
@@ -52,14 +64,13 @@ void main() {
     tester,
   ) async {
     final auth = FakeAuth()..signUpOutcome = SignUpOutcome.confirmEmail;
-    await tester.pumpWidget(
-      scoped(localized(child: const AuthScreen()), auth: auth),
-    );
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
     await tester.tap(find.text('Criar conta').first);
     await tester.pumpAndSettle();
     await _fill(tester, 'ana@exemplo.pt', 'segredo1');
     expect(find.text('Diz-nos como te chamas.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('auth-name')), 'Ana');
+    await tester.ensureVisible(find.byKey(const Key('auth-submit')));
     await tester.tap(find.byKey(const Key('auth-submit')));
     await tester.pumpAndSettle();
     expect(auth.calls, ['signUp:ana@exemplo.pt:Ana']);
@@ -68,6 +79,120 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('alterna visibilidade da palavra-passe e cumpre 48x48 dp', (
+    tester,
+  ) async {
+    final auth = FakeAuth();
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
+
+    final toggle = find.byKey(const Key('auth-toggle-password'));
+    final submit = find.byKey(const Key('auth-submit'));
+    final forgot = find.byKey(const Key('auth-forgot'));
+
+    expect(tester.getSize(toggle).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(submit).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(forgot).height, greaterThanOrEqualTo(48));
+
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+  });
+
+  testWidgets('recuperar palavra-passe chama resetPassword e confirma', (
+    tester,
+  ) async {
+    final auth = FakeAuth();
+    await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
+    await tester.enterText(
+      find.byKey(const Key('auth-email')),
+      'rita@exemplo.pt',
+    );
+    await tester.ensureVisible(find.byKey(const Key('auth-forgot')));
+    await tester.tap(find.byKey(const Key('auth-forgot')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('auth-reset-email')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('auth-reset-submit')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, ['resetPassword:rita@exemplo.pt']);
+    expect(
+      find.text(
+        'Se existir conta para este email, enviámos uma ligação de recuperação.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('em producao oculta diagnostico tecnico de SUPABASE_URL', (
+    tester,
+  ) async {
+    final auth = FakeAuth();
+    await tester.pumpWidget(
+      _authApp(
+        const AuthScreen(
+          isConfiguredOverride: false,
+          showTechnicalDiagnostics: false,
+        ),
+        auth: auth,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SUPABASE_URL'), findsNothing);
+    expect(
+      find.text(
+        'O serviço está temporariamente indisponível. Tenta novamente dentro de momentos.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'suporta ampliação de texto 2.0x, teclado aberto e 360/412/1280',
+    (tester) async {
+      final auth = FakeAuth();
+      for (final size in const [
+        Size(360, 640),
+        Size(412, 892),
+        Size(1280, 800),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          scoped(
+            MaterialApp(
+              theme: LuminaTheme.light(),
+              locale: const Locale('pt', 'PT'),
+              supportedLocales:
+                  localized(child: const SizedBox()).runtimeType == MaterialApp
+                  ? (localized(
+                      child: const SizedBox(),
+                    ) as MaterialApp).supportedLocales
+                  : const [Locale('pt', 'PT')],
+              localizationsDelegates: (localized(
+                child: const SizedBox(),
+              ) as MaterialApp).localizationsDelegates,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(2.0),
+                  viewInsets: const EdgeInsets.only(bottom: 240),
+                ),
+                child: child!,
+              ),
+              home: const AuthScreen(isConfiguredOverride: true),
+            ),
+            auth: auth,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'overflow em $size');
+      }
+    },
+  );
 
   test('mapAuthCode', () {
     expect(

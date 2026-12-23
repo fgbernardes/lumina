@@ -34,6 +34,7 @@ abstract class AuthRepository {
     required String password,
     required String displayName,
   });
+  Future<void> resetPassword({required String email});
   Future<void> signOut();
 }
 
@@ -54,6 +55,9 @@ class UnconfiguredAuthRepository implements AuthRepository {
     required String password,
     required String displayName,
   }) => Future.error(const AuthError(AuthFailure.notConfigured));
+  @override
+  Future<void> resetPassword({required String email}) =>
+      Future.error(const AuthError(AuthFailure.notConfigured));
   @override
   Future<void> signOut() async {}
 }
@@ -93,6 +97,11 @@ class SupabaseAuthRepository implements AuthRepository {
     return res.session == null
         ? SignUpOutcome.confirmEmail
         : SignUpOutcome.signedIn;
+  });
+
+  @override
+  Future<void> resetPassword({required String email}) => _guard(() async {
+    await _auth.resetPasswordForEmail(email, redirectTo: authEmailRedirectTo());
   });
 
   @override

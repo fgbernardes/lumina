@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('shopping-empty')), findsOneWidget);
     expect(
-      find.text('Ainda não há nada para comprar. Acrescenta o primeiro item.'),
+      find.text('Ainda não há nada para comprar. Adiciona o primeiro artigo.'),
       findsOneWidget,
     );
   });

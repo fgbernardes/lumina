@@ -69,6 +69,12 @@ class FakeAuth implements AuthRepository {
   }
 
   @override
+  Future<void> resetPassword({required String email}) async {
+    calls.add('resetPassword:$email');
+    if (failWith != null) throw AuthError(failWith!);
+  }
+
+  @override
   Future<void> signOut() async {
     calls.add('signOut');
     signedIn = false;

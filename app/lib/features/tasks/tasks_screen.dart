@@ -7,6 +7,9 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../domain/models/task.dart';
 import 'task_placement.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../domain/models/enums.dart';
@@ -35,31 +38,43 @@ class TasksScreen extends ConsumerWidget {
     final spaceId = ref.watch(currentSpaceProvider);
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(t.navTasks)),
-        body: _Message(
-          text: t.dashNoSpace,
-          action: t.dashChooseSpace,
-          onAction: toSpaces,
+      return LuminaScaffold(
+        title: t.navTasks,
+        currentRoute: AppRoutes.tasks,
+        showSpaceChip: false,
+        body: Padding(
+          padding: const EdgeInsets.all(LuminaSpacing.lg),
+          child: LuminaEmptyState(
+            showLogo: true,
+            title: t.dashNoSpace,
+            actionLabel: t.dashChooseSpace,
+            onAction: toSpaces,
+          ),
         ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(t.navTasks)),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('tasks-create'),
-        onPressed: () => _create(context, ref, spaceId),
-        icon: const Icon(Icons.add),
-        label: Text(t.tasksCreate),
+    return LuminaScaffold(
+      title: t.navTasks,
+      currentRoute: AppRoutes.tasks,
+      actions: [
+        LuminaRefreshButton(
+          key: const Key('tasks-refresh'),
+          tooltip: t.actionRefresh,
+          onPressed: () => ref.invalidate(tasksForSpaceProvider(spaceId)),
+        ),
+      ],
+      body: _TaskList(
+        spaceId: spaceId,
+        onCreate: () => _create(context, ref, spaceId),
       ),
-      body: _TaskList(spaceId: spaceId),
     );
   }
 }
 
 class _TaskList extends ConsumerStatefulWidget {
-  const _TaskList({required this.spaceId});
+  const _TaskList({required this.spaceId, required this.onCreate});
   final String spaceId;
+  final VoidCallback onCreate;
 
   @override
   ConsumerState<_TaskList> createState() => _TaskListState();
@@ -91,7 +106,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final p = tasksForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LuminaSkeletonList(),
       error: (_, _) => _Message(
         text: t.tasksLoadError,
         action: t.retry,
@@ -99,14 +114,18 @@ class _TaskListState extends ConsumerState<_TaskList> {
       ),
       data: (tasks) {
         if (tasks.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                t.tasksEmpty,
-                key: const Key('tasks-empty'),
-                textAlign: TextAlign.center,
-              ),
+          return Padding(
+            padding: const EdgeInsets.all(LuminaSpacing.lg),
+            child: LuminaEmptyState(
+              showMascot: true,
+              title: t.tasksEmpty,
+              actionKey: const Key('tasks-create'),
+              actionIcon: Icons.add,
+              actionLabel: t.tasksCreate,
+              onAction: widget.onCreate,
+              secondaryActionLabel: t.actionRefresh,
+              onSecondaryAction: () => ref.invalidate(p),
+              key: const Key('tasks-empty'),
             ),
           );
         }
@@ -135,21 +154,50 @@ class _TaskListState extends ConsumerState<_TaskList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              _Section(
-                t.tasksSectionTodo,
+              LuminaCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LuminaProgressBar(
+                      completed: done.length,
+                      total: todo.length + done.length,
+                      label:
+                          '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('tasks-create'),
+                        onPressed: widget.onCreate,
+                        icon: const Icon(Icons.add),
+                        label: Text(t.tasksCreate),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              LuminaLumaBanner(
+                message: 'Verifica a lista de compras antes de começar.',
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
+              ),
+              LuminaSectionHeader(
+                title: t.tasksSectionTodo,
                 key: const Key('tasks-section-todo'),
+                showAccent: true,
               ),
               for (final task in todo) _tile(task, kind: _TileKind.open),
-              _Section(
-                t.tasksSectionDone,
+              LuminaSectionHeader(
+                title: t.tasksSectionDone,
                 key: const Key('tasks-section-done'),
               ),
               for (final task in done) _tile(task, kind: _TileKind.done),
               if (cancelled.isNotEmpty) ...[
-                _Section(
-                  t.tasksSectionCancelled,
+                LuminaSectionHeader(
+                  title: t.tasksSectionCancelled,
                   key: const Key('tasks-section-cancelled'),
                 ),
                 for (final task in cancelled)
@@ -170,25 +218,55 @@ class _TaskListState extends ConsumerState<_TaskList> {
 
   Widget _tile(Task task, {required _TileKind kind}) {
     if (kind == _TileKind.cancelled) {
-      return ListTile(
-        key: Key('task-tile-${task.id}'),
-        title: Text(task.title),
-        subtitle: _subtitle(task),
-        onTap: () => _open(task),
+      return LuminaCard(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          key: Key('task-tile-${task.id}'),
+          title: Text(task.title),
+          subtitle: _subtitle(task),
+          trailing: const LuminaStatusBadge(
+            label: 'Cancelada',
+            icon: Icons.block,
+            tone: LuminaBadgeTone.neutral,
+          ),
+          onTap: () => _open(task),
+        ),
       );
     }
     final busy = _busy.contains(task.id);
     final isDone = kind == _TileKind.done;
-    return ListTile(
-      key: Key('task-tile-${task.id}'),
-      leading: Checkbox(
-        key: Key('task-check-${task.id}'),
-        value: isDone,
-        onChanged: isDone || busy ? null : (_) => _complete(task),
+    final inProgress = task.status == TaskStatus.inProgress;
+    return LuminaCard(
+      padding: EdgeInsets.zero,
+      borderColor: isDone ? LuminaTokens.turquesa : null,
+      child: ListTile(
+        key: Key('task-tile-${task.id}'),
+        leading: Checkbox(
+          key: Key('task-check-${task.id}'),
+          value: isDone,
+          onChanged: isDone || busy ? null : (_) => _complete(task),
+        ),
+        title: Text(
+          task.title,
+          style: isDone
+              ? TextStyle(
+                  decoration: TextDecoration.lineThrough,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                )
+              : null,
+        ),
+        subtitle: _subtitle(task),
+        trailing: LuminaStatusBadge(
+          label: isDone ? 'Feita' : (inProgress ? 'Em curso' : 'Pendente'),
+          icon: isDone
+              ? Icons.check_circle_outline
+              : (inProgress ? Icons.timelapse : Icons.radio_button_unchecked),
+          tone: isDone
+              ? LuminaBadgeTone.success
+              : (inProgress ? LuminaBadgeTone.info : LuminaBadgeTone.warning),
+        ),
+        onTap: () => _open(task),
       ),
-      title: Text(task.title),
-      subtitle: _subtitle(task),
-      onTap: () => _open(task),
     );
   }
 
@@ -211,17 +289,6 @@ class _TaskListState extends ConsumerState<_TaskList> {
 }
 
 enum _TileKind { open, done, cancelled }
-
-class _Section extends StatelessWidget {
-  const _Section(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
 
 class _Message extends StatelessWidget {
   const _Message({
