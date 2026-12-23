@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/expenses_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_members_repository.dart';
@@ -59,17 +62,24 @@ class ExpensesScreen extends ConsumerWidget {
     final spaceId = ref.watch(currentSpaceProvider);
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(t.navExpenses)),
-        body: _Message(
-          text: t.dashNoSpace,
-          action: t.dashChooseSpace,
-          onAction: toSpaces,
+      return LuminaScaffold(
+        title: t.navExpenses,
+        currentRoute: AppRoutes.expenses,
+        showSpaceChip: false,
+        body: Padding(
+          padding: const EdgeInsets.all(LuminaSpacing.lg),
+          child: LuminaEmptyState(
+            showLogo: true,
+            title: t.dashNoSpace,
+            actionLabel: t.dashChooseSpace,
+            onAction: toSpaces,
+          ),
         ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(t.navExpenses)),
+    return LuminaScaffold(
+      title: t.navExpenses,
+      currentRoute: AppRoutes.expenses,
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('expenses-create'),
         onPressed: () => _create(context, ref, spaceId),
@@ -134,11 +144,11 @@ class _ExpensesBody extends ConsumerWidget {
               _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
               if (items.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 24, bottom: 8),
-                  child: Text(
-                    t.expensesEmpty,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: LuminaEmptyState(
+                    icon: Icons.payments_outlined,
+                    title: t.expensesEmpty,
                     key: const Key('expenses-empty'),
-                    textAlign: TextAlign.center,
                   ),
                 )
               else
@@ -151,6 +161,10 @@ class _ExpensesBody extends ConsumerWidget {
                 spaceId: spaceId,
                 value: settlements,
                 names: names,
+              ),
+              const SizedBox(height: 8),
+              const LuminaLumaBanner(
+                message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
               ),
             ],
           );
@@ -188,20 +202,34 @@ class _BalanceBanner extends ConsumerWidget {
             : cents < 0
             ? t.expensesBalanceDebt(formatEuros(-cents))
             : t.expensesBalanceEven;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+        final tone = cents > 0
+            ? LuminaBadgeTone.success
+            : (cents < 0 ? LuminaBadgeTone.warning : LuminaBadgeTone.neutral);
+        final icon = cents > 0
+            ? Icons.arrow_downward_rounded
+            : (cents < 0
+                  ? Icons.arrow_upward_rounded
+                  : Icons.check_circle_outline);
+        final badgeText = cents > 0
+            ? 'A receber'
+            : (cents < 0 ? 'A pagar' : 'Contas certas');
+        return LuminaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              LuminaStatusBadge(label: badgeText, icon: icon, tone: tone),
+              const SizedBox(height: 10),
               Text(
                 text,
                 key: const Key('expenses-balance'),
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              TextButton(
+              const SizedBox(height: 12),
+              FilledButton.icon(
                 key: const Key('expenses-settle'),
                 onPressed: onSettle,
-                child: Text(t.expensesSettle),
+                icon: const Icon(Icons.handshake_outlined, size: 18),
+                label: Text(t.expensesSettle),
               ),
             ],
           ),
@@ -224,14 +252,32 @@ class _ExpenseTile extends StatelessWidget {
       SplitMethod.shares => t.expensesSplitShares,
       SplitMethod.exact => t.expensesSplitExact,
     };
-    return ListTile(
-      key: Key('expenses-item-${expense.id}'),
-      contentPadding: EdgeInsets.zero,
-      title: Text(expense.title),
-      subtitle: Text(
-        '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
+    return LuminaCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        key: Key('expenses-item-${expense.id}'),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: LuminaTokens.infoFundo,
+            borderRadius: BorderRadius.circular(LuminaRadius.sm),
+          ),
+          child: const Icon(
+            Icons.receipt_long_outlined,
+            color: LuminaTokens.azul,
+          ),
+        ),
+        title: Text(expense.title),
+        subtitle: Text(
+          '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
+        ),
+        trailing: LuminaStatusBadge(
+          label: formatEuros(expense.amountCents),
+          icon: Icons.euro,
+          tone: LuminaBadgeTone.info,
+        ),
       ),
-      trailing: Text(formatEuros(expense.amountCents)),
     );
   }
 }

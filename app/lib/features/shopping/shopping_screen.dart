@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/shopping_repository.dart';
 import '../../domain/models/enums.dart';
@@ -36,17 +39,24 @@ class ShoppingScreen extends ConsumerWidget {
     final spaceId = ref.watch(currentSpaceProvider);
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(t.navShopping)),
-        body: _Message(
-          text: t.dashNoSpace,
-          action: t.dashChooseSpace,
-          onAction: toSpaces,
+      return LuminaScaffold(
+        title: t.navShopping,
+        currentRoute: AppRoutes.shopping,
+        showSpaceChip: false,
+        body: Padding(
+          padding: const EdgeInsets.all(LuminaSpacing.lg),
+          child: LuminaEmptyState(
+            showLogo: true,
+            title: t.dashNoSpace,
+            actionLabel: t.dashChooseSpace,
+            onAction: toSpaces,
+          ),
         ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(t.navShopping)),
+    return LuminaScaffold(
+      title: t.navShopping,
+      currentRoute: AppRoutes.shopping,
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('shopping-create'),
         onPressed: () => _create(context, ref, spaceId),
@@ -102,14 +112,12 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                t.shoppingEmpty,
-                key: const Key('shopping-empty'),
-                textAlign: TextAlign.center,
-              ),
+          return Padding(
+            padding: const EdgeInsets.all(LuminaSpacing.lg),
+            child: LuminaEmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: t.shoppingEmpty,
+              key: const Key('shopping-empty'),
             ),
           );
         }
@@ -136,26 +144,39 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
-              _Section(
-                t.shoppingSectionNeeded,
+              LuminaCard(
+                child: LuminaProgressBar(
+                  completed: bought.length,
+                  total: needed.length + bought.length,
+                  label: '${bought.length} de ${needed.length + bought.length} artigos comprados',
+                ),
+              ),
+              LuminaSectionHeader(
+                title: t.shoppingSectionNeeded,
                 key: const Key('shopping-section-needed'),
+                showAccent: true,
               ),
               for (final item in needed) _tile(item, kind: _TileKind.needed),
-              _Section(
-                t.shoppingSectionBought,
+              LuminaSectionHeader(
+                title: t.shoppingSectionBought,
                 key: const Key('shopping-section-bought'),
               ),
               for (final item in bought) _tile(item, kind: _TileKind.bought),
               if (cancelled.isNotEmpty) ...[
-                _Section(
-                  t.shoppingSectionCancelled,
+                LuminaSectionHeader(
+                  title: t.shoppingSectionCancelled,
                   key: const Key('shopping-section-cancelled'),
                 ),
                 for (final item in cancelled)
                   _tile(item, kind: _TileKind.cancelled),
               ],
+              const SizedBox(height: 8),
+              LuminaLumaBanner(
+                message: 'Confirma a compra antes de registares a despesa.',
+                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+              ),
             ],
           ),
         );
@@ -170,39 +191,55 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         : (item.sourceTaskId != null ? t.shoppingFromTaskUnknown : null);
     final subtitle = fromTask == null ? null : Text(fromTask);
     if (kind == _TileKind.cancelled) {
-      return ListTile(
-        key: Key('shopping-tile-${item.id}'),
-        title: Text(item.name),
-        subtitle: subtitle,
+      return LuminaCard(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          key: Key('shopping-tile-${item.id}'),
+          title: Text(item.name),
+          subtitle: subtitle,
+          trailing: const LuminaStatusBadge(
+            label: 'Cancelado',
+            icon: Icons.block,
+            tone: LuminaBadgeTone.neutral,
+          ),
+        ),
       );
     }
     final busy = _busy.contains(item.id);
     final isBought = kind == _TileKind.bought;
-    return ListTile(
-      key: Key('shopping-tile-${item.id}'),
-      leading: Checkbox(
-        key: Key('shopping-check-${item.id}'),
-        value: isBought,
-        onChanged: isBought || busy ? null : (_) => _buy(item),
+    return LuminaCard(
+      padding: EdgeInsets.zero,
+      borderColor: isBought ? LuminaTokens.turquesa : null,
+      child: ListTile(
+        key: Key('shopping-tile-${item.id}'),
+        leading: Checkbox(
+          key: Key('shopping-check-${item.id}'),
+          value: isBought,
+          onChanged: isBought || busy ? null : (_) => _buy(item),
+        ),
+        title: Text(
+          item.name,
+          style: isBought
+              ? TextStyle(
+                  decoration: TextDecoration.lineThrough,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                )
+              : null,
+        ),
+        subtitle: subtitle,
+        trailing: LuminaStatusBadge(
+          label: isBought ? 'Comprado' : 'Falta',
+          icon: isBought
+              ? Icons.check_circle_outline
+              : Icons.shopping_cart_outlined,
+          tone: isBought ? LuminaBadgeTone.success : LuminaBadgeTone.info,
+        ),
       ),
-      title: Text(item.name),
-      subtitle: subtitle,
     );
   }
 }
 
 enum _TileKind { needed, bought, cancelled }
-
-class _Section extends StatelessWidget {
-  const _Section(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
 
 class _Message extends StatelessWidget {
   const _Message({

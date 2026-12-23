@@ -93,7 +93,7 @@ void main() {
     for (final e in expected.entries) {
       await tester.pumpWidget(_app(true, e.key));
       await tester.pumpAndSettle();
-      expect(find.text(e.value), findsOneWidget, reason: e.key);
+      expect(find.text(e.value), findsAtLeastNWidgets(1), reason: e.key);
     }
   });
 

@@ -5,11 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/dashboard.dart';
+import '../../shared/widgets/lumina_shell.dart';
 
-/// Painel com dois separadores: o pessoal (`my_dashboard`) e o do espaço
-/// (`space_dashboard`), ambos da migração 0007.
+/// Painel com dois separadores: o pessoal (`my_dashboard`, "O meu dia")
+/// e o do espaço (`space_dashboard`, "O nosso espaço").
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -19,89 +22,92 @@ class DashboardScreen extends ConsumerWidget {
     final spaceId = ref.watch(currentSpaceProvider);
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(t.navDashboard),
-          actions: [
-            IconButton(
-              key: const Key('dash-privacy'),
-              tooltip: t.navPrivacy,
-              icon: const Icon(Icons.policy_outlined),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
-            ),
-          ],
-        ),
-        body: _Message(
-          text: t.dashNoSpace,
-          action: t.dashChooseSpace,
-          onAction: toSpaces,
+      return LuminaScaffold(
+        title: t.navDashboard,
+        currentRoute: AppRoutes.dashboard,
+        showSpaceChip: false,
+        actions: [
+          IconButton(
+            key: const Key('dash-privacy'),
+            tooltip: t.navPrivacy,
+            icon: const Icon(Icons.policy_outlined),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
+          ),
+        ],
+        body: Padding(
+          padding: const EdgeInsets.all(LuminaSpacing.lg),
+          child: LuminaEmptyState(
+            showLogo: true,
+            title: t.dashNoSpace,
+            actionLabel: t.dashChooseSpace,
+            onAction: toSpaces,
+          ),
         ),
       );
     }
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(t.navDashboard),
-          actions: [
-            IconButton(
-              tooltip: t.navTasks,
-              icon: const Icon(Icons.task_alt),
-              onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.tasks),
-            ),
-            IconButton(
-              tooltip: t.navShopping,
-              icon: const Icon(Icons.shopping_cart),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
-            ),
-            IconButton(
-              key: const Key('dash-expenses'),
-              tooltip: t.navExpenses,
-              icon: const Icon(Icons.payments),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
-            ),
-            IconButton(
-              key: const Key('dash-members'),
-              tooltip: t.navMembers,
-              icon: const Icon(Icons.group),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.members),
-            ),
-            IconButton(
-              key: const Key('dash-floorplan'),
-              tooltip: t.navFloorplan,
-              icon: const Icon(Icons.grid_view),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
-            ),
-            IconButton(
-              key: const Key('dash-luma'),
-              tooltip: t.navLuma,
-              icon: const Icon(Icons.auto_awesome),
-              onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.luma),
-            ),
-            IconButton(
-              key: const Key('dash-privacy'),
-              tooltip: t.navPrivacy,
-              icon: const Icon(Icons.policy_outlined),
-              onPressed: () =>
-                  GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
-            ),
-            IconButton(
-              tooltip: t.dashChooseSpace,
-              icon: const Icon(Icons.swap_horiz),
-              onPressed: toSpaces,
-            ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              Tab(text: t.dashTabMine),
-              Tab(text: t.dashTabSpace),
-            ],
+      child: LuminaScaffold(
+        title: t.navDashboard,
+        currentRoute: AppRoutes.dashboard,
+        actions: [
+          IconButton(
+            tooltip: t.navTasks,
+            icon: const Icon(Icons.task_alt),
+            onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.tasks),
           ),
+          IconButton(
+            tooltip: t.navShopping,
+            icon: const Icon(Icons.shopping_cart),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
+          ),
+          IconButton(
+            key: const Key('dash-expenses'),
+            tooltip: t.navExpenses,
+            icon: const Icon(Icons.payments),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+          ),
+          IconButton(
+            key: const Key('dash-members'),
+            tooltip: t.navMembers,
+            icon: const Icon(Icons.group),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.members),
+          ),
+          IconButton(
+            key: const Key('dash-floorplan'),
+            tooltip: t.navFloorplan,
+            icon: const Icon(Icons.grid_view),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
+          ),
+          IconButton(
+            key: const Key('dash-luma'),
+            tooltip: t.navLuma,
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.luma),
+          ),
+          IconButton(
+            key: const Key('dash-privacy'),
+            tooltip: t.navPrivacy,
+            icon: const Icon(Icons.policy_outlined),
+            onPressed: () =>
+                GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
+          ),
+          IconButton(
+            tooltip: t.dashChooseSpace,
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: toSpaces,
+          ),
+        ],
+        bottom: TabBar(
+          tabs: [
+            Tab(text: t.dashTabMine),
+            Tab(text: t.dashTabSpace),
+          ],
         ),
         body: TabBarView(
           children: [
@@ -122,6 +128,7 @@ class MyDashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final p = myDashboardProvider(spaceId);
+    final router = GoRouter.maybeOf(context);
     return _AsyncList<MyDashboard>(
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
@@ -133,35 +140,142 @@ class MyDashboardView extends ConsumerWidget {
             d.myShoppingNeeded == 0 &&
             d.balanceCents == 0;
         return [
-          if (allClear)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                t.dashAllClear,
-                key: const Key('my-all-clear'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+          LuminaCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.dashTabMine,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: 52,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: LuminaTokens.turquesa,
+                              borderRadius: BorderRadius.circular(
+                                LuminaRadius.pill,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    LuminaStatusBadge(
+                      label: allClear
+                          ? 'Em dia'
+                          : (d.overdue > 0
+                                ? '${d.overdue} em atraso'
+                                : '${d.openTasks} abertas'),
+                      icon: allClear
+                          ? Icons.check_circle_outline
+                          : (d.overdue > 0
+                                ? Icons.warning_amber_rounded
+                                : Icons.schedule),
+                      tone: allClear
+                          ? LuminaBadgeTone.success
+                          : (d.overdue > 0
+                                ? LuminaBadgeTone.error
+                                : LuminaBadgeTone.info),
+                    ),
+                  ],
+                ),
+                if (allClear) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    t.dashAllClear,
+                    key: const Key('my-all-clear'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => router?.push(AppRoutes.tasks),
+                      icon: const Icon(Icons.task_alt, size: 18),
+                      label: Text(t.navTasks),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => router?.push(AppRoutes.shopping),
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                      label: Text(t.navShopping),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          _Stat('my-open', Icons.task_alt, t.dashOpen, '${d.openTasks}'),
-          _Stat('my-due-soon', Icons.schedule, t.dashDueSoon, '${d.dueSoon}'),
-          _Stat(
-            'my-overdue',
-            Icons.warning_amber,
-            t.dashOverdue,
-            '${d.overdue}',
           ),
-          _Stat(
-            'my-balance',
-            Icons.euro,
-            t.dashBalance,
-            formatEuros(d.balanceCents),
+          LuminaStatTile(
+            tileKey: const Key('my-open'),
+            icon: Icons.task_alt,
+            label: t.dashOpen,
+            value: '${d.openTasks}',
+            tone: LuminaBadgeTone.info,
+            onTap: () => router?.push(AppRoutes.tasks),
           ),
-          _Stat('my-points', Icons.star, t.dashPoints, '${d.points}'),
-          _Stat(
-            'my-shopping',
-            Icons.shopping_cart,
-            t.dashMyShopping,
-            '${d.myShoppingNeeded}',
+          LuminaStatTile(
+            tileKey: const Key('my-due-soon'),
+            icon: Icons.schedule,
+            label: t.dashDueSoon,
+            value: '${d.dueSoon}',
+            tone: d.dueSoon > 0
+                ? LuminaBadgeTone.warning
+                : LuminaBadgeTone.neutral,
+          ),
+          LuminaStatTile(
+            tileKey: const Key('my-overdue'),
+            icon: Icons.warning_amber_rounded,
+            label: t.dashOverdue,
+            value: '${d.overdue}',
+            tone: d.overdue > 0
+                ? LuminaBadgeTone.error
+                : LuminaBadgeTone.success,
+          ),
+          LuminaStatTile(
+            tileKey: const Key('my-balance'),
+            icon: Icons.euro,
+            label: t.dashBalance,
+            value: formatEuros(d.balanceCents),
+            tone: d.balanceCents > 0
+                ? LuminaBadgeTone.success
+                : (d.balanceCents < 0
+                      ? LuminaBadgeTone.warning
+                      : LuminaBadgeTone.neutral),
+            onTap: () => router?.push(AppRoutes.expenses),
+          ),
+          LuminaStatTile(
+            tileKey: const Key('my-points'),
+            icon: Icons.star_rounded,
+            label: t.dashPoints,
+            value: '${d.points}',
+            tone: LuminaBadgeTone.warning,
+          ),
+          LuminaStatTile(
+            tileKey: const Key('my-shopping'),
+            icon: Icons.shopping_cart_outlined,
+            label: t.dashMyShopping,
+            value: '${d.myShoppingNeeded}',
+            tone: d.myShoppingNeeded > 0
+                ? LuminaBadgeTone.info
+                : LuminaBadgeTone.neutral,
+            onTap: () => router?.push(AppRoutes.shopping),
+          ),
+          const SizedBox(height: 6),
+          LuminaLumaBanner(
+            message: d.myShoppingNeeded > 0
+                ? 'Começa pela lista de compras.'
+                : 'A Luma ajuda a distribuir tarefas de forma justa.',
+            onTap: () => router?.push(AppRoutes.luma),
           ),
         ];
       },
@@ -178,12 +292,12 @@ class SpaceDashboardPanel extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final me = ref.watch(authRepositoryProvider).userId;
     final p = spaceDashboardProvider(spaceId);
+    final router = GoRouter.maybeOf(context);
     return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
       onRetry: () => ref.invalidate(p),
-      children: (v) {
-        final d = v;
+      children: (d) {
         String who(UserAmount u) {
           final name = u.displayName ?? t.dashUnknownMember;
           return u.userId == me ? t.dashMemberYou(name) : name;
@@ -198,56 +312,143 @@ class SpaceDashboardPanel extends ConsumerWidget {
             )
             .toList();
         return [
-          _Section(t.dashZones),
+          LuminaSectionHeader(title: t.dashZones, showAccent: true),
           if (zones.isEmpty)
-            _Empty(t.dashZonesEmpty, key: const Key('zones-empty'))
+            LuminaCard(
+              child: Text(t.dashZonesEmpty, key: const Key('zones-empty')),
+            )
           else
             for (final z in zones)
-              Card(
-                child: ListTile(
+              LuminaCard(
+                onTap: () => router?.push(AppRoutes.tasks),
+                child: Column(
                   key: Key('zone-${z.zoneId ?? 'none'}'),
-                  title: Text(zoneLabel(t, z.name)),
-                  subtitle: Text(
-                    t.dashZoneCounts(z.todo, z.inProgress, z.done, z.cancelled),
-                  ),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            zoneLabel(t, z.name),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        if (z.todo + z.inProgress > 0)
+                          LuminaStatusBadge(
+                            label: '${z.todo + z.inProgress} por fazer',
+                            icon: Icons.pending_actions,
+                            tone: LuminaBadgeTone.warning,
+                          )
+                        else
+                          const LuminaStatusBadge(
+                            label: 'Em dia',
+                            icon: Icons.check_circle_outline,
+                            tone: LuminaBadgeTone.success,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    LuminaProgressBar(
+                      completed: z.done,
+                      total: z.todo + z.inProgress + z.done,
+                      label: t.dashZoneCounts(
+                        z.todo,
+                        z.inProgress,
+                        z.done,
+                        z.cancelled,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          _Stat(
-            'space-shopping',
-            Icons.shopping_cart,
-            t.dashShoppingNeeded,
-            '${d.shoppingNeeded}',
+          LuminaStatTile(
+            tileKey: const Key('space-shopping'),
+            icon: Icons.shopping_cart_outlined,
+            label: t.dashShoppingNeeded,
+            value: '${d.shoppingNeeded}',
+            tone: LuminaBadgeTone.info,
+            onTap: () => router?.push(AppRoutes.shopping),
           ),
           if (d.pointsTotal != null)
-            _Stat(
-              'space-points',
-              Icons.star,
-              t.dashPointsTotal,
-              '${d.pointsTotal}',
+            LuminaStatTile(
+              tileKey: const Key('space-points'),
+              icon: Icons.star_rounded,
+              label: t.dashPointsTotal,
+              value: '${d.pointsTotal}',
+              tone: LuminaBadgeTone.warning,
             ),
-          _Section(t.dashRanking),
+          LuminaSectionHeader(title: t.dashRanking),
           if (d.ranking.isEmpty)
-            _Empty(t.dashRankingEmpty, key: const Key('ranking-empty'))
+            LuminaCard(
+              child: Text(t.dashRankingEmpty, key: const Key('ranking-empty')),
+            )
           else
-            for (final (i, r) in d.ranking.indexed)
-              ListTile(
-                key: Key('rank-${r.userId}'),
-                leading: Text('${i + 1}.'),
-                title: Text(who(r)),
-                trailing: Text('${r.value}'),
+            LuminaCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final (i, r) in d.ranking.indexed)
+                    ListTile(
+                      key: Key('rank-${r.userId}'),
+                      leading: CircleAvatar(
+                        backgroundColor: i == 0
+                            ? LuminaTokens.mel
+                            : LuminaTokens.superficieSuave,
+                        foregroundColor: LuminaTokens.noite,
+                        child: Text(
+                          '${i + 1}.',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      title: Text(who(r)),
+                      trailing: LuminaStatusBadge(
+                        label: '${r.value}',
+                        icon: Icons.star_rounded,
+                        tone: LuminaBadgeTone.warning,
+                      ),
+                    ),
+                ],
               ),
+            ),
           if (d.balances != null) ...[
-            _Section(t.dashBalances, key: const Key('balances')),
+            LuminaSectionHeader(
+              key: const Key('balances'),
+              title: t.dashBalances,
+            ),
             if (d.balances!.isEmpty)
-              _Empty(t.dashBalancesEmpty)
+              LuminaCard(child: Text(t.dashBalancesEmpty))
             else
-              for (final b in d.balances!)
-                ListTile(
-                  key: Key('balance-${b.userId}'),
-                  title: Text(who(b)),
-                  trailing: Text(formatEuros(b.value)),
+              LuminaCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (final b in d.balances!)
+                      ListTile(
+                        key: Key('balance-${b.userId}'),
+                        title: Text(who(b)),
+                        trailing: LuminaStatusBadge(
+                          label: formatEuros(b.value),
+                          icon: b.value > 0
+                              ? Icons.arrow_downward_rounded
+                              : (b.value < 0
+                                    ? Icons.arrow_upward_rounded
+                                    : Icons.check_circle_outline),
+                          tone: b.value > 0
+                              ? LuminaBadgeTone.success
+                              : (b.value < 0
+                                    ? LuminaBadgeTone.warning
+                                    : LuminaBadgeTone.neutral),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
           ],
+          const SizedBox(height: 6),
+          LuminaLumaBanner(
+            message: 'Consulta a Luma para sugestões de distribuição no espaço.',
+            onTap: () => router?.push(AppRoutes.luma),
+          ),
         ];
       },
     );
@@ -281,80 +482,28 @@ class _AsyncList<T> extends StatelessWidget {
     final t = AppLocalizations.of(context);
     return value.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) =>
-          _Message(text: t.dashLoadError, action: t.retry, onAction: onRetry),
+      error: (_, _) => Padding(
+        padding: const EdgeInsets.all(LuminaSpacing.lg),
+        child: LuminaEmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: t.dashLoadError,
+          actionLabel: t.retry,
+          onAction: onRetry,
+        ),
+      ),
       data: (d) => RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: children(d),
+          padding: const EdgeInsets.all(LuminaSpacing.md),
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children(d),
+            ),
+          ],
         ),
       ),
     );
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.id, this.icon, this.label, this.value);
-  final String id;
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      key: Key(id),
-      leading: Icon(icon),
-      title: Text(label),
-      trailing: Text(value, style: Theme.of(context).textTheme.titleLarge),
-    ),
-  );
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.all(8), child: Text(text));
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.text,
-    required this.action,
-    required this.onAction,
-  });
-  final String text;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onAction, child: Text(action)),
-        ],
-      ),
-    ),
-  );
 }
