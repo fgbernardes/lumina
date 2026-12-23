@@ -4,6 +4,8 @@ Atualizado em 2026-12-14 (Europe/Lisbon), ramo `feat/roadmap-decisoes`, e a 2026
 
 Fontes: plano da Fase 1 (`docs/superpowers/plans/2026-11-29-fase-1-incrementos.md`, cópia no Drive), registo de decisões (ADR-001 a ADR-010), requisitos e histórias de utilizador de 6/11 (RF-01 a RF-32, US-01 a US-12), caixa de ideias (só o texto de privacidade está aprovado para este ciclo) e o que já existe no código (`docs/STATUS.md`).
 
+> **Nota de estado visual (23/12/2026, PR #16):** R-43 está implementado no PR #16 (pendente de merge e verificação em dispositivo real). R-37 e R-38 permanecem abertos até conclusão da revisão visual ADR-035 e aprovação pelo Filipe das propostas do Manual Mestre (30 páginas) e das 62 pranchas Android/Web. Sem Realtime na 1.0 (ADR-036) e sem `/onboarding` nem `/admin-panel` na 1.0 (ADR-032, ADR-033).
+
 ## Como se usa (contrato da rotina)
 
 1. Lê `docs/STATUS.md`: a secção «Ramo de topo da cadeia» diz de que ramo se parte (desde 20/12/2026, o `main`). Faz `git fetch` e cria o ramo do item (`feat/<nome>`) a partir desse ramo.

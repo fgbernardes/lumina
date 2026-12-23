@@ -28,7 +28,7 @@ class LuminaLogo extends StatelessWidget {
             ? 'assets/brand/lumina_logo_night.png'
             : 'assets/brand/lumina_logo.png',
     };
-    return Image.asset(
+    final image = Image.asset(
       asset,
       height: height,
       fit: BoxFit.contain,
@@ -48,6 +48,17 @@ class LuminaLogo extends StatelessWidget {
         ],
       ),
     );
+    if (isDark && variant == LuminaLogoVariant.horizontal) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: image,
+      );
+    }
+    return image;
   }
 }
 

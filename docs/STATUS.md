@@ -1,8 +1,8 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `e9ebab1` (PR #12 fundido pelo Filipe a 23/12/2026, 10:55 hora de Lisboa), com as migrações `0001` a `0021`.
-- **Por fundir, por esta ordem:** PR #13 (`feat/fix-g1-g2-g3`, `33e0fa7`, base `main`, migração `0022`) -> PR #14 (`feat/security-definer-audit`, `aea5d9a`, base `feat/fix-g1-g2-g3`, migração `0023`) -> PR da Fase 3 (`docs/reconcile-status-fase3`, só documentação).
+- **No `main`:** `221dcd4` (PR #13 fundido pelo Filipe a 23/12/2026), com as migrações `0001` a `0022`.
+- **Por fundir, por esta ordem:** PR #17 (`feat/security-definer-audit` -> `main`, `e5d4603`, 4/4 checks verdes, leva os commits dos PRs #14 e #15: migração `0023` e docs Fase 3) -> PR #16 (`feat/visual-v1-chatgpt` -> `feat/security-definer-audit`, 4/4 checks verdes, R-43 + Kit Visual 1.0 + correções ADR-035).
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (primeiro `- [ ]` por fazer: R-01 h).
 
@@ -544,9 +544,10 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Criar o projeto Supabase de produção (R-53, plano gratuito) precisa de um lugar livre e do OK do Filipe no chat.
 - Continuam as decisões 1 a 7, 9, 10, 12 e 13 do ROADMAP (visibilidade do saldo, onboarding, painel web, cor, keystore, alojamento, loja Android, ideias da caixa, data-alvo, direção visual, notificações).
 
-### Bloco visual e 1.0 (ramo `feat/visual-v1-chatgpt`, pendente de merge)
+### Bloco visual e 1.0 (PR #16, ramo `feat/visual-v1-chatgpt`, pendente de merge e revisão ADR-035)
 
-- Marca oficial integrada a partir de `Logótipo 03.zip` (ChatGPT): assets em `app/assets/brand/`, ícones Android legados e adaptativos, splash screen claro/escuro e ícones + `manifest.json` + `index.html` Web (R-43).
-- Design system centralizado em `app/lib/core/theme/` (`lumina_tokens.dart`, `lumina_theme.dart`, `lumina_widgets.dart`) alinhado com a Prancha Proposta 01 (Opção B) e auditado por testes automáticos de contraste WCAG 2.2 AA (ADR-034, ADR-035).
-- Rotas `/onboarding` e `/admin-panel` retiradas da 1.0 com redirecionamento seguro e estado vazio acolhedor em `SpacesScreen` (ADR-032, ADR-033).
-- Shell responsiva (`LuminaScaffold`: `NavigationBar` em telemóvel e `NavigationRail` em Web desktop) e alinhamento visual de Login, Painel (O meu dia e O nosso espaço), Tarefas, Compras e Despesas.
+- **R-43 (implementado no PR #16, falta validação em dispositivo real):** Logótipo 03 integrado em `app/assets/brand/`, ícones Android legados e adaptativos, splash screen claro/escuro e ícones + favicons corrigidos + `manifest.json` + `index.html` Web.
+- **Kit Visual Lumina 1.0 e Manual Mestre (23/12/2026):** fontes locais OFL `Nunito` (400/700) e `Inter` (400/700) em `app/assets/fonts/` (zero CDNs, zero pesos sintéticos); `tokens.json` reconciliado em claro e escuro (`#00796B` no botão principal com texto branco, 5.32:1 WCAG 2.2 AA; `#263D42` sobre `#F7F5EF`, 10.53:1); mascote `luma_estrela.png` integrada via `LuminaMascot` com 8 dp livres à volta; logótipo horizontal em modo escuro sobre pílula branca (pranchas 54 e 57).
+- **ADR-032 e ADR-033:** rotas `/onboarding` e `/admin-panel` retiradas da 1.0 com redirecionamento limpo para `/auth` ou `/start`.
+- **ADR-035 (em revisão, R-37 e R-38 ainda abertos):** aplicadas as 10 correções do parecer de 23/12 ao ecrã de entrada e primeiros ecrãs representativos (O meu dia, O nosso espaço, Tarefas, Compras, Despesas) com shell responsiva `LuminaScaffold`. Aprovação visual global de R-37/R-38 e propostas pendentes do Manual Mestre (30 páginas, 62 pranchas, Estrela estática, novos ecrãs) aguardam validação do ChatGPT e do Filipe.
+- **ADR-036:** sem Realtime na 1.0 (atualização por pull-to-refresh e invalidação de providers após mutação).
