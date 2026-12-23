@@ -94,11 +94,7 @@ class LuminaShadows {
   static List<BoxShadow> card(Brightness brightness) {
     if (brightness == Brightness.dark) return const [];
     return const [
-      BoxShadow(
-        color: Color(0x12102858),
-        blurRadius: 18,
-        offset: Offset(0, 6),
-      ),
+      BoxShadow(color: Color(0x12102858), blurRadius: 18, offset: Offset(0, 6)),
     ];
   }
 }

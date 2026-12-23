@@ -155,9 +155,7 @@ class _SpaceTile extends StatelessWidget {
             ),
             child: Icon(
               Icons.home_work_outlined,
-              color: selected
-                  ? LuminaTokens.verdeProfundo
-                  : LuminaTokens.noite,
+              color: selected ? LuminaTokens.verdeProfundo : LuminaTokens.noite,
             ),
           ),
           title: Text(space.name),

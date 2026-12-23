@@ -164,7 +164,8 @@ class _ExpensesBody extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               const LuminaLumaBanner(
-                message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
+                message:
+                    'Regista o acerto quando receberes ou pagares o dinheiro.',
               ),
             ],
           );

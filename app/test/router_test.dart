@@ -29,12 +29,21 @@ void main() {
       expect(authRedirect(loggedIn: false, location: '/auth'), isNull);
     });
 
-    test('ADR-032 e ADR-033: /onboarding e /admin-panel redirecionam na 1.0', () {
-      expect(authRedirect(loggedIn: false, location: '/onboarding'), '/auth');
-      expect(authRedirect(loggedIn: true, location: '/onboarding'), '/start');
-      expect(authRedirect(loggedIn: false, location: '/admin-panel'), '/auth');
-      expect(authRedirect(loggedIn: true, location: '/admin-panel'), '/start');
-    });
+    test(
+      'ADR-032 e ADR-033: /onboarding e /admin-panel redirecionam na 1.0',
+      () {
+        expect(authRedirect(loggedIn: false, location: '/onboarding'), '/auth');
+        expect(authRedirect(loggedIn: true, location: '/onboarding'), '/start');
+        expect(
+          authRedirect(loggedIn: false, location: '/admin-panel'),
+          '/auth',
+        );
+        expect(
+          authRedirect(loggedIn: true, location: '/admin-panel'),
+          '/start',
+        );
+      },
+    );
 
     test('com sessão, /auth vai para o arranque', () {
       expect(authRedirect(loggedIn: true, location: '/auth'), '/start');

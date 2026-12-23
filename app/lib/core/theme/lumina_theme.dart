@@ -15,11 +15,10 @@ class LuminaTheme {
     final scheme = isDark ? _darkScheme : _lightScheme;
 
     final baseText =
-        (isDark ? Typography.material2021().white : Typography.material2021().black)
-            .apply(
-              bodyColor: scheme.onSurface,
-              displayColor: scheme.onSurface,
-            );
+        (isDark
+                ? Typography.material2021().white
+                : Typography.material2021().black)
+            .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
     final textTheme = baseText.copyWith(
       headlineLarge: baseText.headlineLarge?.copyWith(
@@ -38,22 +37,22 @@ class LuminaTheme {
         fontWeight: FontWeight.w800,
         letterSpacing: -0.2,
       ),
-      titleMedium: baseText.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-      titleSmall: baseText.titleSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
+      titleMedium: baseText.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      titleSmall: baseText.titleSmall?.copyWith(fontWeight: FontWeight.w700),
       bodyLarge: baseText.bodyLarge?.copyWith(height: 1.4),
       bodyMedium: baseText.bodyMedium?.copyWith(height: 1.4),
-      labelLarge: baseText.labelLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
+      labelLarge: baseText.labelLarge?.copyWith(fontWeight: FontWeight.w700),
     );
 
-    final borderColor = isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave;
-    final scaffoldBg = isDark ? LuminaTokens.escuroFundo : LuminaTokens.fundoLavanda;
-    final cardBg = isDark ? LuminaTokens.escuroSuperficie : LuminaTokens.superficie;
+    final borderColor = isDark
+        ? LuminaTokens.escuroBorda
+        : LuminaTokens.bordaSuave;
+    final scaffoldBg = isDark
+        ? LuminaTokens.escuroFundo
+        : LuminaTokens.fundoLavanda;
+    final cardBg = isDark
+        ? LuminaTokens.escuroSuperficie
+        : LuminaTokens.superficie;
 
     return ThemeData(
       useMaterial3: true,
@@ -102,10 +101,7 @@ class LuminaTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
-          side: const BorderSide(
-            color: LuminaTokens.turquesa,
-            width: 1.6,
-          ),
+          side: const BorderSide(color: LuminaTokens.turquesa, width: 1.6),
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           textStyle: textTheme.labelLarge,
@@ -124,8 +120,13 @@ class LuminaTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? LuminaTokens.escuroSuperficieSuave : LuminaTokens.superficie,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: isDark
+            ? LuminaTokens.escuroSuperficieSuave
+            : LuminaTokens.superficie,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.md),
           borderSide: BorderSide(color: borderColor),

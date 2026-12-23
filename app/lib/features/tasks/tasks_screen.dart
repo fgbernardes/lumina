@@ -149,7 +149,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 child: LuminaProgressBar(
                   completed: done.length,
                   total: todo.length + done.length,
-                  label: '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                  label:
+                      '${done.length} de ${todo.length + done.length} tarefas concluídas',
                 ),
               ),
               LuminaSectionHeader(
@@ -174,7 +175,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
               const SizedBox(height: 8),
               LuminaLumaBanner(
                 message: 'Verifica a lista de compras antes de começar.',
-                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
               ),
             ],
           ),
@@ -230,9 +232,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
         ),
         subtitle: _subtitle(task),
         trailing: LuminaStatusBadge(
-          label: isDone
-              ? 'Feita'
-              : (inProgress ? 'Em curso' : 'Pendente'),
+          label: isDone ? 'Feita' : (inProgress ? 'Em curso' : 'Pendente'),
           icon: isDone
               ? Icons.check_circle_outline
               : (inProgress ? Icons.timelapse : Icons.radio_button_unchecked),

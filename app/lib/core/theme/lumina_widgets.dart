@@ -43,10 +43,7 @@ class LuminaLogo extends StatelessWidget {
           ),
           if (variant != LuminaLogoVariant.symbol) ...[
             const SizedBox(width: 6),
-            Text(
-              'Lumina',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Lumina', style: Theme.of(context).textTheme.titleLarge),
           ],
         ],
       ),
@@ -146,7 +143,10 @@ class LuminaStatusBadge extends StatelessWidget {
             : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
       LuminaBadgeTone.neutral =>
         isDark
-            ? (LuminaTokens.escuroSuperficieSuave, LuminaTokens.escuroTextoPrimario)
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
             : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
     };
 
@@ -163,10 +163,8 @@ class LuminaStatusBadge extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -274,7 +272,10 @@ class LuminaStatTile extends StatelessWidget {
             : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
       LuminaBadgeTone.neutral =>
         isDark
-            ? (LuminaTokens.escuroSuperficieSuave, LuminaTokens.escuroTextoPrimario)
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
             : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
     };
 
@@ -345,10 +346,7 @@ class LuminaProgressBar extends StatelessWidget {
         const SizedBox(height: 8),
         ClipRRect(
           borderRadius: BorderRadius.circular(LuminaRadius.pill),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 10,
-          ),
+          child: LinearProgressIndicator(value: ratio, minHeight: 10),
         ),
       ],
     );
@@ -391,10 +389,7 @@ class LuminaEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showLogo)
-                const LuminaLogo(
-                  variant: LuminaLogoVariant.symbol,
-                  height: 56,
-                )
+                const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 56)
               else
                 Container(
                   width: 56,
@@ -431,10 +426,7 @@ class LuminaEmptyState extends StatelessWidget {
               ],
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 18),
-                FilledButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
-                ),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
               ],
               if (secondaryActionLabel != null &&
                   onSecondaryAction != null) ...[
@@ -454,11 +446,7 @@ class LuminaEmptyState extends StatelessWidget {
 
 /// Faixa Luma em menta suave, inspirada diretamente nos 5 ecrãs do ChatGPT.
 class LuminaLumaBanner extends StatelessWidget {
-  const LuminaLumaBanner({
-    super.key,
-    required this.message,
-    this.onTap,
-  });
+  const LuminaLumaBanner({super.key, required this.message, this.onTap});
 
   final String message;
   final VoidCallback? onTap;
@@ -472,9 +460,7 @@ class LuminaLumaBanner extends StatelessWidget {
       backgroundColor: isDark
           ? LuminaTokens.escuroMentaSuave
           : LuminaTokens.mentaSuave,
-      borderColor: isDark
-          ? LuminaTokens.escuroBorda
-          : const Color(0xFFB7EDE2),
+      borderColor: isDark ? LuminaTokens.escuroBorda : const Color(0xFFB7EDE2),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [

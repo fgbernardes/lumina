@@ -52,10 +52,7 @@ void main() {
           scheme.onSurface,
           LuminaTokens.fundoLavanda,
         ),
-        'onSurfaceVariant / surface': (
-          scheme.onSurfaceVariant,
-          scheme.surface,
-        ),
+        'onSurfaceVariant / surface': (scheme.onSurfaceVariant, scheme.surface),
         'onSurfaceVariant / marfim': (
           scheme.onSurfaceVariant,
           LuminaTokens.marfim,
@@ -112,10 +109,7 @@ void main() {
         'onSecondary / secondary': (scheme.onSecondary, scheme.secondary),
         'onSurface / surface': (scheme.onSurface, scheme.surface),
         'onSurface / escuroFundo': (scheme.onSurface, LuminaTokens.escuroFundo),
-        'onSurfaceVariant / surface': (
-          scheme.onSurfaceVariant,
-          scheme.surface,
-        ),
+        'onSurfaceVariant / surface': (scheme.onSurfaceVariant, scheme.surface),
         'sucesso escuro': (
           LuminaTokens.escuroSucessoTexto,
           LuminaTokens.escuroSucessoFundo,

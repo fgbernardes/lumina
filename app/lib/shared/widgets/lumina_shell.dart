@@ -113,12 +113,7 @@ class LuminaScaffold extends ConsumerWidget {
             const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 26),
             const SizedBox(width: 10),
           ],
-          Flexible(
-            child: Text(
-              title,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
         ],
       ),
       actions: [
@@ -171,7 +166,9 @@ class LuminaScaffold extends ConsumerWidget {
             VerticalDivider(
               width: 1,
               thickness: 1,
-              color: isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave,
+              color: isDark
+                  ? LuminaTokens.escuroBorda
+                  : LuminaTokens.bordaSuave,
             ),
             Expanded(child: body),
           ],

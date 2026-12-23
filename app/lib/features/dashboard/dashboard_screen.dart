@@ -31,8 +31,7 @@ class DashboardScreen extends ConsumerWidget {
             key: const Key('dash-privacy'),
             tooltip: t.navPrivacy,
             icon: const Icon(Icons.policy_outlined),
-            onPressed: () =>
-                GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
+            onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
           ),
         ],
         body: Padding(
@@ -74,8 +73,7 @@ class DashboardScreen extends ConsumerWidget {
             key: const Key('dash-members'),
             tooltip: t.navMembers,
             icon: const Icon(Icons.group),
-            onPressed: () =>
-                GoRouter.maybeOf(context)?.push(AppRoutes.members),
+            onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.members),
           ),
           IconButton(
             key: const Key('dash-floorplan'),
@@ -94,8 +92,7 @@ class DashboardScreen extends ConsumerWidget {
             key: const Key('dash-privacy'),
             tooltip: t.navPrivacy,
             icon: const Icon(Icons.policy_outlined),
-            onPressed: () =>
-                GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
+            onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
           ),
           IconButton(
             tooltip: t.dashChooseSpace,
@@ -446,7 +443,8 @@ class SpaceDashboardPanel extends ConsumerWidget {
           ],
           const SizedBox(height: 6),
           LuminaLumaBanner(
-            message: 'Consulta a Luma para sugestões de distribuição no espaço.',
+            message:
+                'Consulta a Luma para sugestões de distribuição no espaço.',
             onTap: () => router?.push(AppRoutes.luma),
           ),
         ];

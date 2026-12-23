@@ -86,7 +86,10 @@ void main() {
         ),
       );
       expect(find.text('Ainda não tens espaços'), findsOneWidget);
-      expect(find.text('Cria o primeiro ou aceita um convite.'), findsOneWidget);
+      expect(
+        find.text('Cria o primeiro ou aceita um convite.'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Criar espaço'));
       await tester.tap(find.text('Aceitar convite'));
       expect(primaryTapped, isTrue);

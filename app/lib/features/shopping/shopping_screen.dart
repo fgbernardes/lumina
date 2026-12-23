@@ -150,7 +150,8 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 child: LuminaProgressBar(
                   completed: bought.length,
                   total: needed.length + bought.length,
-                  label: '${bought.length} de ${needed.length + bought.length} artigos comprados',
+                  label:
+                      '${bought.length} de ${needed.length + bought.length} artigos comprados',
                 ),
               ),
               LuminaSectionHeader(
@@ -175,7 +176,8 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               const SizedBox(height: 8),
               LuminaLumaBanner(
                 message: 'Confirma a compra antes de registares a despesa.',
-                onTap: () => GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
+                onTap: () =>
+                    GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
               ),
             ],
           ),

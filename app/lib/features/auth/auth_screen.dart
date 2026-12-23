@@ -263,7 +263,10 @@ class _FeedbackBox extends StatelessWidget {
             : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
       _ =>
         isDark
-            ? (LuminaTokens.escuroSuperficieSuave, LuminaTokens.escuroTextoPrimario)
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
             : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
     };
     return Container(
@@ -280,10 +283,8 @@ class _FeedbackBox extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w600),
             ),
           ),
         ],
