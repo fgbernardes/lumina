@@ -211,6 +211,19 @@ class FakeTasks implements TasksRepository {
   }
 
   @override
+  Future<void> cancelTask(String taskId) async {
+    calls.add('cancel:$taskId');
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(
+      status: TaskStatus.cancelled,
+      clearCompleted: true,
+      clearExecuted: true,
+      clearVerified: true,
+    );
+  }
+
+  @override
   Future<void> reopen(String taskId) async {
     calls.add('reopen:$taskId');
     if (reopenError != null) throw reopenError!;

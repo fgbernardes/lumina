@@ -328,4 +328,57 @@ void main() {
     );
     expect(setSupplyMissingPayload(isMissing: false), {'is_missing': false});
   });
+
+  test('R-04 / M5: canEditTask, canReopenTask (cancelled e W3) e cancelTaskPayload', () {
+    final open = Task(
+      id: 't1',
+      spaceId: 's1',
+      title: 'A',
+      status: TaskStatus.todo,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      assigneeId: 'u2',
+    );
+    final cancelled = Task(
+      id: 't2',
+      spaceId: 's1',
+      title: 'B',
+      status: TaskStatus.cancelled,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+    );
+    final verified = Task(
+      id: 't3',
+      spaceId: 's1',
+      title: 'C',
+      status: TaskStatus.done,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      verifiedAt: DateTime(2026, 12, 2),
+    );
+
+    expect(canEditTask(task: open, userId: 'u1', isAdmin: false), isTrue);
+    expect(canEditTask(task: open, userId: 'u2', isAdmin: false), isTrue);
+    expect(canEditTask(task: open, userId: 'u3', isAdmin: false), isFalse);
+    expect(canEditTask(task: open, userId: 'u3', isAdmin: true), isTrue);
+    expect(canEditTask(task: cancelled, userId: 'u1', isAdmin: true), isFalse);
+
+    expect(
+      canReopenTask(task: cancelled, userId: 'u1', isAdmin: false),
+      isTrue,
+    );
+    expect(
+      canReopenTask(task: cancelled, userId: 'u3', isAdmin: false),
+      isFalse,
+    );
+    expect(canReopenTask(task: cancelled, userId: 'u3', isAdmin: true), isTrue);
+
+    expect(
+      canReopenTask(task: verified, userId: 'u1', isAdmin: false),
+      isFalse,
+    );
+    expect(canReopenTask(task: verified, userId: 'u3', isAdmin: true), isTrue);
+
+    expect(cancelTaskPayload(), {'status': 'cancelled'});
+  });
 }

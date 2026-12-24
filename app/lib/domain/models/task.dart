@@ -91,13 +91,30 @@ bool canVerifyTask({
   return true;
 }
 
-/// Reabrir é um update de `status`. A RLS deixa admin, quem criou ou o responsável.
+/// Editar tarefa aberta (zona, prazo, materiais, estado, cancelar): admin, quem criou ou responsável (M5).
+bool canEditTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (!task.isOpen) return false;
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == task.createdBy || userId == task.assigneeId;
+}
+
+/// Reabrir tarefa concluída ou cancelada (R-04). Se já está confirmada, só o admin (W3).
 bool canReopenTask({
   required Task task,
   required String? userId,
   required bool isAdmin,
 }) {
-  if (task.status != TaskStatus.done) return false;
+  if (task.status != TaskStatus.done && task.status != TaskStatus.cancelled) {
+    return false;
+  }
+  if (task.status == TaskStatus.done && task.isVerified) {
+    return isAdmin;
+  }
   if (isAdmin) return true;
   if (userId == null) return false;
   return userId == task.createdBy || userId == task.assigneeId;

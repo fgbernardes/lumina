@@ -176,8 +176,10 @@ void main() {
   testWidgets('abrir a tarefa mostra materiais e deixa acrescentar em falta', (
     tester,
   ) async {
-    final tasks = FakeTasks([_task('t1', 'Lavar a loiça', TaskStatus.todo)]);
-    await _pump(tester, tasks);
+    final tasks = FakeTasks([
+      _task('t1', 'Lavar a loiça', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-tile-t1')));
     await tester.pumpAndSettle();
@@ -222,6 +224,14 @@ void main() {
         plan: emptyPlan,
         zones: [kitchenZone, livingZone],
       ),
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]),
     );
     await tester.pump();
     expect(find.byKey(const Key('task-meta-t1')), findsOneWidget);
@@ -265,17 +275,23 @@ void main() {
         plan: emptyPlan,
         zones: [kitchenZone, livingZone],
       ),
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-tile-t1')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-zone')), findsOneWidget);
     await tester.tap(find.byKey(const Key('task-zone')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cozinha').last);
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tasks.tasks.single.zoneId, 'z-k');
     expect(tasks.calls.any((c) => c.startsWith('update:t1:z-k:')), isTrue);
   });
@@ -380,6 +396,71 @@ void main() {
       // Relógio às 19:00 do mesmo dia -> Até 24/12/2026
       await _pump(tester, repo, clock: () => DateTime(2026, 12, 24, 19, 0));
       expect(find.text('Até 24/12/2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets('R-04: cancelar tarefa com confirmação e reabrir cancelada', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task('t1', 'Arrumar garagem', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-tile-t1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('task-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-cancel-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(tasks.calls, contains('cancel:t1'));
+    expect(tasks.tasks.single.status, TaskStatus.cancelled);
+    expect(find.byKey(const Key('task-cancelled-notice')), findsOneWidget);
+    expect(find.byKey(const Key('task-reopen-cancelled')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('task-reopen-cancelled')));
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('reopen:t1'));
+    expect(tasks.tasks.single.status, TaskStatus.todo);
+  });
+
+  testWidgets(
+    'M5: membro que não criou nem é responsável não vê edição no detalhe',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Limpar varanda',
+          TaskStatus.todo,
+          createdBy: 'u2',
+          assigneeId: 'u2',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        floorplan: FakeFloorplan(plan: emptyPlan, zones: [kitchenZone]),
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('supply-create')), findsNothing);
+      expect(find.byKey(const Key('task-cancel')), findsNothing);
+      final zone = tester.widget<DropdownButtonFormField<String?>>(
+        find.byKey(const Key('task-zone')),
+      );
+      expect(zone.onChanged, isNull);
     },
   );
 }

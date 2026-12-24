@@ -23,6 +23,7 @@ abstract class TasksRepository {
   });
   Future<void> markDone(String taskId);
   Future<void> reopen(String taskId);
+  Future<void> cancelTask(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
   Future<List<TaskSupply>> listSupplies(String taskId);
@@ -112,6 +113,16 @@ class SupabaseTasksRepository implements TasksRepository {
     final rows = await _client
         .from('tasks')
         .update(reopenPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> cancelTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(cancelTaskPayload())
         .eq('id', taskId)
         .select('id');
     ensureRowUpdated(rows);
@@ -260,6 +271,8 @@ Map<String, dynamic> markDonePayload() => {'status': 'done'};
 /// `validate_task` limpa sempre `executed_by` ao sair de `done`, por isso
 /// quem voltar a concluir fica como executor.
 Map<String, dynamic> reopenPayload() => {'status': 'todo'};
+
+Map<String, dynamic> cancelTaskPayload() => {'status': 'cancelled'};
 
 Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};
 

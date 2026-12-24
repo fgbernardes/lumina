@@ -472,5 +472,11 @@
   "errorDuplicate": "Este registo já existe ou entra em conflito com outro.",
   "errorInvalidData": "Verifica os dados inseridos e tenta outra vez.",
   "errorNotFound": "O registo já não existe ou deixou de estar disponível.",
-  "errorSessionExpired": "A tua sessão expirou. Inicia sessão novamente."
+  "errorSessionExpired": "A tua sessão expirou. Inicia sessão novamente.",
+  "tasksCancel": "Cancelar tarefa",
+  "tasksCancelConfirmTitle": "Cancelar tarefa",
+  "tasksCancelConfirmBody": "A tarefa passa para Canceladas e não dá pontos. Podes reabri-la mais tarde.",
+  "tasksCancelConfirm": "Sim, cancelar",
+  "tasksCancelError": "Não deu para cancelar a tarefa.",
+  "tasksCancelledNotice": "Esta tarefa está cancelada."
 }

@@ -36,12 +36,12 @@ class TaskDetailScreen extends ConsumerWidget {
     final list = ref.watch(tasksForSpaceProvider(task.spaceId)).value;
     final current = [if (list != null) ...list.where((x) => x.id == task.id)];
     final shown = current.isNotEmpty ? current.first : task;
-    final canEdit = shown.isOpen;
     final myId = ref.watch(authRepositoryProvider).userId;
     final members = ref.watch(spaceMembersForSpaceProvider(task.spaceId));
     final isAdmin = (members.value ?? const <SpaceMember>[]).any(
       (m) => m.userId == myId && m.role == SpaceRole.admin,
     );
+    final canEdit = canEditTask(task: shown, userId: myId, isAdmin: isAdmin);
     return Scaffold(
       appBar: AppBar(title: Text(shown.title)),
       floatingActionButton: canEdit
@@ -55,8 +55,11 @@ class TaskDetailScreen extends ConsumerWidget {
       body: Column(
         children: [
           _TaskDetails(task: shown, canEdit: canEdit),
+          if (canEdit) _OpenActions(task: shown),
           if (shown.status == TaskStatus.done)
             _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
+          if (shown.status == TaskStatus.cancelled)
+            _CancelledActions(task: shown, userId: myId, isAdmin: isAdmin),
           Expanded(
             child: _SupplyList(task: shown, canEdit: canEdit),
           ),
@@ -429,6 +432,150 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OpenActions extends ConsumerStatefulWidget {
+  const _OpenActions({required this.task});
+  final Task task;
+
+  @override
+  ConsumerState<_OpenActions> createState() => _OpenActionsState();
+}
+
+class _OpenActionsState extends ConsumerState<_OpenActions> {
+  bool _busy = false;
+
+  Future<void> _confirmCancel() async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tasksCancelConfirmTitle),
+        content: Text(t.tasksCancelConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('task-cancel-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.tasksCancelConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(tasksRepositoryProvider).cancelTask(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksCancelError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          TextButton.icon(
+            key: const Key('task-cancel'),
+            onPressed: _busy ? null : _confirmCancel,
+            icon: const Icon(Icons.block),
+            label: Text(t.tasksCancel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CancelledActions extends ConsumerStatefulWidget {
+  const _CancelledActions({
+    required this.task,
+    required this.userId,
+    required this.isAdmin,
+  });
+  final Task task;
+  final String? userId;
+  final bool isAdmin;
+
+  @override
+  ConsumerState<_CancelledActions> createState() => _CancelledActionsState();
+}
+
+class _CancelledActionsState extends ConsumerState<_CancelledActions> {
+  bool _busy = false;
+
+  Future<void> _reopen() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await ref.read(tasksRepositoryProvider).reopen(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksReopenError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final reopen = canReopenTask(
+      task: widget.task,
+      userId: widget.userId,
+      isAdmin: widget.isAdmin,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.tasksCancelledNotice, key: const Key('task-cancelled-notice')),
+          if (reopen)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('task-reopen-cancelled'),
+                onPressed: _busy ? null : _reopen,
+                child: Text(t.tasksReopen),
+              ),
+            ),
         ],
       ),
     );
