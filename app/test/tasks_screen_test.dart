@@ -642,4 +642,90 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'R-07: admin define pontos (0..100) ao criar e no detalhe; membro não vê',
+    (tester) async {
+      final tasks = FakeTasks();
+      final adminMembers = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: adminMembers,
+      );
+      await tester.pumpAndSettle();
+
+      // Criar com valor inválido (150) trava antes da rede
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('task-title')),
+        'Pintar parede',
+      );
+      await tester.enterText(find.byKey(const Key('task-points-input')), '150');
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, isEmpty);
+      expect(
+        find.text('Os pontos têm de ser um número inteiro entre 0 e 100.'),
+        findsOneWidget,
+      );
+
+      // Corrigir para 35 e criar
+      await tester.enterText(find.byKey(const Key('task-points-input')), '35');
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.points, 35);
+
+      // No detalhe, alterar para 60
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('task-points-input')), '60');
+      await tester.tap(find.byKey(const Key('task-points-save')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.points, 60);
+      expect(tasks.calls, contains('update-points:t1:60'));
+
+      // Como membro comum, campo não aparece nem ao criar nem no detalhe
+      await tester.pumpWidget(const SizedBox.shrink());
+      final memberTasks = FakeTasks([
+        _task(
+          't1',
+          'Pintar parede',
+          TaskStatus.todo,
+          createdBy: 'u1',
+          points: 60,
+        ),
+      ]);
+      await _pump(
+        tester,
+        memberTasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-points-input')), findsNothing);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-points-input')), findsNothing);
+    },
+  );
 }

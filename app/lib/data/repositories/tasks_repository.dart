@@ -14,15 +14,18 @@ abstract class TasksRepository {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
   });
   Future<void> updateDetails(
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
     bool updateZone = true,
     bool updateDue = true,
     bool updateAssignee = false,
+    bool updatePoints = false,
   });
   Future<void> startTask(String taskId);
   Future<void> markDone(String taskId);
@@ -64,6 +67,7 @@ class SupabaseTasksRepository implements TasksRepository {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
   }) async {
     final row = await _client
         .from('tasks')
@@ -74,6 +78,7 @@ class SupabaseTasksRepository implements TasksRepository {
             zoneId: zoneId,
             dueAt: dueAt,
             assigneeId: assigneeId,
+            points: points,
           ),
         )
         .select(_columns)
@@ -87,17 +92,21 @@ class SupabaseTasksRepository implements TasksRepository {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
     bool updateZone = true,
     bool updateDue = true,
     bool updateAssignee = false,
+    bool updatePoints = false,
   }) async {
     final payload = updateTaskDetailsPayload(
       zoneId: zoneId,
       dueAt: dueAt,
       assigneeId: assigneeId,
+      points: points,
       updateZone: updateZone,
       updateDue: updateDue,
       updateAssignee: updateAssignee,
+      updatePoints: updatePoints,
     );
     if (payload.isEmpty) return;
     final rows = await _client
@@ -211,6 +220,15 @@ bool isTaskTitleValid(String raw) {
   return n >= 1 && n <= 120;
 }
 
+/// Pontos de uma tarefa definidos pelo admin (inteiro entre 0 e 100, R-07).
+int? parseTaskPoints(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty || !RegExp(r'^\d+$').hasMatch(s)) return null;
+  final n = int.tryParse(s);
+  if (n == null || n < 0 || n > 100) return null;
+  return n;
+}
+
 Task taskFromRow(Map<String, dynamic> row) => Task(
   id: row['id'] as String,
   spaceId: row['space_id'] as String,
@@ -268,25 +286,30 @@ Map<String, dynamic> createTaskPayload({
   String? zoneId,
   DateTime? dueAt,
   String? assigneeId,
+  int? points,
 }) => {
   'space_id': spaceId,
   'title': title.trim(),
   'zone_id': ?zoneId,
   'due_at': ?dueAt?.toUtc().toIso8601String(),
   'assignee_id': ?assigneeId,
+  'points': ?points,
 };
 
 Map<String, dynamic> updateTaskDetailsPayload({
   String? zoneId,
   DateTime? dueAt,
   String? assigneeId,
+  int? points,
   bool updateZone = true,
   bool updateDue = true,
   bool updateAssignee = false,
+  bool updatePoints = false,
 }) => {
   if (updateZone) 'zone_id': zoneId,
   if (updateDue) 'due_at': dueAt?.toUtc().toIso8601String(),
   if (updateAssignee) 'assignee_id': assigneeId,
+  if (updatePoints && points != null) 'points': points,
 };
 
 Map<String, dynamic> startTaskPayload() => {'status': 'in_progress'};

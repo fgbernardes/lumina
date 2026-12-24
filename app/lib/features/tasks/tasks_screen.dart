@@ -351,6 +351,7 @@ class _CreateTaskDialog extends ConsumerStatefulWidget {
 class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
+  final _points = TextEditingController(text: '10');
   bool _busy = false;
   String? _error;
   String? _zoneId;
@@ -360,12 +361,18 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   @override
   void dispose() {
     _title.dispose();
+    _points.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(bool isAdmin) async {
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
+    final parsedPoints = isAdmin ? parseTaskPoints(_points.text) : null;
+    if (isAdmin && parsedPoints == null) {
+      setState(() => _error = t.tasksPointsInvalid);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -378,7 +385,8 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
             title: _title.text,
             zoneId: _zoneId,
             dueAt: _dueAt == null ? null : taskDueOn(_dueAt!),
-            assigneeId: _assigneeId,
+            assigneeId: isAdmin ? _assigneeId : null,
+            points: parsedPoints,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -454,6 +462,18 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
                         : (v) => setState(() => _assigneeId = v),
                   ),
                 ],
+                if (isAdmin) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('task-points-input'),
+                    controller: _points,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: t.tasksPointsLabel),
+                    validator: (v) => parseTaskPoints(v ?? '') != null
+                        ? null
+                        : t.tasksPointsInvalid,
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -475,7 +495,7 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
           ),
           FilledButton(
             key: const Key('task-create-submit'),
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy ? null : () => _submit(isAdmin),
             child: Text(t.create),
           ),
         ],

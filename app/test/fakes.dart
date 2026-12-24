@@ -150,11 +150,13 @@ class FakeTasks implements TasksRepository {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
   }) async {
     calls.add('create:$spaceId:${title.trim()}');
     if (zoneId != null) calls.add('create-zone:$zoneId');
     if (dueAt != null) calls.add('create-due');
     if (assigneeId != null) calls.add('create-assignee:$assigneeId');
+    if (points != null) calls.add('create-points:$points');
     if (createError != null) throw createError!;
     final task = Task(
       id: 't${tasks.length + 1}',
@@ -165,6 +167,7 @@ class FakeTasks implements TasksRepository {
       zoneId: zoneId,
       dueAt: dueAt,
       assigneeId: assigneeId,
+      points: points ?? 0,
     );
     tasks.add(task);
     return task;
@@ -176,9 +179,11 @@ class FakeTasks implements TasksRepository {
     String? zoneId,
     DateTime? dueAt,
     String? assigneeId,
+    int? points,
     bool updateZone = true,
     bool updateDue = true,
     bool updateAssignee = false,
+    bool updatePoints = false,
   }) async {
     if (updateError != null) throw updateError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
@@ -187,17 +192,24 @@ class FakeTasks implements TasksRepository {
     final nextAssignee = updateAssignee
         ? assigneeId
         : (i >= 0 ? tasks[i].assigneeId : null);
+    final nextPoints = updatePoints && points != null
+        ? points
+        : (i >= 0 ? tasks[i].points : 10);
     calls.add(
       'update:$taskId:${nextZone ?? ''}:${nextDue == null ? '' : nextDue.toIso8601String()}',
     );
     if (updateAssignee) {
       calls.add('update-assignee:$taskId:${assigneeId ?? ''}');
     }
+    if (updatePoints && points != null) {
+      calls.add('update-points:$taskId:$points');
+    }
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
       zoneId: nextZone,
       dueAt: nextDue,
       assigneeId: nextAssignee,
+      points: nextPoints,
       clearZone: updateZone && zoneId == null,
       clearDue: updateDue && dueAt == null,
       clearAssignee: updateAssignee && assigneeId == null,

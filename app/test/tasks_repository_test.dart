@@ -413,4 +413,33 @@ void main() {
       );
     },
   );
+
+  test(
+    'R-07: parseTaskPoints valida inteiro 0..100 e payloads incluem points',
+    () {
+      expect(parseTaskPoints('0'), 0);
+      expect(parseTaskPoints('100'), 100);
+      expect(parseTaskPoints(' 25 '), 25);
+      expect(parseTaskPoints('-1'), isNull);
+      expect(parseTaskPoints('101'), isNull);
+      expect(parseTaskPoints('12.5'), isNull);
+      expect(parseTaskPoints('abc'), isNull);
+      expect(parseTaskPoints(''), isNull);
+
+      expect(createTaskPayload(spaceId: 's1', title: 'Limpar', points: 30), {
+        'space_id': 's1',
+        'title': 'Limpar',
+        'points': 30,
+      });
+      expect(
+        updateTaskDetailsPayload(
+          points: 45,
+          updateZone: false,
+          updateDue: false,
+          updatePoints: true,
+        ),
+        {'points': 45},
+      );
+    },
+  );
 }

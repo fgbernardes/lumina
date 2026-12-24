@@ -86,6 +86,39 @@ class _TaskDetails extends ConsumerStatefulWidget {
 
 class _TaskDetailsState extends ConsumerState<_TaskDetails> {
   bool _busy = false;
+  late final TextEditingController _pointsCtrl;
+  String? _pointsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _pointsCtrl = TextEditingController(text: '${widget.task.points}');
+  }
+
+  @override
+  void didUpdateWidget(covariant _TaskDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.task.points != widget.task.points) {
+      _pointsCtrl.text = '${widget.task.points}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _pointsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePoints() async {
+    final t = AppLocalizations.of(context);
+    final parsed = parseTaskPoints(_pointsCtrl.text);
+    if (parsed == null) {
+      setState(() => _pointsError = t.tasksPointsInvalid);
+      return;
+    }
+    setState(() => _pointsError = null);
+    await _save(points: parsed, updatePoints: true);
+  }
 
   Future<void> _save({
     String? zoneId,
@@ -94,6 +127,8 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
     bool updateDue = false,
     String? assigneeId,
     bool updateAssignee = false,
+    int? points,
+    bool updatePoints = false,
   }) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -106,9 +141,11 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
             zoneId: zoneId,
             dueAt: dueAt == null ? null : taskDueOn(dueAt),
             assigneeId: assigneeId,
+            points: points,
             updateZone: updateZone,
             updateDue: updateDue,
             updateAssignee: updateAssignee,
+            updatePoints: updatePoints,
           );
       ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
       ref.invalidate(myDashboardProvider(widget.task.spaceId));
@@ -191,6 +228,35 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
               title: Text(t.tasksAssignee),
               subtitle: Text(assigneeLabel),
             ),
+          if (widget.isAdmin && widget.canEdit) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('task-points-input'),
+                    controller: _pointsCtrl,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: t.tasksPointsLabel,
+                      errorText: _pointsError,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonal(
+                    key: const Key('task-points-save'),
+                    onPressed: _busy ? null : _savePoints,
+                    child: Text(t.tasksPointsSave),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
