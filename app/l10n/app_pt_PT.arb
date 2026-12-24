@@ -463,5 +463,14 @@
   "privacyExportCopied": "JSON copiado para a área de transferência.",
   "privacyExportError": "Não deu para exportar os teus dados.",
   "privacyExportReady": "Os teus dados foram preparados em JSON.",
-  "actionRefresh": "Atualizar"
+  "actionRefresh": "Atualizar",
+  "errorUnexpectedTitle": "Algo correu mal",
+  "errorUnexpectedBody": "Ocorreu um erro inesperado. Tenta outra vez.",
+  "errorGeneric": "Não foi possível concluir a ação. Tenta outra vez.",
+  "errorNetwork": "Sem ligação à internet. Verifica a rede e tenta outra vez.",
+  "errorPermission": "Não tens permissão para fazer esta ação.",
+  "errorDuplicate": "Este registo já existe ou entra em conflito com outro.",
+  "errorInvalidData": "Verifica os dados inseridos e tenta outra vez.",
+  "errorNotFound": "O registo já não existe ou deixou de estar disponível.",
+  "errorSessionExpired": "A tua sessão expirou. Inicia sessão novamente."
 }

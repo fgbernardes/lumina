@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
@@ -65,54 +66,68 @@ class TaskDetailScreen extends ConsumerWidget {
   }
 }
 
-class _TaskDetails extends ConsumerWidget {
+class _TaskDetails extends ConsumerStatefulWidget {
   const _TaskDetails({required this.task, required this.canEdit});
   final Task task;
   final bool canEdit;
 
-  Future<void> _save(
-    BuildContext context,
-    WidgetRef ref, {
+  @override
+  ConsumerState<_TaskDetails> createState() => _TaskDetailsState();
+}
+
+class _TaskDetailsState extends ConsumerState<_TaskDetails> {
+  bool _busy = false;
+
+  Future<void> _save({
     String? zoneId,
-    bool setZone = false,
+    bool updateZone = false,
     DateTime? dueAt,
-    bool clearDue = false,
+    bool updateDue = false,
   }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
       await ref
           .read(tasksRepositoryProvider)
           .updateDetails(
-            task.id,
-            zoneId: setZone ? zoneId : task.zoneId,
-            dueAt: clearDue
-                ? null
-                : (dueAt != null ? taskDueOn(dueAt) : task.dueAt),
+            widget.task.id,
+            zoneId: zoneId,
+            dueAt: dueAt == null ? null : taskDueOn(dueAt),
+            updateZone: updateZone,
+            updateDue: updateDue,
           );
-      ref.invalidate(tasksForSpaceProvider(task.spaceId));
-      ref.invalidate(myDashboardProvider(task.spaceId));
-      ref.invalidate(spaceDashboardProvider(task.spaceId));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.tasksDetailsError)));
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksDetailsError),
+            ),
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final zones =
-        ref.watch(zonesForSpaceProvider(task.spaceId)).value ?? const [];
+        ref.watch(zonesForSpaceProvider(widget.task.spaceId)).value ?? const [];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: TaskPlacementFields(
         zones: zones,
-        zoneId: task.zoneId,
-        dueAt: task.dueAt,
-        readOnly: !canEdit,
-        onZoneId: (v) => _save(context, ref, zoneId: v, setZone: true),
-        onDueAt: (v) => _save(context, ref, dueAt: v, clearDue: v == null),
+        zoneId: widget.task.zoneId,
+        dueAt: widget.task.dueAt,
+        readOnly: !widget.canEdit || _busy,
+        onZoneId: (v) => _save(zoneId: v, updateZone: true),
+        onDueAt: (v) => _save(dueAt: v, updateDue: true),
       ),
     );
   }

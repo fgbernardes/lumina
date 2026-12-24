@@ -170,17 +170,21 @@ class FakeTasks implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
+    bool updateZone = true,
+    bool updateDue = true,
   }) async {
-    calls.add(
-      'update:$taskId:${zoneId ?? ''}:${dueAt == null ? '' : dueAt.toIso8601String()}',
-    );
     final i = tasks.indexWhere((t) => t.id == taskId);
+    final nextZone = updateZone ? zoneId : (i >= 0 ? tasks[i].zoneId : null);
+    final nextDue = updateDue ? dueAt : (i >= 0 ? tasks[i].dueAt : null);
+    calls.add(
+      'update:$taskId:${nextZone ?? ''}:${nextDue == null ? '' : nextDue.toIso8601String()}',
+    );
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
-      zoneId: zoneId,
-      dueAt: dueAt,
-      clearZone: zoneId == null,
-      clearDue: dueAt == null,
+      zoneId: nextZone,
+      dueAt: nextDue,
+      clearZone: updateZone && zoneId == null,
+      clearDue: updateDue && dueAt == null,
     );
   }
 
@@ -474,10 +478,13 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   Future<void> setVisibility(
     String spaceId,
     String userId, {
-    required bool canSeeExpenses,
-    required bool canSeeOthersTasks,
+    bool? canSeeExpenses,
+    bool? canSeeOthersTasks,
   }) async {
-    calls.add('vis:$spaceId:$userId:$canSeeExpenses:$canSeeOthersTasks');
+    final current = members.where((m) => m.userId == userId).firstOrNull;
+    final nextExp = canSeeExpenses ?? current?.canSeeExpenses ?? true;
+    final nextTasks = canSeeOthersTasks ?? current?.canSeeOthersTasks ?? true;
+    calls.add('vis:$spaceId:$userId:$nextExp:$nextTasks');
     if (visibilityError != null) throw visibilityError!;
     members = [
       for (final m in members)
@@ -486,8 +493,8 @@ class FakeSpaceMembers implements SpaceMembersRepository {
             userId: m.userId,
             role: m.role,
             displayName: m.displayName,
-            canSeeExpenses: canSeeExpenses,
-            canSeeOthersTasks: canSeeOthersTasks,
+            canSeeExpenses: nextExp,
+            canSeeOthersTasks: nextTasks,
           )
         else
           m,

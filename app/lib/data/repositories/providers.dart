@@ -77,7 +77,10 @@ class CurrentSpaceNotifier extends Notifier<String?> {
       return null;
     }
     final saved = await _store.read(uid);
-    if (saved == null) return state;
+    if (saved == null) {
+      state = null;
+      return null;
+    }
     final mine = await ref.read(mySpacesRepositoryProvider).listMine();
     if (mine.any((s) => s.id == saved)) {
       state = saved;

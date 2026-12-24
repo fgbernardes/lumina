@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/shopping_item.dart';
 
@@ -46,10 +47,14 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   }
 
   @override
-  Future<void> markBought(String itemId) => _client
-      .from('shopping_items')
-      .update(markBoughtPayload())
-      .eq('id', itemId);
+  Future<void> markBought(String itemId) async {
+    final rows = await _client
+        .from('shopping_items')
+        .update(markBoughtPayload())
+        .eq('id', itemId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Nome aceite pela check da tabela (1 a 80 depois do trim).

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
@@ -13,7 +14,13 @@ abstract class TasksRepository {
     String? zoneId,
     DateTime? dueAt,
   });
-  Future<void> updateDetails(String taskId, {String? zoneId, DateTime? dueAt});
+  Future<void> updateDetails(
+    String taskId, {
+    String? zoneId,
+    DateTime? dueAt,
+    bool updateZone = true,
+    bool updateDue = true,
+  });
   Future<void> markDone(String taskId);
   Future<void> reopen(String taskId);
   Future<void> verifyTask(String taskId);
@@ -72,18 +79,43 @@ class SupabaseTasksRepository implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
-  }) => _client
-      .from('tasks')
-      .update(updateTaskDetailsPayload(zoneId: zoneId, dueAt: dueAt))
-      .eq('id', taskId);
+    bool updateZone = true,
+    bool updateDue = true,
+  }) async {
+    final payload = updateTaskDetailsPayload(
+      zoneId: zoneId,
+      dueAt: dueAt,
+      updateZone: updateZone,
+      updateDue: updateDue,
+    );
+    if (payload.isEmpty) return;
+    final rows = await _client
+        .from('tasks')
+        .update(payload)
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
-  Future<void> markDone(String taskId) =>
-      _client.from('tasks').update(markDonePayload()).eq('id', taskId);
+  Future<void> markDone(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(markDonePayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
-  Future<void> reopen(String taskId) =>
-      _client.from('tasks').update(reopenPayload()).eq('id', taskId);
+  Future<void> reopen(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(reopenPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
   Future<void> verifyTask(String taskId) =>
@@ -129,11 +161,17 @@ class SupabaseTasksRepository implements TasksRepository {
   }
 
   @override
-  Future<void> setSupplyMissing(String supplyId, {required bool isMissing}) =>
-      _client
-          .from('task_supplies')
-          .update(setSupplyMissingPayload(isMissing: isMissing))
-          .eq('id', supplyId);
+  Future<void> setSupplyMissing(
+    String supplyId, {
+    required bool isMissing,
+  }) async {
+    final rows = await _client
+        .from('task_supplies')
+        .update(setSupplyMissingPayload(isMissing: isMissing))
+        .eq('id', supplyId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Título aceite pela check da tabela (1 a 120 depois do trim).
@@ -208,7 +246,12 @@ Map<String, dynamic> createTaskPayload({
 Map<String, dynamic> updateTaskDetailsPayload({
   String? zoneId,
   DateTime? dueAt,
-}) => {'zone_id': zoneId, 'due_at': dueAt?.toUtc().toIso8601String()};
+  bool updateZone = true,
+  bool updateDue = true,
+}) => {
+  if (updateZone) 'zone_id': zoneId,
+  if (updateDue) 'due_at': dueAt?.toUtc().toIso8601String(),
+};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
 
