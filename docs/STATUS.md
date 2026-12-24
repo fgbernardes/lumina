@@ -1,10 +1,15 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `f820cfb` (PR #17 fundido a 23/12/2026 com autorização explícita do Filipe no Lote 5), com as migrações `0001` a `0023` e documentação Fase 3.
-- **PR ativo por fundir:** PR #16 (`feat/visual-v1-chatgpt` -> `main`, retargeted após merge do PR #17; inclui R-43, Kit Visual 1.0, decisões ADR-047 a ADR-052, correções ADR-035 rev3/rev4, R-55 v0.2, runbook `0022`/`0023` e proposta de limpeza de ramos). Aguarda validação visual `rev4` antes de qualquer merge.
+- **No `main`:** `4a766cd` (PR #16 integrado tecnicamente a 23/12/2026 com autorização do Filipe; revisão visual global da Lumina ainda em aberto, com foco na Luma e na planta simbólica), com as migrações `0001` a `0023`, Kit Visual 1.0, ADR-047 a ADR-052, R-55 v0.2 e documentação Fase 3.
+- **PR ativo por fundir:** ramo `feat/fix-shopping-expense-origin` -> `main` (R-01 h: migração `0024_shopping_expense_origin.sql`, pgTAP `0024_shopping_expense_origin.test.sql` e validações V1/S6 em `app/lib/core/i18n/formatters.dart`). Ainda por fundir em `main` e `0024` ainda não aplicada em dev.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
-- Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (primeiro `- [ ]` por fazer: R-01 h).
+- Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (R-01 h em PR por fundir; próximo item independente na fila: R-01 k).
+
+## Branch `feat/fix-shopping-expense-origin` (R-01 h: M1, S10, A1 b, M3, B8, V1, S6 e W2)
+- Branch a partir de `origin/main` (`4a766cd`) a 24/12/2026. Migração `0024_shopping_expense_origin.sql` (ainda não aplicada no Lumina dev), teste `0024_shopping_expense_origin.test.sql` e ajuste do setup de `0007_dashboards.test.sql` para respeitar S10.
+- **Códigos fechados:** M1 (`added_by` forçado/validado para `auth.uid()` e imutável; `source_task_id` e `source_supply_id` bloqueados à escrita manual pela API), S10 (item de compras nasce sempre `needed` sem `bought_at`/`bought_by`), A1 b (`space_id` imutável em `shopping_items`), M3 (já fechado na `0023` como SD-1 e preservado na `0024`), B8 (`expenses.currency = 'EUR'`), V1 (teto de `100000000` cêntimos em `expenses`, `settlements` e `parseEurosToCents`), S6 (pesos do rateio entre `0,01` e `999999,99` com até 2 casas em `create_expense` e `parseShareWeight`) e W2 (`expenses_delete` só admin ou quem criou e pagou; `settlements_delete` só admin).
+- **TDD e testes:** antes da `0024`, 20 testes do `0024_shopping_expense_origin.test.sql` falharam sobre `0001`..`0023` (19 `not ok` mais função `guard_shopping` inexistente); depois da `0024`, local **433 de 433** verdes em 24 ficheiros pgTAP (29/29 no `0024`). Flutter: `dart format` limpo, `flutter analyze` sem problemas e `flutter test` **190/190** verdes.
 
 ## Segurança da base de dados (Lumina dev, `eu-west-1` Irlanda, UE, a 23/12/2026)
 - **19 tabelas** em `public`, todas com RLS ativo.

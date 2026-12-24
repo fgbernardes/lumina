@@ -92,9 +92,14 @@ DateTime parseIsoDate(String raw) {
   return DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
 }
 
+/// Teto de despesas e acertos em cêntimos (1 000 000 EUR, decisão 17 / V1).
+const int maxExpenseAmountCents = 100000000;
+
+final _shareWeightRe = RegExp(r'^\d{1,6}([.,]\d{1,2})?$');
+
 /// Euros escritos pelo utilizador (12,50 ou 12.50) para cêntimos.
 /// Devolve null se estiver vazio, não for um número, tiver mais de duas
-/// casas decimais, ou o valor não for maior que zero.
+/// casas decimais, não for maior que zero ou ultrapassar 1 000 000 EUR (V1).
 int? parseEurosToCents(String raw) {
   var s = raw.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '');
   if (s.isEmpty) return null;
@@ -114,17 +119,20 @@ int? parseEurosToCents(String raw) {
   if (frac.length > 2) return null;
   if (whole.isEmpty || !RegExp(r'^\d+$').hasMatch(whole)) return null;
   if (frac.isNotEmpty && !RegExp(r'^\d+$').hasMatch(frac)) return null;
-  final cents = int.parse(whole) * 100 + int.parse(frac.padRight(2, '0'));
-  if (cents <= 0) return null;
+  final wholeVal = int.tryParse(whole);
+  if (wholeVal == null || wholeVal > maxExpenseAmountCents ~/ 100) return null;
+  final cents = wholeVal * 100 + int.parse(frac.padRight(2, '0'));
+  if (cents <= 0 || cents > maxExpenseAmountCents) return null;
   return cents;
 }
 
-/// Peso de um participante no rateio por quotas. Aceita vírgula ou ponto.
+/// Peso de um participante no rateio por quotas (S6).
+/// Aceita vírgula ou ponto, entre 0,01 e 999999,99 com até 2 casas decimais.
 num? parseShareWeight(String raw) {
-  final s = raw.trim().replaceAll(',', '.');
-  if (s.isEmpty) return null;
-  final n = num.tryParse(s);
-  if (n == null || n <= 0) return null;
+  final s = raw.trim();
+  if (!_shareWeightRe.hasMatch(s)) return null;
+  final n = num.tryParse(s.replaceAll(',', '.'));
+  if (n == null || !n.isFinite || n < 0.01 || n > 999999.99) return null;
   return n;
 }
 
