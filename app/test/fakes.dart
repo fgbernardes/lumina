@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/data/repositories/account_repository.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
@@ -1296,6 +1297,27 @@ class FakePoints implements PointsRepository {
   }
 }
 
+class FakeAccount implements AccountRepository {
+  FakeAccount({this.displayName = 'Ana Silva'});
+  String displayName;
+  Object? loadError;
+  Object? saveError;
+  final saveCalls = <String>[];
+
+  @override
+  Future<String> getMyDisplayName() async {
+    if (loadError != null) throw loadError!;
+    return displayName;
+  }
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    saveCalls.add(name.trim());
+    if (saveError != null) throw saveError!;
+    displayName = name.trim();
+  }
+}
+
 Widget scoped(
   Widget child, {
   AuthRepository? auth,
@@ -1310,6 +1332,7 @@ Widget scoped(
   FloorplanRepository? floorplan,
   LumaStore? luma,
   PointsRepository? points,
+  AccountRepository? account,
   DateTime Function()? clock,
 }) => ProviderScope(
   overrides: [
@@ -1333,6 +1356,7 @@ Widget scoped(
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
+    accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     if (clock != null) clockProvider.overrideWithValue(clock),
   ],
   child: child,

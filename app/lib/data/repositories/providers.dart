@@ -14,6 +14,7 @@ import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task_supply.dart';
 import '../supabase_client.dart';
+import 'account_repository.dart';
 import 'auth_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
@@ -273,3 +274,13 @@ final myPointsEventsProvider = FutureProvider.autoDispose
       (ref, spaceId) => ref.watch(pointsRepositoryProvider).listMine(spaceId),
       retry: (_, _) => null,
     );
+
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => SupabaseAccountRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Nome de apresentação do utilizador atual. Sem retry automático.
+final myDisplayNameProvider = FutureProvider.autoDispose<String>(
+  (ref) => ref.watch(accountRepositoryProvider).getMyDisplayName(),
+  retry: (_, _) => null,
+);

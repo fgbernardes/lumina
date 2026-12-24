@@ -78,6 +78,13 @@ class DashboardScreen extends ConsumerWidget {
                       GoRouter.maybeOf(context)?.push(AppRoutes.floorplan),
                 ),
                 IconButton(
+                  key: const Key('dash-account'),
+                  tooltip: t.navAccount,
+                  icon: const Icon(Icons.person_outline),
+                  onPressed: () =>
+                      GoRouter.maybeOf(context)?.push(AppRoutes.account),
+                ),
+                IconButton(
                   key: const Key('dash-privacy'),
                   tooltip: t.navPrivacy,
                   icon: const Icon(Icons.policy_outlined),
@@ -109,6 +116,10 @@ class DashboardScreen extends ConsumerWidget {
                     PopupMenuItem(
                       value: AppRoutes.members,
                       child: Text(t.navMembers),
+                    ),
+                    PopupMenuItem(
+                      value: AppRoutes.account,
+                      child: Text(t.navAccount),
                     ),
                     PopupMenuItem(
                       value: AppRoutes.privacy,

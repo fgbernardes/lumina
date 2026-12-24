@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../../features/account/account_screen.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
@@ -37,6 +38,7 @@ class AppRoutes {
   static const luma = '/luma';
   static const privacy = '/privacy';
   static const points = '/points';
+  static const account = '/account';
 
   /// Rotas retiradas da 1.0 (ADR-032 e ADR-033): redirecionadas para o fluxo normal.
   static const removedV1 = {'/onboarding', '/admin-panel'};
@@ -127,6 +129,7 @@ GoRouter buildRouter({
     GoRoute(path: AppRoutes.luma, builder: (_, _) => const LumaScreen()),
     GoRoute(path: AppRoutes.privacy, builder: (_, _) => const PrivacyScreen()),
     GoRoute(path: AppRoutes.points, builder: (_, _) => const PointsScreen()),
+    GoRoute(path: AppRoutes.account, builder: (_, _) => const AccountScreen()),
   ],
 );
 
