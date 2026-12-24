@@ -388,6 +388,24 @@
   "membersInviteRevoked": "Convite revogado.",
   "membersInviteRevokeError": "Não deu para revogar o convite. Tenta outra vez.",
   "inviteGoSpaces": "Ir para Espaços",
+  "spaceManageActions": "Gerir espaço",
+  "spaceRename": "Renomear espaço",
+  "spaceRenameTitle": "Renomear espaço",
+  "spaceNameLength": "O nome tem de ter entre 1 e 80 caracteres.",
+  "spaceRenamed": "Nome do espaço atualizado.",
+  "spaceRenameError": "Não deu para renomear o espaço. Tenta outra vez.",
+  "spaceDelete": "Apagar espaço",
+  "spaceDeleteTitle": "Apagar este espaço?",
+  "spaceDeleteBody": "Esta ação apaga o espaço, tarefas, compras, despesas e regras. Para confirmar, escreve o nome exato do espaço: {name}",
+  "@spaceDeleteBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "spaceDeleteConfirmField": "Nome do espaço",
+  "spaceDeleteConfirmMismatch": "Escreve o nome exato do espaço para confirmar.",
+  "spaceDeleted": "Espaço apagado.",
+  "spaceDeleteError": "Não deu para apagar o espaço. Tenta outra vez.",
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
   "inviteReady": "Aceita este convite para entrares no espaço.",

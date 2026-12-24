@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/space.dart';
 import 'package:lumina/features/spaces/spaces_screen.dart';
 
 import 'fakes.dart';
@@ -199,4 +200,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(invites.calls, isEmpty);
   });
+
+  testWidgets(
+    'R-24: só owner renomeia (1..80) e apaga espaço confirmando nome exato e limpando espaço atual',
+    (tester) async {
+      final spaces = FakeSpaces([
+        const SpaceSummary(
+          id: 's-own',
+          name: 'Casa Graça',
+          kind: SpaceKind.house,
+          role: SpaceRole.admin,
+          relationship: 'owner',
+        ),
+        const SpaceSummary(
+          id: 's-adm',
+          name: 'Garagem',
+          kind: SpaceKind.garage,
+          role: SpaceRole.admin,
+          relationship: 'resident',
+        ),
+      ]);
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const SpacesScreen()),
+          auth: FakeAuth(signedIn: true),
+          spaces: spaces,
+        ),
+      );
+      final ctx = tester.element(find.byType(SpacesScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s-own');
+      await tester.pumpAndSettle();
+
+      // Admin não owner não tem ações de gestão S3
+      expect(find.byKey(const Key('space-actions-s-adm')), findsNothing);
+      expect(find.byKey(const Key('space-actions-s-own')), findsOneWidget);
+
+      // Renomear com validação 1..80
+      await tester.tap(find.byKey(const Key('space-actions-s-own')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('space-rename-s-own')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('space-rename-field')),
+        '   ',
+      );
+      await tester.tap(find.byKey(const Key('space-rename-save')));
+      await tester.pump();
+      expect(
+        find.text('O nome tem de ter entre 1 e 80 caracteres.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('space-rename-field')),
+        'Casa Nova',
+      );
+      await tester.tap(find.byKey(const Key('space-rename-save')));
+      await tester.pumpAndSettle();
+      expect(spaces.renameCalls.single.name, 'Casa Nova');
+      expect(find.text('Casa Nova'), findsOneWidget);
+
+      // Apagar exige nome exato e limpa espaço atual
+      await tester.tap(find.byKey(const Key('space-actions-s-own')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('space-delete-s-own')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('space-delete-confirm-field')),
+        'Errado',
+      );
+      await tester.tap(find.byKey(const Key('space-delete-confirm')));
+      await tester.pump();
+      expect(
+        find.text('Escreve o nome exato do espaço para confirmar.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('space-delete-confirm-field')),
+        'Casa Nova',
+      );
+      await tester.tap(find.byKey(const Key('space-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(spaces.deleteCalls, ['s-own']);
+      expect(ProviderScope.containerOf(ctx).read(currentSpaceProvider), isNull);
+    },
+  );
 }

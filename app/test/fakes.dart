@@ -128,6 +128,36 @@ class FakeSpaces implements MySpacesRepository {
     );
     return id;
   }
+
+  Object? deleteError;
+  final renameCalls = <({String spaceId, String name})>[];
+  final deleteCalls = <String>[];
+
+  @override
+  Future<void> rename({required String spaceId, required String name}) async {
+    renameCalls.add((spaceId: spaceId, name: name.trim()));
+    if (updateError != null) throw updateError!;
+    spaces = [
+      for (final s in spaces)
+        if (s.id == spaceId)
+          SpaceSummary(
+            id: s.id,
+            name: name.trim(),
+            kind: s.kind,
+            role: s.role,
+            relationship: s.relationship,
+          )
+        else
+          s,
+    ];
+  }
+
+  @override
+  Future<void> delete({required String spaceId}) async {
+    deleteCalls.add(spaceId);
+    if (deleteError != null) throw deleteError!;
+    spaces = spaces.where((s) => s.id != spaceId).toList();
+  }
 }
 
 const casa = SpaceSummary(
