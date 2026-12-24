@@ -241,49 +241,72 @@ class _ExpensesBody extends ConsumerWidget {
           ],
         ),
         data: (items) {
-          return ListView(
+          return CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
-            children: [
-              _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
+                ),
+              ),
               if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: LuminaEmptyState(
-                    icon: Icons.payments_outlined,
-                    title: t.expensesEmpty,
-                    actionKey: const Key('expenses-empty-create'),
-                    actionIcon: Icons.add,
-                    actionLabel: t.expensesCreate,
-                    onAction: onCreate,
-                    key: const Key('expenses-empty'),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: LuminaEmptyState(
+                      icon: Icons.payments_outlined,
+                      title: t.expensesEmpty,
+                      actionKey: const Key('expenses-empty-create'),
+                      actionIcon: Icons.add,
+                      actionLabel: t.expensesCreate,
+                      onAction: onCreate,
+                      key: const Key('expenses-empty'),
+                    ),
                   ),
                 )
               else
-                for (final e in items)
-                  _ExpenseTile(
-                    expense: e,
-                    paidByName: names[e.paidBy] ?? t.dashUnknownMember,
-                    onDelete:
-                        canDeleteExpense(
-                          expense: e,
-                          userId: myId,
-                          isAdmin: isAdmin,
-                        )
-                        ? () => confirmDeleteExpense(e)
-                        : null,
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final e = items[index];
+                      return _ExpenseTile(
+                        expense: e,
+                        paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                        onDelete:
+                            canDeleteExpense(
+                              expense: e,
+                              userId: myId,
+                              isAdmin: isAdmin,
+                            )
+                            ? () => confirmDeleteExpense(e)
+                            : null,
+                      );
+                    },
                   ),
-              _SettlementsSection(
-                spaceId: spaceId,
-                value: settlements,
-                names: names,
-                isAdmin: isAdmin,
-                onDeleteSettlement: confirmDeleteSettlement,
-              ),
-              const SizedBox(height: 8),
-              const LuminaLumaBanner(
-                message:
-                    'Regista o acerto quando receberes ou pagares o dinheiro.',
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SettlementsSection(
+                        spaceId: spaceId,
+                        value: settlements,
+                        names: names,
+                        isAdmin: isAdmin,
+                        onDeleteSettlement: confirmDeleteSettlement,
+                      ),
+                      const SizedBox(height: 8),
+                      const LuminaLumaBanner(
+                        message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           );

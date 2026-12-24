@@ -73,29 +73,34 @@ class PointsScreen extends ConsumerWidget {
               (acc, e) => acc + e.points,
             );
             final total = dash.value?.points ?? computedTotal;
-            return ListView(
+            return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                LuminaStatTile(
-                  tileKey: const Key('points-total'),
-                  icon: Icons.star_rounded,
-                  label: t.pointsTotal,
-                  value: '$total',
-                  tone: LuminaBadgeTone.warning,
-                ),
-                const SizedBox(height: 12),
-                if (items.isEmpty)
-                  Padding(
+              itemCount: items.isEmpty ? 2 : items.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: LuminaStatTile(
+                      tileKey: const Key('points-total'),
+                      icon: Icons.star_rounded,
+                      label: t.pointsTotal,
+                      value: '$total',
+                      tone: LuminaBadgeTone.warning,
+                    ),
+                  );
+                }
+                if (items.isEmpty) {
+                  return Padding(
                     padding: const EdgeInsets.only(top: 24),
                     child: LuminaEmptyState(
                       key: const Key('points-empty'),
                       title: t.pointsEmpty,
                     ),
-                  )
-                else
-                  for (final e in items) _PointsEventTile(event: e),
-              ],
+                  );
+                }
+                return _PointsEventTile(event: items[index - 1]);
+              },
             );
           },
         ),

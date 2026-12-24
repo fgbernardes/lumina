@@ -18,6 +18,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   SupabaseShoppingRepository(this._client);
   final SupabaseClient _client;
 
+  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  static const int defaultListLimit = 200;
+
   static const _columns =
       'id, space_id, name, quantity, unit, status, source_task_id, bought_at, added_by, created_at, tasks!source_task_id(title)';
 
@@ -26,7 +29,9 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     final rows = await _client
         .from('shopping_items')
         .select(_columns)
-        .eq('space_id', spaceId);
+        .eq('space_id', spaceId)
+        .order('created_at', ascending: false)
+        .limit(defaultListLimit);
     return sortShopping([for (final row in rows) shoppingFromRow(row)]);
   }
 
