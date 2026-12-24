@@ -786,15 +786,33 @@ class _CreateSettlementDialogState
     super.dispose();
   }
 
-  void _ensureDefaults(List<SpaceMember> members, String? myId, int? balance) {
+  void _ensureDefaults(
+    List<SpaceMember> members,
+    String? myId,
+    int? balance,
+    bool isAdmin,
+  ) {
     if (_inited || members.length < 2) return;
     _inited = true;
-    final other = members
-        .firstWhere((m) => m.userId != myId, orElse: () => members.last)
-        .userId;
     final me = (myId != null && members.any((m) => m.userId == myId))
         ? myId
         : members.first.userId;
+    if (members.length != 2) {
+      _from = null;
+      _to = isAdmin ? null : me;
+      return;
+    }
+    final other = members
+        .firstWhere((m) => m.userId != me, orElse: () => members.last)
+        .userId;
+    if (!isAdmin) {
+      _from = other;
+      _to = me;
+      if (balance != null && balance > 0) {
+        _amount.text = _eurosFromCents(balance);
+      }
+      return;
+    }
     if (balance != null && balance > 0) {
       _from = other;
       _to = me;
@@ -896,7 +914,18 @@ class _CreateSettlementDialogState
                   ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
             ),
             data: (members) {
-              _ensureDefaults(members, myId, balance);
+              final isAdmin =
+                  myId != null &&
+                  members.any(
+                    (m) => m.userId == myId && m.role == SpaceRole.admin,
+                  );
+              _ensureDefaults(members, myId, balance, isAdmin);
+              final fromMembers = isAdmin
+                  ? members
+                  : members.where((m) => m.userId != myId).toList();
+              final toMembers = isAdmin
+                  ? members
+                  : members.where((m) => m.userId == myId).toList();
               return Form(
                 key: _form,
                 child: SingleChildScrollView(
@@ -910,7 +939,7 @@ class _CreateSettlementDialogState
                         decoration: InputDecoration(
                           labelText: t.expensesSettleFrom,
                         ),
-                        items: _items(t, members, myId),
+                        items: _items(t, fromMembers, myId),
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _from = v),
@@ -918,12 +947,12 @@ class _CreateSettlementDialogState
                       DropdownButtonFormField<String>(
                         key: const Key('expenses-settle-to'),
                         // ignore: deprecated_member_use
-                        value: _to,
+                        value: isAdmin ? _to : myId,
                         decoration: InputDecoration(
                           labelText: t.expensesSettleTo,
                         ),
-                        items: _items(t, members, myId),
-                        onChanged: _busy
+                        items: _items(t, toMembers, myId),
+                        onChanged: (!isAdmin || _busy)
                             ? null
                             : (v) => setState(() => _to = v),
                       ),

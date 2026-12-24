@@ -6,14 +6,16 @@
 -- já teve movimentos nele (expenses, expense_shares ou settlements).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pt'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pt'),
   ('00000000-0000-0000-0000-00000000000c', 'c@test.pt'),
   ('00000000-0000-0000-0000-00000000000d', 'd@test.pt'),
-  ('00000000-0000-0000-0000-00000000000e', 'e@test.pt');
+  ('00000000-0000-0000-0000-00000000000e', 'e@test.pt'),
+  ('00000000-0000-0000-0000-00000000000f', 'f@test.pt'),
+  ('00000000-0000-0000-0000-000000000007', 'g@test.pt');
 
 create or replace function pg_temp.login(uid uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
@@ -134,6 +136,44 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000d');
 select is(belongs_or_belonged('11111111-1111-1111-1111-111111111111',
                               '00000000-0000-0000-0000-00000000000b'), false,
   'Quem não é do espaço não sonda os movimentos');
+
+-- B3 (revisão de 15/12): ramos paid_by e settlements na belongs_or_belonged
+reset role;
+insert into space_members (space_id, user_id, role, relationship) values
+  ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000f', 'member', 'other'),
+  ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000007', 'member', 'other');
+
+-- F só pagou uma despesa (sem parte própria) e depois sai
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select create_expense('11111111-1111-1111-1111-111111111111', 'Água', 500,
+  '00000000-0000-0000-0000-00000000000f', 'equal',
+  '[{"user_id":"00000000-0000-0000-0000-00000000000c"}]'::jsonb);
+delete from space_members
+ where space_id = '11111111-1111-1111-1111-111111111111'
+   and user_id = '00000000-0000-0000-0000-00000000000f';
+
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select lives_ok(
+  $$ insert into settlements (space_id, from_user, to_user, amount_cents, created_by) values
+     ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000c',
+      '00000000-0000-0000-0000-00000000000f', 500, '00000000-0000-0000-0000-00000000000a') $$,
+  'Ex-membro que só pagou uma despesa conta como movimento');
+
+-- G só aparece num acerto (sem despesas nem partes) e depois sai
+insert into settlements (space_id, from_user, to_user, amount_cents, created_by) values
+  ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000007',
+   '00000000-0000-0000-0000-00000000000c', 200, '00000000-0000-0000-0000-00000000000a');
+select pg_temp.login('00000000-0000-0000-0000-000000000007');
+delete from space_members
+ where space_id = '11111111-1111-1111-1111-111111111111'
+   and user_id = '00000000-0000-0000-0000-000000000007';
+
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select lives_ok(
+  $$ insert into settlements (space_id, from_user, to_user, amount_cents, created_by) values
+     ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000c',
+      '00000000-0000-0000-0000-000000000007', 200, '00000000-0000-0000-0000-00000000000a') $$,
+  'Ex-membro que só aparece num acerto conta como movimento');
 
 select * from finish();
 rollback;
