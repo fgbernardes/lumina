@@ -309,16 +309,19 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
   final _weights = <String, TextEditingController>{};
   final _exacts = <String, TextEditingController>{};
   final _selected = <String>{};
-  DateTime _spentAt = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-    DateTime.now().day,
-  );
+  late DateTime _spentAt;
   String? _paidBy;
   SplitMethod _split = SplitMethod.equal;
   bool _busy = false;
   String? _error;
   bool _initedMembers = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = ref.read(clockProvider)();
+    _spentAt = DateTime(now.year, now.month, now.day);
+  }
 
   TextEditingController _ctrl(
     Map<String, TextEditingController> map,
@@ -357,7 +360,7 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
       context: context,
       initialDate: _spentAt,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      lastDate: ref.read(clockProvider)(),
     );
     if (picked != null) setState(() => _spentAt = picked);
   }

@@ -69,12 +69,10 @@ class Task {
   );
 }
 
-/// Prazo atrasado: dia do prazo anterior a hoje, e a tarefa ainda está aberta.
+/// Prazo atrasado: hora do prazo anterior ao instante atual, e tarefa aberta (R-03 / S13).
 bool isTaskOverdue(Task task, DateTime now) {
   if (task.dueAt == null || !task.isOpen) return false;
-  final due = DateTime(task.dueAt!.year, task.dueAt!.month, task.dueAt!.day);
-  final today = DateTime(now.year, now.month, now.day);
-  return due.isBefore(today);
+  return task.dueAt!.isBefore(now);
 }
 
 /// Data do prazo à hora 20:00 local, alinhada com a Luma.

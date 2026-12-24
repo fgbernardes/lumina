@@ -282,7 +282,12 @@ class _TaskListState extends ConsumerState<_TaskList> {
         }
       }
     }
-    final line = taskDetailsLine(t, task, zoneName: name);
+    final line = taskDetailsLine(
+      t,
+      task,
+      zoneName: name,
+      now: ref.watch(clockProvider)(),
+    );
     if (line.isEmpty) return null;
     return Text(line, key: Key('task-meta-${task.id}'));
   }

@@ -260,31 +260,36 @@ void main() {
     expect(canReopenTask(task: open, userId: 'u1', isAdmin: true), isFalse);
   });
 
-  test('isTaskOverdue só conta tarefas abertas com o dia já passado', () {
-    final now = DateTime(2026, 12, 4, 9);
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 3, 20)),
-        now,
-      ),
-      isTrue,
-    );
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
-        now,
-      ),
-      isFalse,
-    );
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
-        now,
-      ),
-      isFalse,
-    );
-    expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
-  });
+  test(
+    'isTaskOverdue compara com a hora exata em tarefas abertas (R-03 / S13)',
+    () {
+      final now = DateTime(2026, 12, 4, 21, 0);
+      // Tarefa de hoje às 20h com o relógio às 21h dá atrasada
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+          now,
+        ),
+        isTrue,
+      );
+      // Com o relógio às 19h ainda não está atrasada
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+          DateTime(2026, 12, 4, 19, 0),
+        ),
+        isFalse,
+      );
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
+          now,
+        ),
+        isFalse,
+      );
+      expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
+    },
+  );
 
   test('supplyFromRow e payloads de materiais', () {
     final supply = supplyFromRow({

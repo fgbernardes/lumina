@@ -46,6 +46,7 @@ Future<void> _pump(
   FakeFloorplan? floorplan,
   AuthRepository? auth,
   SpaceMembersRepository? members,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1.0;
@@ -57,6 +58,7 @@ Future<void> _pump(
       floorplan: floorplan ?? FakeFloorplan(),
       auth: auth,
       members: members,
+      clock: clock,
     ),
   );
   if (space != null) {
@@ -362,4 +364,22 @@ void main() {
     expect(find.byKey(const Key('task-verify')), findsOneWidget);
     expect(find.byKey(const Key('task-reopen')), findsOneWidget);
   });
+
+  testWidgets(
+    'R-03 / S13: relógio injetável decide Atrasada vs Até à hora exata',
+    (tester) async {
+      final due = DateTime(2026, 12, 24, 20, 0);
+      final repo = FakeTasks([
+        _task('t1', 'Limpar forno', TaskStatus.todo, dueAt: due),
+      ]);
+
+      // Relógio às 21:00 do mesmo dia -> Atrasada
+      await _pump(tester, repo, clock: () => DateTime(2026, 12, 24, 21, 0));
+      expect(find.text('Atrasada (24/12/2026)'), findsOneWidget);
+
+      // Relógio às 19:00 do mesmo dia -> Até 24/12/2026
+      await _pump(tester, repo, clock: () => DateTime(2026, 12, 24, 19, 0));
+      expect(find.text('Até 24/12/2026'), findsOneWidget);
+    },
+  );
 }

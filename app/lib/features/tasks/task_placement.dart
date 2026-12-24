@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../data/repositories/providers.dart';
 import '../../domain/models/floorplan.dart';
 
 /// Zona e prazo, usados na criação e no detalhe da tarefa.
-class TaskPlacementFields extends StatelessWidget {
+class TaskPlacementFields extends ConsumerWidget {
   const TaskPlacementFields({
     super.key,
     required this.zones,
@@ -24,7 +26,7 @@ class TaskPlacementFields extends StatelessWidget {
   final bool readOnly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -62,7 +64,7 @@ class TaskPlacementFields extends StatelessWidget {
           onTap: readOnly
               ? null
               : () async {
-                  final now = DateTime.now();
+                  final now = ref.read(clockProvider)();
                   final picked = await showDatePicker(
                     context: context,
                     locale: const Locale('pt', 'PT'),

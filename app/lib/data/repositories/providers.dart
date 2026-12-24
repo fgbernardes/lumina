@@ -27,6 +27,9 @@ import 'shopping_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
 
+/// Relógio injetável para prazos, filtros e testes sem depender da hora real (R-03).
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => Env.isConfigured
       ? SupabaseAuthRepository(ref.watch(supabaseClientProvider))
