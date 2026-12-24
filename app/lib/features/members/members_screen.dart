@@ -224,6 +224,99 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
+  Future<void> _changeRole(SpaceMember member, SpaceRole nextRole) async {
+    final t = AppLocalizations.of(context);
+    final name = memberDisplayName(member, t.dashUnknownMember);
+    final promoting = nextRole == SpaceRole.admin;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(promoting ? t.membersPromoteTitle : t.membersDemoteTitle),
+        content: Text(
+          promoting ? t.membersPromoteBody(name) : t.membersDemoteBody(name),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('members-role-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(promoting ? t.membersPromote : t.membersDemote),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setRole(widget.spaceId, member.userId, nextRole);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersRoleUpdated)));
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = _isLastAdminError(e)
+            ? t.membersDemoteLastAdmin
+            : friendlyErrorMessage(t, e, fallback: t.membersRoleError);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _removeMember(SpaceMember member) async {
+    final t = AppLocalizations.of(context);
+    final name = memberDisplayName(member, t.dashUnknownMember);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.membersRemoveTitle),
+        content: Text(t.membersRemoveBody(name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('members-remove-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.membersRemove),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .removeMember(widget.spaceId, member.userId);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersRemoved)));
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = _isLastAdminError(e)
+            ? t.membersDemoteLastAdmin
+            : friendlyErrorMessage(t, e, fallback: t.membersRemoveError);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setRanking(bool show) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -269,16 +362,58 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                 : memberDisplayName(member, t.dashUnknownMember),
           ),
           subtitle: Text(
-            member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
+            member.isOwner
+                ? '${t.roleAdmin} · ${t.roleOwner}'
+                : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember),
           ),
           trailing: widget.isAdmin
-              ? IconButton(
-                  key: Key('members-adjust-points-${member.userId}'),
-                  tooltip: t.membersAdjustPoints,
-                  icon: const Icon(Icons.stars_outlined),
-                  onPressed: _busy
-                      ? null
-                      : () => _openAdjustPoints(context, member),
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: Key('members-adjust-points-${member.userId}'),
+                      tooltip: t.membersAdjustPoints,
+                      icon: const Icon(Icons.stars_outlined),
+                      onPressed: _busy
+                          ? null
+                          : () => _openAdjustPoints(context, member),
+                    ),
+                    if (!member.isOwner)
+                      PopupMenuButton<String>(
+                        key: Key('members-actions-${member.userId}'),
+                        tooltip: t.membersActions,
+                        enabled: !_busy,
+                        onSelected: (action) {
+                          if (action == 'promote') {
+                            _changeRole(member, SpaceRole.admin);
+                          } else if (action == 'demote') {
+                            _changeRole(member, SpaceRole.member);
+                          } else if (action == 'remove') {
+                            _removeMember(member);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (member.role == SpaceRole.member)
+                            PopupMenuItem(
+                              key: Key('members-promote-${member.userId}'),
+                              value: 'promote',
+                              child: Text(t.membersPromote),
+                            )
+                          else
+                            PopupMenuItem(
+                              key: Key('members-demote-${member.userId}'),
+                              value: 'demote',
+                              child: Text(t.membersDemote),
+                            ),
+                          if (!isSelf)
+                            PopupMenuItem(
+                              key: Key('members-remove-${member.userId}'),
+                              value: 'remove',
+                              child: Text(t.membersRemove),
+                            ),
+                        ],
+                      ),
+                  ],
                 )
               : null,
         ),

@@ -349,6 +349,37 @@
   "membersLeaveConfirm": "Sair",
   "membersLeaveLastAdmin": "És o último administrador deste espaço. Promove outro membro antes de sair ou apaga o espaço.",
   "membersLeaveError": "Não deu para sair do espaço. Tenta outra vez.",
+  "roleOwner": "Dono",
+  "membersActions": "Ações do membro",
+  "membersPromote": "Promover a administrador",
+  "membersPromoteTitle": "Promover a administrador?",
+  "membersPromoteBody": "{name} vai poder gerir membros, convites e regras deste espaço.",
+  "@membersPromoteBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "membersDemote": "Passar a membro",
+  "membersDemoteTitle": "Passar a membro?",
+  "membersDemoteBody": "{name} deixa de ser administrador deste espaço.",
+  "@membersDemoteBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "membersDemoteLastAdmin": "O espaço precisa de pelo menos um administrador.",
+  "membersRoleUpdated": "Papel atualizado.",
+  "membersRoleError": "Não deu para mudar o papel do membro. Tenta outra vez.",
+  "membersRemove": "Remover do espaço",
+  "membersRemoveTitle": "Remover membro?",
+  "membersRemoveBody": "{name} deixa de ter acesso a este espaço.",
+  "@membersRemoveBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "membersRemoved": "Membro removido.",
+  "membersRemoveError": "Não deu para remover o membro. Tenta outra vez.",
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
   "inviteReady": "Aceita este convite para entrares no espaço.",

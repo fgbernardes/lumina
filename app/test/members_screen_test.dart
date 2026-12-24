@@ -302,4 +302,64 @@ void main() {
       expect(ProviderScope.containerOf(ctx).read(currentSpaceProvider), isNull);
     },
   );
+
+  testWidgets(
+    'R-20: admin promove, despromove, remove membro e protege owner (S3)',
+    (tester) async {
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Filipe',
+          relationship: 'resident',
+        ),
+        const SpaceMember(
+          userId: 'u-owner',
+          role: SpaceRole.admin,
+          displayName: 'Dono',
+          relationship: 'owner',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+      ]);
+      await _pump(tester, members: members);
+      await tester.pumpAndSettle();
+
+      // Owner protegido: sem menu de despromoção/remoção
+      expect(find.byKey(const Key('members-actions-u-owner')), findsNothing);
+      expect(find.textContaining('Dono'), findsWidgets);
+
+      // Promover Ana a admin
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-promote-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-role-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.roleCalls.single.userId, 'u2');
+      expect(members.roleCalls.single.role, SpaceRole.admin);
+
+      // Despromover Ana a membro
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-demote-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-role-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.roleCalls.last.role, SpaceRole.member);
+
+      // Remover Ana
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-remove-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-remove-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.removeCalls.single.userId, 'u2');
+      expect(find.byKey(const Key('members-item-u2')), findsNothing);
+    },
+  );
 }
