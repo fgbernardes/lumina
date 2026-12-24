@@ -394,6 +394,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('settlements-delete-st1')), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const Key('settlements-delete-st1')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settlements-delete-st1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settlements-delete-confirm')));

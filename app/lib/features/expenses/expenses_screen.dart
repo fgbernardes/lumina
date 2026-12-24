@@ -99,6 +99,7 @@ class ExpensesScreen extends ConsumerWidget {
       ),
       body: _ExpensesBody(
         spaceId: spaceId,
+        onCreate: () => _create(context, ref, spaceId),
         onSettle: () => _settle(context, ref, spaceId),
       ),
     );
@@ -106,8 +107,13 @@ class ExpensesScreen extends ConsumerWidget {
 }
 
 class _ExpensesBody extends ConsumerWidget {
-  const _ExpensesBody({required this.spaceId, required this.onSettle});
+  const _ExpensesBody({
+    required this.spaceId,
+    required this.onCreate,
+    required this.onSettle,
+  });
   final String spaceId;
+  final VoidCallback onCreate;
   final VoidCallback onSettle;
 
   @override
@@ -226,7 +232,11 @@ class _ExpensesBody extends ConsumerWidget {
             _Message(
               text: t.expensesLoadError,
               action: t.retry,
-              onAction: () => ref.invalidate(expensesForSpaceProvider(spaceId)),
+              onAction: () {
+                ref.invalidate(expensesForSpaceProvider(spaceId));
+                ref.invalidate(settlementsForSpaceProvider(spaceId));
+                ref.invalidate(myBalanceProvider(spaceId));
+              },
             ),
           ],
         ),
@@ -242,6 +252,10 @@ class _ExpensesBody extends ConsumerWidget {
                   child: LuminaEmptyState(
                     icon: Icons.payments_outlined,
                     title: t.expensesEmpty,
+                    actionKey: const Key('expenses-empty-create'),
+                    actionIcon: Icons.add,
+                    actionLabel: t.expensesCreate,
+                    onAction: onCreate,
                     key: const Key('expenses-empty'),
                   ),
                 )
