@@ -293,6 +293,7 @@ class MyDashboardView extends ConsumerWidget {
             label: t.dashPoints,
             value: '${d.points}',
             tone: LuminaBadgeTone.warning,
+            onTap: () => router?.push(AppRoutes.points),
           ),
           LuminaStatTile(
             tileKey: const Key('my-shopping'),

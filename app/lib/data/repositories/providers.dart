@@ -8,6 +8,7 @@ import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/floorplan.dart';
 import '../../domain/models/luma.dart';
+import '../../domain/models/points_event.dart';
 import '../../domain/models/settlement.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
@@ -22,6 +23,7 @@ import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
 import 'my_spaces_repository.dart';
+import 'points_repository.dart';
 import 'privacy_repository.dart';
 import 'shopping_repository.dart';
 import 'spaces_repository.dart';
@@ -258,5 +260,16 @@ final lumaProposalsForSpaceProvider = FutureProvider.autoDispose
 final lumaRulesForSpaceProvider = FutureProvider.autoDispose
     .family<List<TaskRule>, String>(
       (ref, spaceId) => ref.watch(lumaStoreProvider).listRules(spaceId),
+      retry: (_, _) => null,
+    );
+
+final pointsRepositoryProvider = Provider<PointsRepository>(
+  (ref) => SupabasePointsRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Histórico de pontos do próprio no espaço atual. Sem retry automático.
+final myPointsEventsProvider = FutureProvider.autoDispose
+    .family<List<PointsEvent>, String>(
+      (ref, spaceId) => ref.watch(pointsRepositoryProvider).listMine(spaceId),
       retry: (_, _) => null,
     );

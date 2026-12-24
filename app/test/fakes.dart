@@ -10,6 +10,7 @@ import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
+import 'package:lumina/data/repositories/points_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
@@ -25,6 +26,7 @@ import 'package:lumina/domain/models/space_invite.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/floorplan.dart';
 import 'package:lumina/domain/models/luma.dart';
+import 'package:lumina/domain/models/points_event.dart';
 import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
@@ -1147,6 +1149,52 @@ class FakeLumaStore implements LumaStore {
     ];
     if (updated == null) throw StateError('rule');
     return updated;
+  }
+}
+
+class FakePoints implements PointsRepository {
+  FakePoints([List<PointsEvent>? initial]) : events = [...?initial];
+  List<PointsEvent> events;
+  Object? listError;
+  Object? adjustError;
+  final adjustCalls =
+      <({String spaceId, String userId, int points, String note})>[];
+
+  @override
+  Future<List<PointsEvent>> listMine(String spaceId, {int limit = 50}) async {
+    if (listError != null) throw listError!;
+    return [
+      for (final e in events)
+        if (e.spaceId == spaceId) e,
+    ].take(limit).toList();
+  }
+
+  @override
+  Future<void> adjust({
+    required String spaceId,
+    required String userId,
+    required int points,
+    required String note,
+  }) async {
+    adjustCalls.add((
+      spaceId: spaceId,
+      userId: userId,
+      points: points,
+      note: note,
+    ));
+    if (adjustError != null) throw adjustError!;
+    events.insert(
+      0,
+      PointsEvent(
+        id: 'adj-${events.length + 1}',
+        spaceId: spaceId,
+        userId: userId,
+        reason: PointsReason.manualAdjust,
+        points: points,
+        note: note.trim(),
+        createdAt: DateTime(2026, 12, 24),
+      ),
+    );
   }
 }
 
