@@ -13,6 +13,10 @@ abstract class SpaceMembersRepository {
     bool? canSeeExpenses,
     bool? canSeeOthersTasks,
   });
+  Future<void> setMyRanking(String spaceId, {required bool show});
+  Future<void> leaveSpace(String spaceId);
+  Future<void> setRole(String spaceId, String userId, SpaceRole role);
+  Future<void> removeMember(String spaceId, String userId);
 }
 
 class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
@@ -23,7 +27,9 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
   Future<List<SpaceMember>> listForSpace(String spaceId) async {
     final rows = await _client
         .from('space_members')
-        .select('user_id, role, can_see_expenses, can_see_others_tasks')
+        .select(
+          'user_id, role, relationship, show_in_ranking, can_see_expenses, can_see_others_tasks',
+        )
         .eq('space_id', spaceId);
     final ids = [for (final row in rows) row['user_id'] as String];
     final names = <String, String>{};
@@ -65,6 +71,49 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
         .select('user_id');
     ensureRowUpdated(rows);
   }
+
+  @override
+  Future<void> setMyRanking(String spaceId, {required bool show}) async {
+    await _client.rpc(
+      'set_my_ranking',
+      params: setMyRankingParams(spaceId: spaceId, show: show),
+    );
+  }
+
+  @override
+  Future<void> leaveSpace(String spaceId) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('Sem sessão');
+    final rows = await _client
+        .from('space_members')
+        .delete()
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> setRole(String spaceId, String userId, SpaceRole role) async {
+    final rows = await _client
+        .from('space_members')
+        .update({'role': toDbEnum(role)})
+        .eq('space_id', spaceId)
+        .eq('user_id', userId)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> removeMember(String spaceId, String userId) async {
+    final rows = await _client
+        .from('space_members')
+        .delete()
+        .eq('space_id', spaceId)
+        .eq('user_id', userId)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Por nome de apresentação, estável.
@@ -90,9 +139,16 @@ SpaceMember spaceMemberFromRow(
   userId: row['user_id'] as String,
   role: fromDbEnum(SpaceRole.values, row['role'] as String),
   displayName: displayName,
+  relationship: (row['relationship'] as String?) ?? 'resident',
+  showInRanking: row['show_in_ranking'] == true,
   canSeeExpenses: _flag(row['can_see_expenses']),
   canSeeOthersTasks: _flag(row['can_see_others_tasks']),
 );
+
+Map<String, dynamic> setMyRankingParams({
+  required String spaceId,
+  required bool show,
+}) => {'p_space': spaceId, 'p_show': show};
 
 Map<String, dynamic> setVisibilityPayload({
   bool? canSeeExpenses,

@@ -404,9 +404,46 @@ class _ExpenseTile extends StatelessWidget {
   }
 }
 
+/// Abre o diálogo de criação de despesa, opcionalmente pré-ligado a um item
+/// de compras ou a uma tarefa (R-27).
+Future<bool?> showCreateExpenseDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String spaceId,
+  String? initialTitle,
+  String? shoppingItemId,
+  String? taskId,
+}) async {
+  final created = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _CreateExpenseDialog(
+      spaceId: spaceId,
+      initialTitle: initialTitle,
+      shoppingItemId: shoppingItemId,
+      taskId: taskId,
+    ),
+  );
+  if (created == true) {
+    ref.invalidate(expensesForSpaceProvider(spaceId));
+    ref.invalidate(myBalanceProvider(spaceId));
+    ref.invalidate(myDashboardProvider(spaceId));
+    ref.invalidate(spaceDashboardProvider(spaceId));
+  }
+  return created;
+}
+
 class _CreateExpenseDialog extends ConsumerStatefulWidget {
-  const _CreateExpenseDialog({required this.spaceId});
+  const _CreateExpenseDialog({
+    required this.spaceId,
+    this.initialTitle,
+    this.shoppingItemId,
+    this.taskId,
+  });
   final String spaceId;
+  final String? initialTitle;
+  final String? shoppingItemId;
+  final String? taskId;
 
   @override
   ConsumerState<_CreateExpenseDialog> createState() =>
@@ -430,6 +467,9 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialTitle != null) {
+      _title.text = widget.initialTitle!;
+    }
     final now = ref.read(clockProvider)();
     _spentAt = DateTime(now.year, now.month, now.day);
   }
@@ -546,6 +586,8 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
             split: _split,
             participants: participants,
             spentAt: _spentAt,
+            shoppingItemId: widget.shoppingItemId,
+            taskId: widget.taskId,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {

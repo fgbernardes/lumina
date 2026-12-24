@@ -79,4 +79,19 @@ void main() {
     expect(find.byKey(const Key('invite-error')), findsOneWidget);
     expect(find.text('Painel'), findsNothing);
   });
+
+  testWidgets('R-23 / S14: convite inválido mostra botão Ir para Espaços', (
+    tester,
+  ) async {
+    final invites = FakeSpaceInvites()..acceptError = Exception('nope');
+    await tester.pumpWidget(_app(signedIn: true, invites: invites));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('invite-accept')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('invite-error')), findsOneWidget);
+    expect(find.byKey(const Key('invite-go-spaces')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('invite-go-spaces')));
+    await tester.pumpAndSettle();
+    expect(find.text('Espaços'), findsOneWidget);
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space_invite.dart';
@@ -18,6 +19,7 @@ Future<void> _pump(
   WidgetTester tester, {
   FakeSpaceMembers? members,
   FakeSpaceInvites? invites,
+  FakePoints? points,
   bool signedIn = true,
   SpaceRole myRole = SpaceRole.admin,
   String? space = 's1',
@@ -46,6 +48,7 @@ Future<void> _pump(
       auth: FakeAuth(signedIn: signedIn),
       members: list,
       invites: invites ?? FakeSpaceInvites(),
+      points: points ?? FakePoints(),
     ),
   );
   if (space != null) {
@@ -88,8 +91,9 @@ void main() {
     final invites = FakeSpaceInvites();
     await _pump(tester, invites: invites);
     await tester.tap(find.byKey(const Key('members-invite')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-invite-create-confirm')));
+    await tester.pumpAndSettle();
     expect(invites.calls, contains('create:s1'));
     expect(find.byKey(const Key('members-invite-token')), findsOneWidget);
     expect(find.text('tok-1'), findsWidgets);
@@ -145,6 +149,248 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('members-see-expenses-u1')), findsNothing);
     expect(find.byKey(const Key('members-see-tasks-u2')), findsNothing);
-    expect(find.byType(Switch), findsNothing);
+    expect(find.byKey(const Key('members-see-expenses-u2')), findsNothing);
+    expect(find.byKey(const Key('members-see-tasks-u1')), findsNothing);
+    expect(find.byKey(const Key('members-my-ranking')), findsOneWidget);
   });
+
+  testWidgets('R-16: próprio membro ativa e desativa aparecer no ranking', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.member,
+        displayName: 'Ana',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Bruno',
+      ),
+    ]);
+    await _pump(tester, members: members);
+
+    final toggle = find.byKey(const Key('members-my-ranking'));
+    expect(toggle, findsOneWidget);
+    expect(
+      find.text('Só quem aceita aparece no ranking do painel do espaço.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(members.rankingCalls.length, 1);
+    expect(members.rankingCalls.single.spaceId, 's1');
+    expect(members.rankingCalls.single.show, isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+  });
+
+  testWidgets(
+    'R-18: só admin ajusta pontos, nota obrigatória, intervalo validado e regista evento',
+    (tester) async {
+      final points = FakePoints();
+      // Membro comum não vê ação
+      await _pump(tester, myRole: SpaceRole.member, points: points);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('members-adjust-points-u2')), findsNothing);
+
+      // Admin vê e ajusta pontos
+      await _pump(tester, myRole: SpaceRole.admin, points: points);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-adjust-points-u2')));
+      await tester.pumpAndSettle();
+
+      // Intervalo inválido (0) e nota vazia
+      await tester.enterText(find.byKey(const Key('adjust-points-value')), '0');
+      await tester.tap(find.byKey(const Key('adjust-points-save')));
+      await tester.pump();
+      expect(find.textContaining('entre -10000 e 10000'), findsOneWidget);
+      expect(
+        find.text('Escreve uma nota para explicar o ajuste.'),
+        findsOneWidget,
+      );
+
+      // Valor válido e nota preenchida
+      await tester.enterText(
+        find.byKey(const Key('adjust-points-value')),
+        '25',
+      );
+      await tester.enterText(
+        find.byKey(const Key('adjust-points-note')),
+        'Limpou o terraço',
+      );
+      await tester.tap(find.byKey(const Key('adjust-points-save')));
+      await tester.pumpAndSettle();
+
+      expect(points.adjustCalls.length, 1);
+      expect(points.adjustCalls.single.userId, 'u2');
+      expect(points.adjustCalls.single.points, 25);
+      expect(points.adjustCalls.single.note, 'Limpou o terraço');
+      expect(points.events.single.reason, PointsReason.manualAdjust);
+    },
+  );
+
+  testWidgets(
+    'R-19: sair do espaço avisa se saldo != 0 (S4), trata último admin e limpa espaço',
+    (tester) async {
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Filipe',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+      ]);
+      final rpc = FakeDashRpc()
+        ..responses['my_dashboard'] = {
+          'open_tasks': 0,
+          'due_soon': 0,
+          'overdue': 0,
+          'points': 0,
+          'balance_cents': -1250,
+          'my_shopping_needed': 0,
+        };
+      members.leaveError = Exception('O espaço precisa de pelo menos um admin');
+
+      final store = MemoryCurrentSpaceStore();
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const MembersScreen()),
+          auth: FakeAuth(signedIn: true),
+          store: store,
+          rpc: rpc,
+          members: members,
+          invites: FakeSpaceInvites(),
+        ),
+      );
+      final ctx = tester.element(find.byType(MembersScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('members-leave-space')));
+      await tester.tap(find.byKey(const Key('members-leave-space')));
+      await tester.pumpAndSettle();
+
+      // Aviso S4 visível para saldo != 0
+      expect(
+        find.byKey(const Key('members-leave-balance-warning')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('-12,50'), findsOneWidget);
+
+      // Erro de último admin devolve mensagem clara
+      await tester.tap(find.byKey(const Key('members-leave-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('último administrador'), findsOneWidget);
+
+      // Agora sem erro -> limpa espaço atual
+      members.leaveError = null;
+      await tester.tap(find.byKey(const Key('members-leave-space')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-leave-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(members.leaveCalls, ['s1', 's1']);
+      expect(ProviderScope.containerOf(ctx).read(currentSpaceProvider), isNull);
+    },
+  );
+
+  testWidgets(
+    'R-20: admin promove, despromove, remove membro e protege owner (S3)',
+    (tester) async {
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Filipe',
+          relationship: 'resident',
+        ),
+        const SpaceMember(
+          userId: 'u-owner',
+          role: SpaceRole.admin,
+          displayName: 'Dono',
+          relationship: 'owner',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+      ]);
+      await _pump(tester, members: members);
+      await tester.pumpAndSettle();
+
+      // Owner protegido: sem menu de despromoção/remoção
+      expect(find.byKey(const Key('members-actions-u-owner')), findsNothing);
+      expect(find.textContaining('Dono'), findsWidgets);
+
+      // Promover Ana a admin
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-promote-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-role-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.roleCalls.single.userId, 'u2');
+      expect(members.roleCalls.single.role, SpaceRole.admin);
+
+      // Despromover Ana a membro
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-demote-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-role-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.roleCalls.last.role, SpaceRole.member);
+
+      // Remover Ana
+      await tester.tap(find.byKey(const Key('members-actions-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-remove-u2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-remove-confirm')));
+      await tester.pumpAndSettle();
+      expect(members.removeCalls.single.userId, 'u2');
+      expect(find.byKey(const Key('members-item-u2')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'R-23: escolher papel admin ao criar convite, ver papel na lista e revogar',
+    (tester) async {
+      final invites = FakeSpaceInvites();
+      await _pump(tester, invites: invites);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('members-invite')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin').last);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('members-invite-create-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-done')));
+      await tester.pumpAndSettle();
+
+      expect(invites.pending.single.role, SpaceRole.admin);
+      expect(find.textContaining('Admin · Expira a'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('members-invite-revoke-inv1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-revoke-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(invites.calls, contains('revoke:s1:inv1'));
+      expect(find.byKey(const Key('members-invite-inv1')), findsNothing);
+      await expectLater(invites.accept('tok-1'), throwsStateError);
+    },
+  );
 }

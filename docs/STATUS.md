@@ -2,9 +2,26 @@
 
 ## Ramo de topo da cadeia
 - **No `main`:** `4a766cd` (PR #16 integrado tecnicamente a 23/12/2026 com autorização do Filipe; revisão visual global da Lumina ainda em aberto, com foco na Luma e na planta simbólica), com as migrações `0001` a `0023`, Kit Visual 1.0, ADR-047 a ADR-052, R-55 v0.2 e documentação Fase 3.
-- **PRs ativos por fundir:** `feat/fix-shopping-expense-origin` -> `main` (PR #18, R-01 h, `0024`), `feat/wave1-security-core` -> `feat/fix-shopping-expense-origin` (PR #19, Onda 1, `0025` a `0027`) e `feat/wave2a-core-crud` -> `feat/wave1-security-core` (PR #20, Onda 2A: R-03, R-33, R-04 a R-12 e `0028`). Tudo ainda por fundir em `main` e `0022`..`0028` ainda por aplicar em dev.
+- **PRs ativos por fundir:** `feat/fix-shopping-expense-origin` -> `main` (PR #18, R-01 h, `0024`), `feat/wave1-security-core` -> `feat/fix-shopping-expense-origin` (PR #19, Onda 1, `0025` a `0027`), `feat/wave2a-core-crud` -> `feat/wave1-security-core` (PR #20, Onda 2A: R-03, R-33, R-04 a R-12 e `0028`) e `feat/wave2b-members-account-flows` -> `feat/wave2a-core-crud` (PR #21, Onda 2B: B1, R-16 a R-20, R-23 a R-29 e `0029`). Tudo ainda por fundir em `main` e `0022`..`0029` ainda por aplicar em dev.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (R-01 h em PR por fundir; próximo item independente na fila: R-01 k).
+
+## Branch `feat/wave2b-members-account-flows` (Onda 2B: B1, R-16 a R-20, R-23 a R-29)
+- Branch empilhado a partir de `feat/wave2a-core-crud` (`a3359cc`, PR #20) a 24/12/2026 (PR #21). Ainda por fundir em `main` e migração `0029` ainda por aplicar no Lumina dev.
+- **Alinhamento cliente B1 (0021 / decisão 28):** `canVerifyTask` passa a impedir autoconfirmação por qualquer utilizador, incluindo admin; testes atualizados.
+- **R-26 (recuperar palavra-passe):** `AuthRepository` expõe `isPasswordRecovery`, `userEmail` e `updatePassword`; rota `/reset-password` com `ResetPasswordScreen` e redirect automático no evento `passwordRecovery`.
+- **R-16 (ranking opt-in):** `SpaceMember` lê `show_in_ranking` e `relationship`; interruptor do próprio no ecrã de membros ligado à RPC `set_my_ranking`.
+- **R-17 («Os meus pontos»):** `PointsRepository` + ecrã `/points` com histórico de `points_events`, razões em pt-PT (tarefa feita, bónus a tempo, estorno, ajuste) e total igual ao painel; atalho no cartão de pontos do painel pessoal.
+- **R-18 (admin ajusta pontos):** ação só para admin no ecrã de membros com diálogo validado (-10000..10000, diferente de zero, nota obrigatória) ligado à RPC `adjust_points`.
+- **R-19 (sair do espaço):** confirmação com aviso de saldo pendente (S4) quando `balanceCents != 0`, mensagem clara para último admin, limpeza do espaço atual e regresso a `/spaces`.
+- **R-20 (gerir membros):** promover, despromover e remover membro com confirmação, erro de último admin tratado e proteção do owner (S3).
+- **R-23 e S14 (convites):** escolha de papel (`member`/`admin`) ao criar convite, papel visível na lista, revogação de convite pendente e botão «Ir para Espaços» em `InviteScreen` quando há erro (S14).
+- **R-24 (gerir espaço):** renomear (1..80) e apagar espaço exigindo o nome exato, disponíveis apenas para o owner (S3), limpando o espaço atual após apagar.
+- **R-25 e S9 («A minha conta» + `0029`):** ecrã `/account` com email em leitura, nome editável (1..60), atalho para privacidade e terminar sessão limpando espaço atual; migração `0029_profile_display_name_check.sql` acrescenta check `char_length(btrim(display_name)) between 1 and 60` e alinha `handle_new_user`, com 4 asserções pgTAP em `0029_profile_display_name_check.test.sql`.
+- **R-27 (despesa ligada à origem):** `showCreateExpenseDialog` pré-preenche título e passa `shoppingItemId` (atalho em itens comprados) ou `taskId` (atalho no detalhe da tarefa).
+- **R-28 (atalhos filtrados do painel):** estatísticas do painel pessoal abrem `/tasks?filter=open|due_soon|overdue` e `/shopping?filter=needed` com chip de filtro ativo e botão para limpar.
+- **R-29 (Luma funcional):** apagar regra com confirmação (mantendo tarefas já geradas), pré-visualização local da próxima proposta (7 dias) e estado vazio com os 3 passos, sem mexer na direção visual da Luma.
+- Validação local: 29/29 ficheiros pgTAP (533/533 asserções verdes), `dart format` sem alterações (100 ficheiros), `flutter analyze` com 0 issues e **242/242** testes Flutter verdes.
 
 ## Branch `feat/wave2a-core-crud` (Onda 2A: R-03, R-33, R-04 a R-12)
 - Branch empilhado a partir de `feat/wave1-security-core` (`0a863c7`, PR #19) a 24/12/2026. Ainda por fundir em `main` e migração `0028` ainda por aplicar no Lumina dev.

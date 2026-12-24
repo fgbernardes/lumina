@@ -18,9 +18,33 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
 import 'task_detail_screen.dart';
 
-/// Lista do espaço atual: criar com título e passar de `todo` a `done`.
+/// Filtros rápidos abertos a partir do painel pessoal (R-28).
+enum TasksFilter { open, dueSoon, overdue }
+
+TasksFilter? tasksFilterFromQuery(String? raw) => switch (raw) {
+  'open' => TasksFilter.open,
+  'due_soon' => TasksFilter.dueSoon,
+  'overdue' => TasksFilter.overdue,
+  _ => null,
+};
+
+bool matchesTasksFilter(Task task, TasksFilter filter, DateTime now) {
+  if (!task.isOpen) return false;
+  return switch (filter) {
+    TasksFilter.open => true,
+    TasksFilter.overdue => isTaskOverdue(task, now),
+    TasksFilter.dueSoon =>
+      task.dueAt != null &&
+          !isTaskOverdue(task, now) &&
+          !task.dueAt!.isAfter(now.add(const Duration(hours: 48))),
+  };
+}
+
+/// Lista do espaço atual: criar com título e passar de todo a done.
 class TasksScreen extends ConsumerWidget {
-  const TasksScreen({super.key});
+  const TasksScreen({super.key, this.initialFilter});
+
+  final TasksFilter? initialFilter;
 
   Future<void> _create(
     BuildContext context,
@@ -68,6 +92,7 @@ class TasksScreen extends ConsumerWidget {
       ],
       body: _TaskList(
         spaceId: spaceId,
+        initialFilter: initialFilter,
         onCreate: () => _create(context, ref, spaceId),
       ),
     );
@@ -75,9 +100,14 @@ class TasksScreen extends ConsumerWidget {
 }
 
 class _TaskList extends ConsumerStatefulWidget {
-  const _TaskList({required this.spaceId, required this.onCreate});
+  const _TaskList({
+    required this.spaceId,
+    required this.onCreate,
+    this.initialFilter,
+  });
   final String spaceId;
   final VoidCallback onCreate;
+  final TasksFilter? initialFilter;
 
   @override
   ConsumerState<_TaskList> createState() => _TaskListState();
@@ -85,6 +115,27 @@ class _TaskList extends ConsumerStatefulWidget {
 
 class _TaskListState extends ConsumerState<_TaskList> {
   final _busy = <String>{};
+  TasksFilter? _filter;
+
+  @override
+  void initState() {
+    super.initState();
+    _filter = widget.initialFilter;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TaskList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFilter != widget.initialFilter) {
+      _filter = widget.initialFilter;
+    }
+  }
+
+  String _filterLabel(AppLocalizations t, TasksFilter f) => switch (f) {
+    TasksFilter.open => t.tasksFilterOpen,
+    TasksFilter.dueSoon => t.tasksFilterDueSoon,
+    TasksFilter.overdue => t.tasksFilterOverdue,
+  };
 
   Future<void> _complete(Task task) async {
     if (!_busy.add(task.id)) return;
@@ -132,18 +183,26 @@ class _TaskListState extends ConsumerState<_TaskList> {
             ),
           );
         }
+        final now = ref.watch(clockProvider)();
+        final activeFilter = _filter;
+        final visible = activeFilter == null
+            ? tasks
+            : [
+                for (final task in tasks)
+                  if (matchesTasksFilter(task, activeFilter, now)) task,
+              ];
         final todo = [
-          for (final task in tasks)
+          for (final task in visible)
             if (task.status == TaskStatus.todo ||
                 task.status == TaskStatus.inProgress)
               task,
         ];
         final done = [
-          for (final task in tasks)
+          for (final task in visible)
             if (task.status == TaskStatus.done) task,
         ];
         final cancelled = [
-          for (final task in tasks)
+          for (final task in visible)
             if (task.status == TaskStatus.cancelled) task,
         ];
         return RefreshIndicator(
@@ -159,6 +218,37 @@ class _TaskListState extends ConsumerState<_TaskList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
+              if (activeFilter != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      InputChip(
+                        key: const Key('tasks-active-filter'),
+                        label: Text(_filterLabel(t, activeFilter)),
+                        deleteButtonTooltipMessage: t.filterClear,
+                        onDeleted: () => setState(() => _filter = null),
+                      ),
+                      TextButton(
+                        key: const Key('tasks-clear-filter'),
+                        onPressed: () => setState(() => _filter = null),
+                        child: Text(t.filterClear),
+                      ),
+                    ],
+                  ),
+                ),
+              if (activeFilter != null && visible.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    t.tasksFilterEmpty,
+                    key: const Key('tasks-filter-empty'),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               LuminaCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

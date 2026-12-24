@@ -204,7 +204,7 @@ void main() {
         userId: 'u1',
         isAdmin: true,
       ),
-      isTrue,
+      isFalse,
     );
     expect(
       canVerifyTask(

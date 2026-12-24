@@ -5,11 +5,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/data/repositories/account_repository.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
+import 'package:lumina/data/repositories/points_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
@@ -25,14 +27,21 @@ import 'package:lumina/domain/models/space_invite.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/floorplan.dart';
 import 'package:lumina/domain/models/luma.dart';
+import 'package:lumina/domain/models/points_event.dart';
 import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 
 class FakeAuth implements AuthRepository {
-  FakeAuth({this.signedIn = false});
+  FakeAuth({
+    this.signedIn = false,
+    this.passwordRecovery = false,
+    this.email = 'ana@exemplo.pt',
+  });
   bool signedIn;
+  bool passwordRecovery;
+  String? email;
   AuthFailure? failWith;
   SignUpOutcome signUpOutcome = SignUpOutcome.signedIn;
   final calls = <String>[];
@@ -41,7 +50,11 @@ class FakeAuth implements AuthRepository {
   @override
   bool get isSignedIn => signedIn;
   @override
+  bool get isPasswordRecovery => passwordRecovery;
+  @override
   String? get userId => signedIn ? 'u1' : null;
+  @override
+  String? get userEmail => signedIn ? email : null;
   @override
   Stream<void> authChanges() => _ctrl.stream;
 
@@ -72,6 +85,14 @@ class FakeAuth implements AuthRepository {
   Future<void> resetPassword({required String email}) async {
     calls.add('resetPassword:$email');
     if (failWith != null) throw AuthError(failWith!);
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    calls.add('updatePassword');
+    if (failWith != null) throw AuthError(failWith!);
+    passwordRecovery = false;
+    _ctrl.add(null);
   }
 
   @override
@@ -107,6 +128,36 @@ class FakeSpaces implements MySpacesRepository {
       SpaceSummary(id: id, name: name, kind: kind, role: SpaceRole.admin),
     );
     return id;
+  }
+
+  Object? deleteError;
+  final renameCalls = <({String spaceId, String name})>[];
+  final deleteCalls = <String>[];
+
+  @override
+  Future<void> rename({required String spaceId, required String name}) async {
+    renameCalls.add((spaceId: spaceId, name: name.trim()));
+    if (updateError != null) throw updateError!;
+    spaces = [
+      for (final s in spaces)
+        if (s.id == spaceId)
+          SpaceSummary(
+            id: s.id,
+            name: name.trim(),
+            kind: s.kind,
+            role: s.role,
+            relationship: s.relationship,
+          )
+        else
+          s,
+    ];
+  }
+
+  @override
+  Future<void> delete({required String spaceId}) async {
+    deleteCalls.add(spaceId);
+    if (deleteError != null) throw deleteError!;
+    spaces = spaces.where((s) => s.id != spaceId).toList();
   }
 }
 
@@ -620,6 +671,72 @@ class FakeSpaceMembers implements SpaceMembersRepository {
           m,
     ];
   }
+
+  Object? rankingError;
+  final rankingCalls = <({String spaceId, bool show})>[];
+
+  @override
+  Future<void> setMyRanking(String spaceId, {required bool show}) async {
+    rankingCalls.add((spaceId: spaceId, show: show));
+    if (rankingError != null) throw rankingError!;
+    members = [
+      for (final m in members)
+        if (m.userId == 'u1')
+          SpaceMember(
+            userId: m.userId,
+            role: m.role,
+            displayName: m.displayName,
+            relationship: m.relationship,
+            showInRanking: show,
+            canSeeExpenses: m.canSeeExpenses,
+            canSeeOthersTasks: m.canSeeOthersTasks,
+          )
+        else
+          m,
+    ];
+  }
+
+  Object? leaveError;
+  Object? roleError;
+  Object? removeError;
+  final leaveCalls = <String>[];
+  final roleCalls = <({String spaceId, String userId, SpaceRole role})>[];
+  final removeCalls = <({String spaceId, String userId})>[];
+
+  @override
+  Future<void> leaveSpace(String spaceId) async {
+    leaveCalls.add(spaceId);
+    if (leaveError != null) throw leaveError!;
+    members = members.where((m) => m.userId != 'u1').toList();
+  }
+
+  @override
+  Future<void> setRole(String spaceId, String userId, SpaceRole role) async {
+    roleCalls.add((spaceId: spaceId, userId: userId, role: role));
+    if (roleError != null) throw roleError!;
+    members = [
+      for (final m in members)
+        if (m.userId == userId)
+          SpaceMember(
+            userId: m.userId,
+            role: role,
+            displayName: m.displayName,
+            relationship: m.relationship,
+            showInRanking: m.showInRanking,
+            canSeeExpenses: m.canSeeExpenses,
+            canSeeOthersTasks: m.canSeeOthersTasks,
+          )
+        else
+          m,
+    ];
+  }
+
+  @override
+  Future<void> removeMember(String spaceId, String userId) async {
+    removeCalls.add((spaceId: spaceId, userId: userId));
+    if (removeError != null) throw removeError!;
+    members = members.where((m) => m.userId != userId).toList();
+  }
 }
 
 class FakeSpaceInvites implements SpaceInvitesRepository {
@@ -629,40 +746,66 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
   String acceptResult;
   Object? listError;
   Object? createError;
+  Object? revokeError;
   Object? acceptError;
-  Completer<void>? gate;
   final calls = <String>[];
+  final revokedTokens = <String>{};
+  int _seq = 0;
 
   @override
   Future<List<SpaceInvite>> listPending(String spaceId) async {
-    calls.add('list:$spaceId');
-    if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
-    return sortInvites(
-      pending.where((i) => i.spaceId == spaceId && i.isPending).toList(),
-    );
+    return sortInvites([
+      for (final i in pending)
+        if (i.spaceId == spaceId && i.isPending) i,
+    ]);
   }
 
   @override
-  Future<SpaceInvite> create({required String spaceId}) async {
+  Future<SpaceInvite> create({
+    required String spaceId,
+    SpaceRole role = SpaceRole.member,
+  }) async {
     calls.add('create:$spaceId');
     if (createError != null) throw createError!;
+    _seq++;
     final invite = SpaceInvite(
-      id: 'inv${pending.length + 1}',
+      id: 'inv$_seq',
       spaceId: spaceId,
-      token: 'tok-${pending.length + 1}',
-      role: SpaceRole.member,
+      token: 'tok-$_seq',
+      role: role,
       invitedBy: 'u1',
-      expiresAt: DateTime(2026, 12, 6, 12),
+      expiresAt: DateTime(2027, 1, 1),
     );
     pending.add(invite);
     return invite;
   }
 
   @override
+  Future<void> revoke({
+    required String spaceId,
+    required String inviteId,
+  }) async {
+    calls.add('revoke:$spaceId:$inviteId');
+    if (revokeError != null) throw revokeError!;
+    for (final i in pending) {
+      if (i.id == inviteId && i.spaceId == spaceId) {
+        revokedTokens.add(i.token);
+      }
+    }
+    pending = pending
+        .where((i) => !(i.id == inviteId && i.spaceId == spaceId))
+        .toList();
+  }
+
+  @override
   Future<String> accept(String token) async {
-    calls.add('accept:${token.trim()}');
+    final normalized = normalizeInviteToken(token);
+    calls.add('accept:$normalized');
     if (acceptError != null) throw acceptError!;
+    if (revokedTokens.contains(normalized)) {
+      throw StateError('Convite inválido');
+    }
     return acceptResult;
   }
 }
@@ -1106,6 +1249,82 @@ class FakeLumaStore implements LumaStore {
     if (updated == null) throw StateError('rule');
     return updated;
   }
+
+  Object? deleteRuleError;
+
+  @override
+  Future<void> deleteRule(String ruleId) async {
+    calls.add('deleteRule:$ruleId');
+    if (deleteRuleError != null) throw deleteRuleError!;
+    rules = rules.where((r) => r.id != ruleId).toList();
+  }
+}
+
+class FakePoints implements PointsRepository {
+  FakePoints([List<PointsEvent>? initial]) : events = [...?initial];
+  List<PointsEvent> events;
+  Object? listError;
+  Object? adjustError;
+  final adjustCalls =
+      <({String spaceId, String userId, int points, String note})>[];
+
+  @override
+  Future<List<PointsEvent>> listMine(String spaceId, {int limit = 50}) async {
+    if (listError != null) throw listError!;
+    return [
+      for (final e in events)
+        if (e.spaceId == spaceId) e,
+    ].take(limit).toList();
+  }
+
+  @override
+  Future<void> adjust({
+    required String spaceId,
+    required String userId,
+    required int points,
+    required String note,
+  }) async {
+    adjustCalls.add((
+      spaceId: spaceId,
+      userId: userId,
+      points: points,
+      note: note,
+    ));
+    if (adjustError != null) throw adjustError!;
+    events.insert(
+      0,
+      PointsEvent(
+        id: 'adj-${events.length + 1}',
+        spaceId: spaceId,
+        userId: userId,
+        reason: PointsReason.manualAdjust,
+        points: points,
+        note: note.trim(),
+        createdAt: DateTime(2026, 12, 24),
+      ),
+    );
+  }
+}
+
+class FakeAccount implements AccountRepository {
+  FakeAccount({this.displayName = 'Ana Silva'});
+  String displayName;
+  Object? loadError;
+  Object? saveError;
+  final saveCalls = <String>[];
+
+  @override
+  Future<String> getMyDisplayName() async {
+    if (loadError != null) throw loadError!;
+    return displayName;
+  }
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    saveCalls.add(name.trim());
+    if (saveError != null) throw saveError!;
+    displayName = name.trim();
+  }
 }
 
 Widget scoped(
@@ -1121,6 +1340,8 @@ Widget scoped(
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
   LumaStore? luma,
+  PointsRepository? points,
+  AccountRepository? account,
   DateTime Function()? clock,
 }) => ProviderScope(
   overrides: [
@@ -1143,6 +1364,8 @@ Widget scoped(
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
+    pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
+    accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     if (clock != null) clockProvider.overrideWithValue(clock),
   ],
   child: child,

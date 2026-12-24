@@ -6,12 +6,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../../features/account/account_screen.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/auth/reset_password_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/floorplan/floorplan_screen.dart';
 import '../../features/luma/luma_screen.dart';
 import '../../features/members/members_screen.dart';
+import '../../features/points/points_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
 import '../../features/shopping/shopping_screen.dart';
 import '../../features/spaces/invite_screen.dart';
@@ -23,6 +26,7 @@ class AppRoutes {
   const AppRoutes._();
   static const start = '/start';
   static const auth = '/auth';
+  static const resetPassword = '/reset-password';
   static const spaces = '/spaces';
   static const members = '/members';
   static const invite = '/invite';
@@ -33,6 +37,8 @@ class AppRoutes {
   static const dashboard = '/dashboard';
   static const luma = '/luma';
   static const privacy = '/privacy';
+  static const points = '/points';
+  static const account = '/account';
 
   /// Rotas retiradas da 1.0 (ADR-032 e ADR-033): redirecionadas para o fluxo normal.
   static const removedV1 = {'/onboarding', '/admin-panel'};
@@ -51,7 +57,11 @@ String? authRedirect({
   required bool loggedIn,
   required String location,
   Uri? uri,
+  bool isPasswordRecovery = false,
 }) {
+  if (isPasswordRecovery && location != AppRoutes.resetPassword) {
+    return AppRoutes.resetPassword;
+  }
   final resolved = inviteRouteFromUri(uri ?? Uri(path: location));
   if (resolved != null) {
     final currentPath = (uri ?? Uri(path: location)).path;
@@ -73,6 +83,7 @@ String? authRedirect({
 
 GoRouter buildRouter({
   required bool Function() isLoggedIn,
+  bool Function()? isPasswordRecovery,
   String? initial,
   Listenable? refreshListenable,
 }) => GoRouter(
@@ -82,10 +93,15 @@ GoRouter buildRouter({
     loggedIn: isLoggedIn(),
     location: state.matchedLocation,
     uri: state.uri,
+    isPasswordRecovery: isPasswordRecovery?.call() ?? false,
   ),
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
+    GoRoute(
+      path: AppRoutes.resetPassword,
+      builder: (_, _) => const ResetPasswordScreen(),
+    ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
     GoRoute(
       path: '${AppRoutes.invite}/:token',
@@ -97,10 +113,21 @@ GoRouter buildRouter({
       path: AppRoutes.floorplan,
       builder: (_, _) => const FloorplanScreen(),
     ),
-    GoRoute(path: AppRoutes.tasks, builder: (_, _) => const TasksScreen()),
+    GoRoute(
+      path: AppRoutes.tasks,
+      builder: (_, state) => TasksScreen(
+        initialFilter: tasksFilterFromQuery(
+          state.uri.queryParameters['filter'],
+        ),
+      ),
+    ),
     GoRoute(
       path: AppRoutes.shopping,
-      builder: (_, _) => const ShoppingScreen(),
+      builder: (_, state) => ShoppingScreen(
+        initialFilter: shoppingFilterFromQuery(
+          state.uri.queryParameters['filter'],
+        ),
+      ),
     ),
     GoRoute(
       path: AppRoutes.expenses,
@@ -112,6 +139,8 @@ GoRouter buildRouter({
     ),
     GoRoute(path: AppRoutes.luma, builder: (_, _) => const LumaScreen()),
     GoRoute(path: AppRoutes.privacy, builder: (_, _) => const PrivacyScreen()),
+    GoRoute(path: AppRoutes.points, builder: (_, _) => const PointsScreen()),
+    GoRoute(path: AppRoutes.account, builder: (_, _) => const AccountScreen()),
   ],
 );
 
@@ -135,6 +164,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
   return buildRouter(
     isLoggedIn: () => auth.isSignedIn,
+    isPasswordRecovery: () => auth.isPasswordRecovery,
     refreshListenable: refresh,
   );
 });

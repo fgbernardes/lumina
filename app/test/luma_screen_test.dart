@@ -251,4 +251,49 @@ void main() {
     expect(luma.calls, contains('update-rule:r1'));
     expect(find.text('Regar plantas'), findsOneWidget);
   });
+
+  testWidgets(
+    'R-29: apagar regra com confirmação, pré-visualização da próxima proposta e 3 passos no vazio',
+    (tester) async {
+      final luma = FakeLumaStore(
+        rules: [
+          TaskRule(
+            id: 'r1',
+            spaceId: 's1',
+            title: 'Regar plantas',
+            points: 10,
+            recurrence: Recurrence.daily,
+            mode: AssignmentMode.fixed,
+            fixedUserId: 'u1',
+            rotationIndex: 0,
+            active: true,
+            createdAt: DateTime(2026, 12, 1),
+          ),
+        ],
+      );
+      await _pump(tester, luma: luma);
+      await tester.tap(find.text('Regras'));
+      await tester.pumpAndSettle();
+
+      // Pré-visualização de 7 dias
+      expect(find.byKey(const Key('luma-next-preview')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('luma-next-preview')));
+      await tester.pumpAndSettle();
+      expect(find.text('Regar plantas'), findsWidgets);
+
+      // Apagar regra com confirmação
+      await tester.tap(find.byKey(const Key('luma-rule-delete-r1')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('As tarefas já criadas ficam na lista'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('luma-rule-delete-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(luma.calls, contains('deleteRule:r1'));
+      expect(find.byKey(const Key('luma-rules-empty')), findsOneWidget);
+      expect(find.textContaining('1. Cria uma regra'), findsOneWidget);
+    },
+  );
 }

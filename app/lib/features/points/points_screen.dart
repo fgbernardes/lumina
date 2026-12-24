@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors/friendly_error.dart';
+import '../../core/i18n/formatters.dart';
+import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
+import '../../data/repositories/providers.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/points_event.dart';
+
+String pointsReasonLabel(AppLocalizations t, PointsReason reason) =>
+    switch (reason) {
+      PointsReason.taskDone => t.pointsReasonTaskDone,
+      PointsReason.onTimeBonus => t.pointsReasonOnTimeBonus,
+      PointsReason.taskReopened => t.pointsReasonTaskReopened,
+      PointsReason.manualAdjust => t.pointsReasonManualAdjust,
+    };
+
+/// Ecrã «Os meus pontos»: histórico dos eventos de pontos do próprio (R-17).
+class PointsScreen extends ConsumerWidget {
+  const PointsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final spaceId = ref.watch(currentSpaceProvider);
+    void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    if (spaceId == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t.pointsTitle)),
+        body: Padding(
+          padding: const EdgeInsets.all(LuminaSpacing.lg),
+          child: LuminaEmptyState(
+            title: t.dashNoSpace,
+            actionLabel: t.dashChooseSpace,
+            onAction: toSpaces,
+          ),
+        ),
+      );
+    }
+
+    final events = ref.watch(myPointsEventsProvider(spaceId));
+    final dash = ref.watch(myDashboardProvider(spaceId));
+    return Scaffold(
+      appBar: AppBar(title: Text(t.pointsTitle)),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(myPointsEventsProvider(spaceId));
+          ref.invalidate(myDashboardProvider(spaceId));
+          await ref.read(myPointsEventsProvider(spaceId).future);
+        },
+        child: events.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(LuminaSpacing.lg),
+            children: [
+              const SizedBox(height: 64),
+              LuminaEmptyState(
+                title: friendlyErrorMessage(t, e, fallback: t.pointsLoadError),
+                actionLabel: t.retry,
+                onAction: () => ref.invalidate(myPointsEventsProvider(spaceId)),
+              ),
+            ],
+          ),
+          data: (items) {
+            final computedTotal = items.fold<int>(
+              0,
+              (acc, e) => acc + e.points,
+            );
+            final total = dash.value?.points ?? computedTotal;
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                LuminaStatTile(
+                  tileKey: const Key('points-total'),
+                  icon: Icons.star_rounded,
+                  label: t.pointsTotal,
+                  value: '$total',
+                  tone: LuminaBadgeTone.warning,
+                ),
+                const SizedBox(height: 12),
+                if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: LuminaEmptyState(
+                      key: const Key('points-empty'),
+                      title: t.pointsEmpty,
+                    ),
+                  )
+                else
+                  for (final e in items) _PointsEventTile(event: e),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PointsEventTile extends StatelessWidget {
+  const _PointsEventTile({required this.event});
+  final PointsEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final sign = event.points > 0 ? '+' : '';
+    final tone = event.points >= 0
+        ? LuminaBadgeTone.success
+        : LuminaBadgeTone.error;
+    final subtitleParts = <String>[
+      formatDay(event.createdAt),
+      if (event.note != null && event.note!.trim().isNotEmpty)
+        event.note!.trim(),
+    ];
+    return Card(
+      key: Key('points-event-${event.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(pointsReasonLabel(t, event.reason)),
+        subtitle: Text(subtitleParts.join(' · ')),
+        trailing: LuminaStatusBadge(
+          label: '$sign${event.points}',
+          icon: event.points >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
+          tone: tone,
+        ),
+      ),
+    );
+  }
+}

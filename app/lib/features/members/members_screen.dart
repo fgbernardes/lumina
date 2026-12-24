@@ -7,6 +7,7 @@ import '../../core/i18n/formatters.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../data/repositories/points_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../data/repositories/space_members_repository.dart';
@@ -24,20 +25,30 @@ class MembersScreen extends ConsumerWidget {
     String spaceId,
   ) async {
     final t = AppLocalizations.of(context);
+    final role = await showDialog<SpaceRole>(
+      context: context,
+      builder: (_) => const _CreateInviteRoleDialog(),
+    );
+    if (role == null || !context.mounted) return;
     try {
       final invite = await ref
           .read(spaceInvitesRepositoryProvider)
-          .create(spaceId: spaceId);
+          .create(spaceId: spaceId, role: role);
       ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => _InviteCreatedDialog(invite: invite),
       );
-    } catch (_) {
+    } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.membersInviteCreateError)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.membersInviteCreateError),
+          ),
+        ),
+      );
     }
   }
 
@@ -139,6 +150,15 @@ class _MembersBody extends ConsumerWidget {
                     isAdmin: isAdmin,
                   ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('members-leave-space'),
+                icon: const Icon(Icons.exit_to_app),
+                label: Text(t.membersLeaveSpace),
+                onPressed: () => _leaveSpace(context, ref, spaceId),
+              ),
             ],
           );
         },
@@ -195,10 +215,148 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
+  Future<void> _openAdjustPoints(
+    BuildContext context,
+    SpaceMember member,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          _AdjustPointsDialog(spaceId: widget.spaceId, member: member),
+    );
+    if (ok == true && context.mounted) {
+      ref.invalidate(myPointsEventsProvider(widget.spaceId));
+      ref.invalidate(myDashboardProvider(widget.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.membersAdjustSuccess)));
+    }
+  }
+
+  Future<void> _changeRole(SpaceMember member, SpaceRole nextRole) async {
+    final t = AppLocalizations.of(context);
+    final name = memberDisplayName(member, t.dashUnknownMember);
+    final promoting = nextRole == SpaceRole.admin;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(promoting ? t.membersPromoteTitle : t.membersDemoteTitle),
+        content: Text(
+          promoting ? t.membersPromoteBody(name) : t.membersDemoteBody(name),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('members-role-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(promoting ? t.membersPromote : t.membersDemote),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setRole(widget.spaceId, member.userId, nextRole);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersRoleUpdated)));
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = _isLastAdminError(e)
+            ? t.membersDemoteLastAdmin
+            : friendlyErrorMessage(t, e, fallback: t.membersRoleError);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _removeMember(SpaceMember member) async {
+    final t = AppLocalizations.of(context);
+    final name = memberDisplayName(member, t.dashUnknownMember);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.membersRemoveTitle),
+        content: Text(t.membersRemoveBody(name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('members-remove-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.membersRemove),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .removeMember(widget.spaceId, member.userId);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersRemoved)));
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = _isLastAdminError(e)
+            ? t.membersDemoteLastAdmin
+            : friendlyErrorMessage(t, e, fallback: t.membersRemoveError);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setRanking(bool show) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setMyRanking(widget.spaceId, show: show);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.membersRankingError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final member = widget.member;
+    final isSelf = member.userId == widget.myId;
     final canEdit = widget.isAdmin && member.role != SpaceRole.admin;
     return Column(
       key: Key('members-item-${member.userId}'),
@@ -214,9 +372,71 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                 : memberDisplayName(member, t.dashUnknownMember),
           ),
           subtitle: Text(
-            member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
+            member.isOwner
+                ? '${t.roleAdmin} · ${t.roleOwner}'
+                : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember),
           ),
+          trailing: widget.isAdmin
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: Key('members-adjust-points-${member.userId}'),
+                      tooltip: t.membersAdjustPoints,
+                      icon: const Icon(Icons.stars_outlined),
+                      onPressed: _busy
+                          ? null
+                          : () => _openAdjustPoints(context, member),
+                    ),
+                    if (!member.isOwner)
+                      PopupMenuButton<String>(
+                        key: Key('members-actions-${member.userId}'),
+                        tooltip: t.membersActions,
+                        enabled: !_busy,
+                        onSelected: (action) {
+                          if (action == 'promote') {
+                            _changeRole(member, SpaceRole.admin);
+                          } else if (action == 'demote') {
+                            _changeRole(member, SpaceRole.member);
+                          } else if (action == 'remove') {
+                            _removeMember(member);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (member.role == SpaceRole.member)
+                            PopupMenuItem(
+                              key: Key('members-promote-${member.userId}'),
+                              value: 'promote',
+                              child: Text(t.membersPromote),
+                            )
+                          else
+                            PopupMenuItem(
+                              key: Key('members-demote-${member.userId}'),
+                              value: 'demote',
+                              child: Text(t.membersDemote),
+                            ),
+                          if (!isSelf)
+                            PopupMenuItem(
+                              key: Key('members-remove-${member.userId}'),
+                              value: 'remove',
+                              child: Text(t.membersRemove),
+                            ),
+                        ],
+                      ),
+                  ],
+                )
+              : null,
         ),
+        if (isSelf)
+          SwitchListTile(
+            key: const Key('members-my-ranking'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersShowInRanking),
+            subtitle: Text(t.membersShowInRankingHint),
+            value: member.showInRanking,
+            onChanged: _busy ? null : _setRanking,
+          ),
         if (canEdit) ...[
           SwitchListTile(
             key: Key('members-see-expenses-${member.userId}'),
@@ -278,11 +498,24 @@ class _PendingInvites extends ConsumerWidget {
                 key: Key('members-invite-${i.id}'),
                 contentPadding: EdgeInsets.zero,
                 title: SelectableText(i.token),
-                subtitle: Text(t.membersInviteExpires(formatDay(i.expiresAt))),
-                trailing: IconButton(
-                  tooltip: t.membersInviteCopyCode,
-                  onPressed: () => copyInviteCode(context, i.token),
-                  icon: const Icon(Icons.copy),
+                subtitle: Text(
+                  '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: t.membersInviteCopyCode,
+                      onPressed: () => copyInviteCode(context, i.token),
+                      icon: const Icon(Icons.copy),
+                    ),
+                    IconButton(
+                      key: Key('members-invite-revoke-${i.id}'),
+                      tooltip: t.membersInviteRevoke,
+                      onPressed: () => _revokeInvite(context, ref, i),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -375,4 +608,291 @@ class _Message extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _AdjustPointsDialog extends ConsumerStatefulWidget {
+  const _AdjustPointsDialog({required this.spaceId, required this.member});
+  final String spaceId;
+  final SpaceMember member;
+
+  @override
+  ConsumerState<_AdjustPointsDialog> createState() =>
+      _AdjustPointsDialogState();
+}
+
+class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
+  final _form = GlobalKey<FormState>();
+  final _points = TextEditingController();
+  final _note = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _points.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int? _parsePoints(String? raw) {
+    final v = int.tryParse((raw ?? '').trim());
+    if (v == null || v == 0 || v.abs() > kMaxPointsAdjust) return null;
+    return v;
+  }
+
+  Future<void> _save() async {
+    final t = AppLocalizations.of(context);
+    if (!_form.currentState!.validate()) return;
+    final pts = _parsePoints(_points.text);
+    if (pts == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(pointsRepositoryProvider)
+          .adjust(
+            spaceId: widget.spaceId,
+            userId: widget.member.userId,
+            points: pts,
+            note: _note.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.membersAdjustError,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.membersAdjustPointsTitle),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(memberDisplayName(widget.member, t.dashUnknownMember)),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('adjust-points-value'),
+              controller: _points,
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                labelText: t.membersAdjustPointsField,
+              ),
+              validator: (v) =>
+                  _parsePoints(v) == null ? t.membersAdjustPointsInvalid : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('adjust-points-note'),
+              controller: _note,
+              maxLength: 200,
+              decoration: InputDecoration(labelText: t.membersAdjustNoteField),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? t.membersAdjustNoteRequired : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('adjust-points-save'),
+          onPressed: _busy ? null : _save,
+          child: Text(t.membersAdjustSave),
+        ),
+      ],
+    );
+  }
+}
+
+bool _isLastAdminError(Object e) {
+  final s = e.toString().toLowerCase();
+  return s.contains('pelo menos um admin') || s.contains('último admin');
+}
+
+Future<void> _leaveSpace(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+) async {
+  final t = AppLocalizations.of(context);
+  int balanceCents = 0;
+  try {
+    final dash = await ref.read(myDashboardProvider(spaceId).future);
+    balanceCents = dash.balanceCents;
+  } catch (_) {
+    // Se o painel não carregar, deixa prosseguir com a confirmação normal.
+  }
+  if (!context.mounted) return;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      title: Text(t.membersLeaveTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.membersLeaveBody),
+          if (balanceCents != 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
+              key: const Key('members-leave-balance-warning'),
+              style: TextStyle(
+                color: Theme.of(dialogCtx).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-leave-confirm'),
+          onPressed: () => Navigator.of(dialogCtx).pop(true),
+          child: Text(t.membersLeaveConfirm),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
+    await ref.read(currentSpaceProvider.notifier).select(null);
+    ref.invalidate(mySpacesProvider);
+    if (context.mounted) {
+      GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    }
+  } catch (e) {
+    if (!context.mounted) return;
+    final msg = _isLastAdminError(e)
+        ? t.membersLeaveLastAdmin
+        : friendlyErrorMessage(t, e, fallback: t.membersLeaveError);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+}
+
+Future<void> _revokeInvite(
+  BuildContext context,
+  WidgetRef ref,
+  SpaceInvite invite,
+) async {
+  final t = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t.membersInviteRevokeTitle),
+      content: Text(t.membersInviteRevokeBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-invite-revoke-confirm'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(t.membersInviteRevoke),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await ref
+        .read(spaceInvitesRepositoryProvider)
+        .revoke(spaceId: invite.spaceId, inviteId: invite.id);
+    ref.invalidate(pendingInvitesForSpaceProvider(invite.spaceId));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.membersInviteRevoked)));
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.membersInviteRevokeError),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+class _CreateInviteRoleDialog extends StatefulWidget {
+  const _CreateInviteRoleDialog();
+
+  @override
+  State<_CreateInviteRoleDialog> createState() =>
+      _CreateInviteRoleDialogState();
+}
+
+class _CreateInviteRoleDialogState extends State<_CreateInviteRoleDialog> {
+  SpaceRole _role = SpaceRole.member;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.membersInvite),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.membersInviteRoleLabel),
+          const SizedBox(height: 12),
+          SegmentedButton<SpaceRole>(
+            key: const Key('members-invite-role'),
+            segments: [
+              ButtonSegment(value: SpaceRole.member, label: Text(t.roleMember)),
+              ButtonSegment(value: SpaceRole.admin, label: Text(t.roleAdmin)),
+            ],
+            selected: {_role},
+            onSelectionChanged: (s) => setState(() => _role = s.first),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-invite-create-confirm'),
+          onPressed: () => Navigator.of(context).pop(_role),
+          child: Text(t.membersInviteCreateConfirm),
+        ),
+      ],
+    );
+  }
 }
