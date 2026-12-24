@@ -1,7 +1,7 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `1f8f66a` (24/12/2026), com as migrações `0001` a `0030`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram revistos pelo Claude e fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
+- **No `main`:** `1f8f66a` (24/12/2026), com as migrações `0001` a `0030`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
 - **Em PR:** `feat/fix-shopping-buyer` -> `main` (`0031`), com autorização do Filipe para fundir quando o CI passar. As migrações `0022` a `0031` continuam por aplicar no Lumina dev (não foi verificado no dev a 24/12; é o último estado registado).
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
