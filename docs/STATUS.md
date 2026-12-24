@@ -1,10 +1,16 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `4a766cd` (PR #16 integrado tecnicamente a 23/12/2026 com autorização do Filipe; revisão visual global da Lumina ainda em aberto, com foco na Luma e na planta simbólica), com as migrações `0001` a `0023`, Kit Visual 1.0, ADR-047 a ADR-052, R-55 v0.2 e documentação Fase 3.
-- **PRs ativos por fundir:** `feat/fix-shopping-expense-origin` -> `main` (PR #18, R-01 h, `0024`), `feat/wave1-security-core` -> `feat/fix-shopping-expense-origin` (PR #19, Onda 1, `0025` a `0027`), `feat/wave2a-core-crud` -> `feat/wave1-security-core` (PR #20, Onda 2A: R-03, R-33, R-04 a R-12 e `0028`), `feat/wave2b-members-account-flows` -> `feat/wave2a-core-crud` (PR #21, Onda 2B: B1, R-16 a R-20, R-23 a R-29 e `0029`) e `feat/wave3-quality-release-readiness` -> `feat/wave2b-members-account-flows` (PR #22, Onda 3: R-34, R-35, R-39 a R-42, R-44 a R-48, R-50 e R-51) e `feat/transfer-ownership` -> `feat/wave3-quality-release-readiness` (PR #23, R-56, `0030`). Tudo ainda por fundir em `main` e `0022`..`0030` ainda por aplicar em dev.
+- **No `main`:** `1f8f66a` (24/12/2026), com as migrações `0001` a `0030`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram revistos pelo Claude e fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
+- **Em PR:** `feat/fix-shopping-buyer` -> `main` (`0031`), com autorização do Filipe para fundir quando o CI passar. As migrações `0022` a `0031` continuam por aplicar no Lumina dev (não foi verificado no dev a 24/12; é o último estado registado).
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
-- Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md) (R-01 h em PR por fundir; próximo item independente na fila: R-01 k).
+- Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
+
+## Branch `feat/fix-shopping-buyer` (revisão do Claude de 24/12: quem comprou é sempre do servidor)
+- Branch a partir do `main` (`1f8f66a`) a 24/12/2026. Migração `0031_shopping_buyer_guard.sql`, por aplicar no Lumina dev. Sem alterações na app, que só envia `status`.
+- **Compras:** o `guard_shopping` recusa (`42501`) escrever `bought_by` ou `bought_at` num update da API, também a um admin. O `shopping_bought` preenche sempre o comprador com quem marcou e limpa os dois campos quando o item deixa de estar comprado.
+- **Convites (sem alteração):** quando um admin sai ou é despromovido, continuam a caducar todos os convites pendentes do espaço (S1, `0025`). Limitar aos do próprio foi testado e reabria a falha, porque os admins leem os tokens uns dos outros.
+- **Testes:** `0031_shopping_buyer_guard.test.sql` (13 asserções; 5 falhavam antes da `0031`). Os 31 ficheiros pgTAP passam num Postgres 16 local.
 
 ## Branch `feat/transfer-ownership` (R-56: passar a posse do espaço)
 - Branch empilhado a partir de `feat/wave3-quality-release-readiness` (`aa0745a`, PR #22) a 24/12/2026 (PR #23). Ainda por fundir em `main`; migração `0030_transfer_ownership.sql` por aplicar no Lumina dev, junto com `0022`..`0029`.
