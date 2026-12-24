@@ -532,6 +532,7 @@ class _InviteCreatedDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final httpLink = inviteHttpLink(invite.token);
     return AlertDialog(
       title: Text(t.membersInviteTitle),
       content: Column(
@@ -545,6 +546,14 @@ class _InviteCreatedDialog extends StatelessWidget {
             key: const Key('members-invite-token'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
+          if (httpLink != null) ...[
+            const SizedBox(height: 8),
+            SelectableText(
+              httpLink,
+              key: const Key('members-invite-http-link'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ],
       ),
       actions: [
