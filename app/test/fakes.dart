@@ -1211,6 +1211,7 @@ Widget scoped(
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
   LumaStore? luma,
+  PointsRepository? points,
   DateTime Function()? clock,
 }) => ProviderScope(
   overrides: [
@@ -1233,6 +1234,7 @@ Widget scoped(
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
+    pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     if (clock != null) clockProvider.overrideWithValue(clock),
   ],
   child: child,

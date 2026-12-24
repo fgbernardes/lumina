@@ -18,6 +18,7 @@ Future<void> _pump(
   WidgetTester tester, {
   FakeSpaceMembers? members,
   FakeSpaceInvites? invites,
+  FakePoints? points,
   bool signedIn = true,
   SpaceRole myRole = SpaceRole.admin,
   String? space = 's1',
@@ -46,6 +47,7 @@ Future<void> _pump(
       auth: FakeAuth(signedIn: signedIn),
       members: list,
       invites: invites ?? FakeSpaceInvites(),
+      points: points ?? FakePoints(),
     ),
   );
   if (space != null) {
@@ -183,4 +185,49 @@ void main() {
     expect(members.rankingCalls.single.show, isTrue);
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
   });
+
+  testWidgets(
+    'R-18: só admin ajusta pontos, nota obrigatória, intervalo validado e regista evento',
+    (tester) async {
+      final points = FakePoints();
+      // Membro comum não vê ação
+      await _pump(tester, myRole: SpaceRole.member, points: points);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('members-adjust-points-u2')), findsNothing);
+
+      // Admin vê e ajusta pontos
+      await _pump(tester, myRole: SpaceRole.admin, points: points);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-adjust-points-u2')));
+      await tester.pumpAndSettle();
+
+      // Intervalo inválido (0) e nota vazia
+      await tester.enterText(find.byKey(const Key('adjust-points-value')), '0');
+      await tester.tap(find.byKey(const Key('adjust-points-save')));
+      await tester.pump();
+      expect(find.textContaining('entre -10000 e 10000'), findsOneWidget);
+      expect(
+        find.text('Escreve uma nota para explicar o ajuste.'),
+        findsOneWidget,
+      );
+
+      // Valor válido e nota preenchida
+      await tester.enterText(
+        find.byKey(const Key('adjust-points-value')),
+        '25',
+      );
+      await tester.enterText(
+        find.byKey(const Key('adjust-points-note')),
+        'Limpou o terraço',
+      );
+      await tester.tap(find.byKey(const Key('adjust-points-save')));
+      await tester.pumpAndSettle();
+
+      expect(points.adjustCalls.length, 1);
+      expect(points.adjustCalls.single.userId, 'u2');
+      expect(points.adjustCalls.single.points, 25);
+      expect(points.adjustCalls.single.note, 'Limpou o terraço');
+      expect(points.events.single.reason, PointsReason.manualAdjust);
+    },
+  );
 }

@@ -7,6 +7,7 @@ import '../../core/i18n/formatters.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../data/repositories/points_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../data/repositories/space_members_repository.dart';
@@ -195,6 +196,25 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
+  Future<void> _openAdjustPoints(
+    BuildContext context,
+    SpaceMember member,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          _AdjustPointsDialog(spaceId: widget.spaceId, member: member),
+    );
+    if (ok == true && context.mounted) {
+      ref.invalidate(myPointsEventsProvider(widget.spaceId));
+      ref.invalidate(myDashboardProvider(widget.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.membersAdjustSuccess)));
+    }
+  }
+
   Future<void> _setRanking(bool show) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -242,6 +262,16 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
           subtitle: Text(
             member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
           ),
+          trailing: widget.isAdmin
+              ? IconButton(
+                  key: Key('members-adjust-points-${member.userId}'),
+                  tooltip: t.membersAdjustPoints,
+                  icon: const Icon(Icons.stars_outlined),
+                  onPressed: _busy
+                      ? null
+                      : () => _openAdjustPoints(context, member),
+                )
+              : null,
         ),
         if (isSelf)
           SwitchListTile(
@@ -411,4 +441,125 @@ class _Message extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _AdjustPointsDialog extends ConsumerStatefulWidget {
+  const _AdjustPointsDialog({required this.spaceId, required this.member});
+  final String spaceId;
+  final SpaceMember member;
+
+  @override
+  ConsumerState<_AdjustPointsDialog> createState() =>
+      _AdjustPointsDialogState();
+}
+
+class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
+  final _form = GlobalKey<FormState>();
+  final _points = TextEditingController();
+  final _note = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _points.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int? _parsePoints(String? raw) {
+    final v = int.tryParse((raw ?? '').trim());
+    if (v == null || v == 0 || v.abs() > kMaxPointsAdjust) return null;
+    return v;
+  }
+
+  Future<void> _save() async {
+    final t = AppLocalizations.of(context);
+    if (!_form.currentState!.validate()) return;
+    final pts = _parsePoints(_points.text);
+    if (pts == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(pointsRepositoryProvider)
+          .adjust(
+            spaceId: widget.spaceId,
+            userId: widget.member.userId,
+            points: pts,
+            note: _note.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.membersAdjustError,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.membersAdjustPointsTitle),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(memberDisplayName(widget.member, t.dashUnknownMember)),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('adjust-points-value'),
+              controller: _points,
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                labelText: t.membersAdjustPointsField,
+              ),
+              validator: (v) =>
+                  _parsePoints(v) == null ? t.membersAdjustPointsInvalid : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('adjust-points-note'),
+              controller: _note,
+              maxLength: 200,
+              decoration: InputDecoration(labelText: t.membersAdjustNoteField),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? t.membersAdjustNoteRequired : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('adjust-points-save'),
+          onPressed: _busy ? null : _save,
+          child: Text(t.membersAdjustSave),
+        ),
+      ],
+    );
+  }
 }
