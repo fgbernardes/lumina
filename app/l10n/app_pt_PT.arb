@@ -523,5 +523,6 @@
   "settlementsDeleteConfirmTitle": "Apagar acerto",
   "settlementsDeleteConfirmBody": "Este acerto vai ser apagado e o saldo do espaço será recalculado.",
   "settlementsDeleteConfirm": "Apagar",
-  "settlementsDeleteError": "Não deu para apagar o acerto."
+  "settlementsDeleteError": "Não deu para apagar o acerto.",
+  "navHome": "Início"
 }
