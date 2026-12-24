@@ -330,8 +330,8 @@ class _BalanceBanner extends ConsumerWidget {
                   ? Icons.arrow_upward_rounded
                   : Icons.check_circle_outline);
         final badgeText = cents > 0
-            ? 'A receber'
-            : (cents < 0 ? 'A pagar' : 'Contas certas');
+            ? t.expensesBadgeCredit
+            : (cents < 0 ? t.expensesBadgeDebt : t.expensesBadgeEven);
         return LuminaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
