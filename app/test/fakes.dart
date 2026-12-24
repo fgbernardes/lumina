@@ -31,8 +31,14 @@ import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 
 class FakeAuth implements AuthRepository {
-  FakeAuth({this.signedIn = false});
+  FakeAuth({
+    this.signedIn = false,
+    this.passwordRecovery = false,
+    this.email = 'ana@exemplo.pt',
+  });
   bool signedIn;
+  bool passwordRecovery;
+  String? email;
   AuthFailure? failWith;
   SignUpOutcome signUpOutcome = SignUpOutcome.signedIn;
   final calls = <String>[];
@@ -41,7 +47,11 @@ class FakeAuth implements AuthRepository {
   @override
   bool get isSignedIn => signedIn;
   @override
+  bool get isPasswordRecovery => passwordRecovery;
+  @override
   String? get userId => signedIn ? 'u1' : null;
+  @override
+  String? get userEmail => signedIn ? email : null;
   @override
   Stream<void> authChanges() => _ctrl.stream;
 
@@ -72,6 +82,14 @@ class FakeAuth implements AuthRepository {
   Future<void> resetPassword({required String email}) async {
     calls.add('resetPassword:$email');
     if (failWith != null) throw AuthError(failWith!);
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    calls.add('updatePassword');
+    if (failWith != null) throw AuthError(failWith!);
+    passwordRecovery = false;
+    _ctrl.add(null);
   }
 
   @override

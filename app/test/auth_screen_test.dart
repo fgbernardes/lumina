@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/features/auth/auth_screen.dart';
+import 'package:lumina/features/auth/reset_password_screen.dart';
 
 import 'fakes.dart';
 
@@ -206,5 +210,90 @@ void main() {
       AuthFailure.emailNotConfirmed,
     );
     expect(mapAuthCode(null, 'boom'), AuthFailure.unknown);
+  });
+
+  test('R-26: redirect de passwordRecovery abre /reset-password', () {
+    expect(
+      authRedirect(
+        loggedIn: true,
+        location: AppRoutes.start,
+        isPasswordRecovery: true,
+      ),
+      AppRoutes.resetPassword,
+    );
+    expect(
+      authRedirect(
+        loggedIn: true,
+        location: AppRoutes.resetPassword,
+        isPasswordRecovery: true,
+      ),
+      isNull,
+    );
+  });
+
+  testWidgets('R-26: definir nova palavra-passe valida, guarda e trata erro', (
+    tester,
+  ) async {
+    final auth = FakeAuth(signedIn: true, passwordRecovery: true);
+    final router = buildRouter(
+      isLoggedIn: () => auth.isSignedIn,
+      isPasswordRecovery: () => auth.isPasswordRecovery,
+      initial: AppRoutes.resetPassword,
+    );
+    await tester.pumpWidget(
+      scoped(
+        MaterialApp.router(
+          locale: const Locale('pt', 'PT'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          routerConfig: router,
+        ),
+        auth: auth,
+        spaces: FakeSpaces(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ResetPasswordScreen), findsOneWidget);
+
+    // Validação < 6 chars e confirmação diferente
+    await tester.enterText(find.byKey(const Key('reset-new-password')), '123');
+    await tester.enterText(
+      find.byKey(const Key('reset-confirm-password')),
+      '456',
+    );
+    await tester.tap(find.byKey(const Key('reset-save')));
+    await tester.pump();
+    expect(
+      find.text('A palavra-passe tem de ter pelo menos 6 caracteres.'),
+      findsOneWidget,
+    );
+    expect(find.text('As palavras-passe não coincidem.'), findsOneWidget);
+
+    // Erro do repositório traduzido em pt-PT
+    auth.failWith = AuthFailure.weakPassword;
+    await tester.enterText(
+      find.byKey(const Key('reset-new-password')),
+      'segredo123',
+    );
+    await tester.enterText(
+      find.byKey(const Key('reset-confirm-password')),
+      'segredo123',
+    );
+    await tester.tap(find.byKey(const Key('reset-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('demasiado fraca'), findsOneWidget);
+
+    // Sucesso guarda e sai do modo de recuperação
+    auth.failWith = null;
+    await tester.tap(find.byKey(const Key('reset-save')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, contains('updatePassword'));
+    expect(auth.isPasswordRecovery, isFalse);
   });
 }

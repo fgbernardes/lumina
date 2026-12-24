@@ -26,7 +26,9 @@ enum SignUpOutcome { signedIn, confirmEmail }
 
 abstract class AuthRepository {
   bool get isSignedIn;
+  bool get isPasswordRecovery => false;
   String? get userId;
+  String? get userEmail => null;
   Stream<void> authChanges();
   Future<void> signIn({required String email, required String password});
   Future<SignUpOutcome> signUp({
@@ -35,6 +37,7 @@ abstract class AuthRepository {
     required String displayName,
   });
   Future<void> resetPassword({required String email});
+  Future<void> updatePassword({required String password});
   Future<void> signOut();
 }
 
@@ -43,7 +46,11 @@ class UnconfiguredAuthRepository implements AuthRepository {
   @override
   bool get isSignedIn => false;
   @override
+  bool get isPasswordRecovery => false;
+  @override
   String? get userId => null;
+  @override
+  String? get userEmail => null;
   @override
   Stream<void> authChanges() => const Stream.empty();
   @override
@@ -59,21 +66,46 @@ class UnconfiguredAuthRepository implements AuthRepository {
   Future<void> resetPassword({required String email}) =>
       Future.error(const AuthError(AuthFailure.notConfigured));
   @override
+  Future<void> updatePassword({required String password}) =>
+      Future.error(const AuthError(AuthFailure.notConfigured));
+  @override
   Future<void> signOut() async {}
 }
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client);
+  SupabaseAuthRepository(this._client) {
+    _sub = _auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        _passwordRecovery = true;
+      } else if (state.event == AuthChangeEvent.signedOut) {
+        _passwordRecovery = false;
+      }
+      _changes.add(null);
+    });
+  }
+
   final SupabaseClient _client;
+  final _changes = StreamController<void>.broadcast();
+  StreamSubscription<AuthState>? _sub;
+  bool _passwordRecovery = false;
 
   GoTrueClient get _auth => _client.auth;
 
   @override
   bool get isSignedIn => _auth.currentSession != null;
   @override
+  bool get isPasswordRecovery => _passwordRecovery;
+  @override
   String? get userId => _auth.currentUser?.id;
   @override
-  Stream<void> authChanges() => _auth.onAuthStateChange.map((_) {});
+  String? get userEmail => _auth.currentUser?.email;
+  @override
+  Stream<void> authChanges() => _changes.stream;
+
+  void dispose() {
+    _sub?.cancel();
+    _changes.close();
+  }
 
   @override
   Future<void> signIn({required String email, required String password}) =>
@@ -105,7 +137,17 @@ class SupabaseAuthRepository implements AuthRepository {
   });
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> updatePassword({required String password}) => _guard(() async {
+    await _auth.updateUser(UserAttributes(password: password));
+    _passwordRecovery = false;
+    _changes.add(null);
+  });
+
+  @override
+  Future<void> signOut() async {
+    _passwordRecovery = false;
+    await _auth.signOut();
+  }
 
   Future<T> _guard<T>(Future<T> Function() body) async {
     try {

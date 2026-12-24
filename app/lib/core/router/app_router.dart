@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../features/auth/auth_screen.dart';
+import '../../features/auth/reset_password_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/floorplan/floorplan_screen.dart';
@@ -23,6 +24,7 @@ class AppRoutes {
   const AppRoutes._();
   static const start = '/start';
   static const auth = '/auth';
+  static const resetPassword = '/reset-password';
   static const spaces = '/spaces';
   static const members = '/members';
   static const invite = '/invite';
@@ -51,7 +53,11 @@ String? authRedirect({
   required bool loggedIn,
   required String location,
   Uri? uri,
+  bool isPasswordRecovery = false,
 }) {
+  if (isPasswordRecovery && location != AppRoutes.resetPassword) {
+    return AppRoutes.resetPassword;
+  }
   final resolved = inviteRouteFromUri(uri ?? Uri(path: location));
   if (resolved != null) {
     final currentPath = (uri ?? Uri(path: location)).path;
@@ -73,6 +79,7 @@ String? authRedirect({
 
 GoRouter buildRouter({
   required bool Function() isLoggedIn,
+  bool Function()? isPasswordRecovery,
   String? initial,
   Listenable? refreshListenable,
 }) => GoRouter(
@@ -82,10 +89,15 @@ GoRouter buildRouter({
     loggedIn: isLoggedIn(),
     location: state.matchedLocation,
     uri: state.uri,
+    isPasswordRecovery: isPasswordRecovery?.call() ?? false,
   ),
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
     GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
+    GoRoute(
+      path: AppRoutes.resetPassword,
+      builder: (_, _) => const ResetPasswordScreen(),
+    ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
     GoRoute(
       path: '${AppRoutes.invite}/:token',
@@ -135,6 +147,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
   return buildRouter(
     isLoggedIn: () => auth.isSignedIn,
+    isPasswordRecovery: () => auth.isPasswordRecovery,
     refreshListenable: refresh,
   );
 });
