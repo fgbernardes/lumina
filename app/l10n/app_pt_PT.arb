@@ -337,6 +337,18 @@
   "membersAdjustSave": "Aplicar ajuste",
   "membersAdjustSuccess": "Pontos ajustados.",
   "membersAdjustError": "Não deu para ajustar os pontos. Tenta outra vez.",
+  "membersLeaveSpace": "Sair do espaço",
+  "membersLeaveTitle": "Sair deste espaço?",
+  "membersLeaveBody": "Deixas de ver as tarefas, compras e despesas deste espaço.",
+  "membersLeaveBalanceWarning": "Tens um saldo pendente de {amount}. Mesmo depois de saíres, os acertos continuam disponíveis para fechar as contas.",
+  "@membersLeaveBalanceWarning": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "membersLeaveConfirm": "Sair",
+  "membersLeaveLastAdmin": "És o último administrador deste espaço. Promove outro membro antes de sair ou apaga o espaço.",
+  "membersLeaveError": "Não deu para sair do espaço. Tenta outra vez.",
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
   "inviteReady": "Aceita este convite para entrares no espaço.",

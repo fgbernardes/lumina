@@ -140,6 +140,15 @@ class _MembersBody extends ConsumerWidget {
                     isAdmin: isAdmin,
                   ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('members-leave-space'),
+                icon: const Icon(Icons.exit_to_app),
+                label: Text(t.membersLeaveSpace),
+                onPressed: () => _leaveSpace(context, ref, spaceId),
+              ),
             ],
           );
         },
@@ -561,5 +570,76 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
         ),
       ],
     );
+  }
+}
+
+bool _isLastAdminError(Object e) {
+  final s = e.toString().toLowerCase();
+  return s.contains('pelo menos um admin') || s.contains('último admin');
+}
+
+Future<void> _leaveSpace(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+) async {
+  final t = AppLocalizations.of(context);
+  int balanceCents = 0;
+  try {
+    final dash = await ref.read(myDashboardProvider(spaceId).future);
+    balanceCents = dash.balanceCents;
+  } catch (_) {
+    // Se o painel não carregar, deixa prosseguir com a confirmação normal.
+  }
+  if (!context.mounted) return;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      title: Text(t.membersLeaveTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.membersLeaveBody),
+          if (balanceCents != 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
+              key: const Key('members-leave-balance-warning'),
+              style: TextStyle(
+                color: Theme.of(dialogCtx).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-leave-confirm'),
+          onPressed: () => Navigator.of(dialogCtx).pop(true),
+          child: Text(t.membersLeaveConfirm),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
+    await ref.read(currentSpaceProvider.notifier).select(null);
+    ref.invalidate(mySpacesProvider);
+    if (context.mounted) {
+      GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
+    }
+  } catch (e) {
+    if (!context.mounted) return;
+    final msg = _isLastAdminError(e)
+        ? t.membersLeaveLastAdmin
+        : friendlyErrorMessage(t, e, fallback: t.membersLeaveError);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 }

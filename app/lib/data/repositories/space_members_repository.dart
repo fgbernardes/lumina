@@ -14,6 +14,9 @@ abstract class SpaceMembersRepository {
     bool? canSeeOthersTasks,
   });
   Future<void> setMyRanking(String spaceId, {required bool show});
+  Future<void> leaveSpace(String spaceId);
+  Future<void> setRole(String spaceId, String userId, SpaceRole role);
+  Future<void> removeMember(String spaceId, String userId);
 }
 
 class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
@@ -75,6 +78,41 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
       'set_my_ranking',
       params: setMyRankingParams(spaceId: spaceId, show: show),
     );
+  }
+
+  @override
+  Future<void> leaveSpace(String spaceId) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('Sem sessão');
+    final rows = await _client
+        .from('space_members')
+        .delete()
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> setRole(String spaceId, String userId, SpaceRole role) async {
+    final rows = await _client
+        .from('space_members')
+        .update({'role': toDbEnum(role)})
+        .eq('space_id', spaceId)
+        .eq('user_id', userId)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> removeMember(String spaceId, String userId) async {
+    final rows = await _client
+        .from('space_members')
+        .delete()
+        .eq('space_id', spaceId)
+        .eq('user_id', userId)
+        .select('user_id');
+    ensureRowUpdated(rows);
   }
 }
 

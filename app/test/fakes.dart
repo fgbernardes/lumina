@@ -664,6 +664,48 @@ class FakeSpaceMembers implements SpaceMembersRepository {
           m,
     ];
   }
+
+  Object? leaveError;
+  Object? roleError;
+  Object? removeError;
+  final leaveCalls = <String>[];
+  final roleCalls = <({String spaceId, String userId, SpaceRole role})>[];
+  final removeCalls = <({String spaceId, String userId})>[];
+
+  @override
+  Future<void> leaveSpace(String spaceId) async {
+    leaveCalls.add(spaceId);
+    if (leaveError != null) throw leaveError!;
+    members = members.where((m) => m.userId != 'u1').toList();
+  }
+
+  @override
+  Future<void> setRole(String spaceId, String userId, SpaceRole role) async {
+    roleCalls.add((spaceId: spaceId, userId: userId, role: role));
+    if (roleError != null) throw roleError!;
+    members = [
+      for (final m in members)
+        if (m.userId == userId)
+          SpaceMember(
+            userId: m.userId,
+            role: role,
+            displayName: m.displayName,
+            relationship: m.relationship,
+            showInRanking: m.showInRanking,
+            canSeeExpenses: m.canSeeExpenses,
+            canSeeOthersTasks: m.canSeeOthersTasks,
+          )
+        else
+          m,
+    ];
+  }
+
+  @override
+  Future<void> removeMember(String spaceId, String userId) async {
+    removeCalls.add((spaceId: spaceId, userId: userId));
+    if (removeError != null) throw removeError!;
+    members = members.where((m) => m.userId != userId).toList();
+  }
 }
 
 class FakeSpaceInvites implements SpaceInvitesRepository {

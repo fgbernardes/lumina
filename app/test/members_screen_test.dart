@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space_invite.dart';
@@ -228,6 +229,77 @@ void main() {
       expect(points.adjustCalls.single.points, 25);
       expect(points.adjustCalls.single.note, 'Limpou o terraço');
       expect(points.events.single.reason, PointsReason.manualAdjust);
+    },
+  );
+
+  testWidgets(
+    'R-19: sair do espaço avisa se saldo != 0 (S4), trata último admin e limpa espaço',
+    (tester) async {
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Filipe',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+      ]);
+      final rpc = FakeDashRpc()
+        ..responses['my_dashboard'] = {
+          'open_tasks': 0,
+          'due_soon': 0,
+          'overdue': 0,
+          'points': 0,
+          'balance_cents': -1250,
+          'my_shopping_needed': 0,
+        };
+      members.leaveError = Exception('O espaço precisa de pelo menos um admin');
+
+      final store = MemoryCurrentSpaceStore();
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const MembersScreen()),
+          auth: FakeAuth(signedIn: true),
+          store: store,
+          rpc: rpc,
+          members: members,
+          invites: FakeSpaceInvites(),
+        ),
+      );
+      final ctx = tester.element(find.byType(MembersScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('members-leave-space')));
+      await tester.tap(find.byKey(const Key('members-leave-space')));
+      await tester.pumpAndSettle();
+
+      // Aviso S4 visível para saldo != 0
+      expect(
+        find.byKey(const Key('members-leave-balance-warning')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('-12,50'), findsOneWidget);
+
+      // Erro de último admin devolve mensagem clara
+      await tester.tap(find.byKey(const Key('members-leave-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('último administrador'), findsOneWidget);
+
+      // Agora sem erro -> limpa espaço atual
+      members.leaveError = null;
+      await tester.tap(find.byKey(const Key('members-leave-space')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-leave-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(members.leaveCalls, ['s1', 's1']);
+      expect(ProviderScope.containerOf(ctx).read(currentSpaceProvider), isNull);
     },
   );
 }
