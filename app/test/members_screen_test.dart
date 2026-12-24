@@ -393,4 +393,190 @@ void main() {
       await expectLater(invites.accept('tok-1'), throwsStateError);
     },
   );
+
+  const ownerMembers = [
+    SpaceMember(
+      userId: 'u1',
+      role: SpaceRole.admin,
+      displayName: 'Filipe',
+      relationship: 'owner',
+    ),
+    SpaceMember(
+      userId: 'u2',
+      role: SpaceRole.member,
+      displayName: 'Ana',
+      relationship: 'tenant',
+    ),
+    SpaceMember(
+      userId: 'u3',
+      role: SpaceRole.admin,
+      displayName: 'Bruno',
+      relationship: 'other',
+    ),
+  ];
+
+  testWidgets('R-56: owner vê «Passar posse» nos outros membros e não em si', (
+    tester,
+  ) async {
+    await _pump(tester, members: FakeSpaceMembers(ownerMembers));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('members-actions-u1')), findsNothing);
+    await tester.tap(find.byKey(const Key('members-actions-u2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-transfer-u2')), findsOneWidget);
+    expect(find.text('Passar posse'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('members-actions-u3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-transfer-u3')), findsOneWidget);
+  });
+
+  testWidgets('R-56: admin que não é owner não vê «Passar posse»', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Filipe',
+          relationship: 'other',
+        ),
+        const SpaceMember(
+          userId: 'u-owner',
+          role: SpaceRole.admin,
+          displayName: 'Dono',
+          relationship: 'owner',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-actions-u2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-promote-u2')), findsOneWidget);
+    expect(find.byKey(const Key('members-transfer-u2')), findsNothing);
+    expect(find.text('Passar posse'), findsNothing);
+  });
+
+  testWidgets('R-56: membro comum não vê ações nem «Passar posse»', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      myRole: SpaceRole.member,
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Filipe',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+          relationship: 'owner',
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-actions-u2')), findsNothing);
+    expect(find.text('Passar posse'), findsNothing);
+  });
+
+  testWidgets('R-56: cancelar a confirmação não passa a posse', (tester) async {
+    final members = FakeSpaceMembers(ownerMembers);
+    await _pump(tester, members: members);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('members-actions-u2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-u2')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Passar a posse do espaço?'), findsOneWidget);
+    expect(
+      find.text(
+        'Ana passa a ser dono deste espaço e fica administrador. '
+        'Deixas de ser o dono, mas continuas administrador.',
+      ),
+      findsOneWidget,
+    );
+    final cancel = find.byKey(const Key('members-transfer-cancel'));
+    expect(tester.getSize(cancel).height, greaterThanOrEqualTo(48));
+    final confirm = find.byKey(const Key('members-transfer-confirm'));
+    expect(tester.getSize(confirm).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(members.transferCalls, isEmpty);
+    expect(find.text('Passar a posse do espaço?'), findsNothing);
+  });
+
+  testWidgets('R-56: confirmar passa a posse e atualiza a lista', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers(ownerMembers);
+    await _pump(tester, members: members);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('members-actions-u2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-u2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(members.transferCalls.single.spaceId, 's1');
+    expect(members.transferCalls.single.newOwnerUserId, 'u2');
+    expect(find.text('Posse passada.'), findsOneWidget);
+    // Ana passa a aparecer como dona e o antigo owner deixa de o ser
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('members-item-u2')),
+        matching: find.text('Admin · Dono'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('members-item-u1')),
+        matching: find.text('Admin · Dono'),
+      ),
+      findsNothing,
+    );
+    // Já não é owner: deixa de ver «Passar posse»
+    await tester.tap(find.byKey(const Key('members-actions-u3')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-transfer-u3')), findsNothing);
+  });
+
+  testWidgets('R-56: erro na passagem de posse mostra mensagem amigável', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers(ownerMembers)
+      ..transferError = Exception('SocketException: Failed host lookup');
+    await _pump(tester, members: members);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('members-actions-u3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-u3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(members.transferCalls.single.newOwnerUserId, 'u3');
+    expect(find.text('Posse passada.'), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+  });
 }

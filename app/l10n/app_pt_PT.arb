@@ -387,6 +387,18 @@
     }
   },
   "membersRemoved": "Membro removido.",
+  "membersTransfer": "Passar posse",
+  "membersTransferTitle": "Passar a posse do espaço?",
+  "membersTransferBody": "{name} passa a ser dono deste espaço e fica administrador. Deixas de ser o dono, mas continuas administrador.",
+  "@membersTransferBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "membersTransferSuccess": "Posse passada.",
+  "membersTransferError": "Não deu para passar a posse. Tenta outra vez.",
   "membersRemoveError": "Não deu para remover o membro. Tenta outra vez.",
   "membersInviteRoleLabel": "Papel do convidado",
   "membersInviteCreateConfirm": "Criar convite",

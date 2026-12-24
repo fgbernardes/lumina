@@ -737,6 +737,37 @@ class FakeSpaceMembers implements SpaceMembersRepository {
     if (removeError != null) throw removeError!;
     members = members.where((m) => m.userId != userId).toList();
   }
+
+  Object? transferError;
+  final transferCalls = <({String spaceId, String newOwnerUserId})>[];
+
+  @override
+  Future<void> transferOwnership({
+    required String spaceId,
+    required String newOwnerUserId,
+  }) async {
+    transferCalls.add((spaceId: spaceId, newOwnerUserId: newOwnerUserId));
+    if (transferError != null) throw transferError!;
+    SpaceMember copy(SpaceMember m, {SpaceRole? role, String? relationship}) =>
+        SpaceMember(
+          userId: m.userId,
+          role: role ?? m.role,
+          displayName: m.displayName,
+          relationship: relationship ?? m.relationship,
+          showInRanking: m.showInRanking,
+          canSeeExpenses: m.canSeeExpenses,
+          canSeeOthersTasks: m.canSeeOthersTasks,
+        );
+    members = [
+      for (final m in members)
+        if (m.userId == newOwnerUserId)
+          copy(m, role: SpaceRole.admin, relationship: 'owner')
+        else if (m.isOwner)
+          copy(m, relationship: 'other')
+        else
+          m,
+    ];
+  }
 }
 
 class FakeSpaceInvites implements SpaceInvitesRepository {

@@ -90,3 +90,8 @@ Checklist para o Filipe validar no painel do Supabase em **Lumina dev** e, quand
 ## 5. Nota sobre itens fora do âmbito da Fase 2
 
 Os achados **F2** (`spaces.created_by` editável por admin convidado via `UPDATE` direto na tabela `spaces`) e **F3** (teste adicional de cascata do `0019_delete_space`) pertencem ao endurecimento de tabelas/políticas RLS (`R-02`) e não às funções `SECURITY DEFINER`, pelo que ficam propositadamente fora da migração `0023` para manter este PR focado e limpo.
+
+## Atualização a 24/12/2026 (R-56, migração `0030`)
+
+- A migração `0030_transfer_ownership.sql` acrescenta `public.transfer_ownership(uuid, uuid)`, `SECURITY DEFINER` com `search_path = public`, `EXECUTE` revogado a `public` e `anon` e dado só a `authenticated`. Passam a ser 21 as funções `SECURITY DEFINER` de API/RLS executáveis por `authenticated` (eram 20 no topo da cadeia até à `0029`). O teste `0023_security_definer_hardening.test.sql` foi atualizado para 21; a migração `0023` ficou intacta.
+- `SECURITY DEFINER` é necessário porque o `guard_owner` impede qualquer escrita direta de `relationship = 'owner'`. A função verifica a sessão e que quem chama é o owner atual antes de abrir a janela `lumina.owner_handover = 'on'`, que fecha logo a seguir às duas atualizações.

@@ -17,6 +17,12 @@ abstract class SpaceMembersRepository {
   Future<void> leaveSpace(String spaceId);
   Future<void> setRole(String spaceId, String userId, SpaceRole role);
   Future<void> removeMember(String spaceId, String userId);
+
+  /// R-56: o owner atual passa a posse do espaço a outro membro atual.
+  Future<void> transferOwnership({
+    required String spaceId,
+    required String newOwnerUserId,
+  });
 }
 
 class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
@@ -119,6 +125,20 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
         .select('user_id');
     ensureRowUpdated(rows);
   }
+
+  @override
+  Future<void> transferOwnership({
+    required String spaceId,
+    required String newOwnerUserId,
+  }) async {
+    await _client.rpc(
+      'transfer_ownership',
+      params: transferOwnershipParams(
+        spaceId: spaceId,
+        newOwnerUserId: newOwnerUserId,
+      ),
+    );
+  }
 }
 
 /// Por nome de apresentação, estável.
@@ -154,6 +174,11 @@ Map<String, dynamic> setMyRankingParams({
   required String spaceId,
   required bool show,
 }) => {'p_space': spaceId, 'p_show': show};
+
+Map<String, dynamic> transferOwnershipParams({
+  required String spaceId,
+  required String newOwnerUserId,
+}) => {'p_space': spaceId, 'p_new_owner': newOwnerUserId};
 
 Map<String, dynamic> setVisibilityPayload({
   bool? canSeeExpenses,

@@ -148,6 +148,9 @@ class _MembersBody extends ConsumerWidget {
                     spaceId: spaceId,
                     myId: myId,
                     isAdmin: isAdmin,
+                    viewerIsOwner: items.any(
+                      (x) => x.userId == myId && x.isOwner,
+                    ),
                   ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
               const SizedBox(height: 24),
@@ -173,11 +176,15 @@ class _MemberTile extends ConsumerStatefulWidget {
     required this.spaceId,
     required this.myId,
     required this.isAdmin,
+    required this.viewerIsOwner,
   });
   final SpaceMember member;
   final String spaceId;
   final String? myId;
   final bool isAdmin;
+
+  /// Quem vê a lista é o owner atual do espaço (R-56).
+  final bool viewerIsOwner;
 
   @override
   ConsumerState<_MemberTile> createState() => _MemberTileState();
@@ -327,6 +334,61 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
+  Future<void> _transferOwnership(SpaceMember member) async {
+    final t = AppLocalizations.of(context);
+    final name = memberDisplayName(member, t.dashUnknownMember);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.membersTransferTitle),
+        content: Text(
+          t.membersTransferBody(name),
+          key: const Key('members-transfer-body'),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('members-transfer-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('members-transfer-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.membersTransfer),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .transferOwnership(
+            spaceId: widget.spaceId,
+            newOwnerUserId: member.userId,
+          );
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      ref.invalidate(mySpacesProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersTransferSuccess)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.membersTransferError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setRanking(bool show) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -400,6 +462,8 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                             _changeRole(member, SpaceRole.member);
                           } else if (action == 'remove') {
                             _removeMember(member);
+                          } else if (action == 'transfer') {
+                            _transferOwnership(member);
                           }
                         },
                         itemBuilder: (_) => [
@@ -414,6 +478,12 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                               key: Key('members-demote-${member.userId}'),
                               value: 'demote',
                               child: Text(t.membersDemote),
+                            ),
+                          if (widget.viewerIsOwner && !isSelf)
+                            PopupMenuItem(
+                              key: Key('members-transfer-${member.userId}'),
+                              value: 'transfer',
+                              child: Text(t.membersTransfer),
                             ),
                           if (!isSelf)
                             PopupMenuItem(
