@@ -145,6 +145,42 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('members-see-expenses-u1')), findsNothing);
     expect(find.byKey(const Key('members-see-tasks-u2')), findsNothing);
-    expect(find.byType(Switch), findsNothing);
+    expect(find.byKey(const Key('members-see-expenses-u2')), findsNothing);
+    expect(find.byKey(const Key('members-see-tasks-u1')), findsNothing);
+    expect(find.byKey(const Key('members-my-ranking')), findsOneWidget);
+  });
+
+  testWidgets('R-16: próprio membro ativa e desativa aparecer no ranking', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.member,
+        displayName: 'Ana',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Bruno',
+      ),
+    ]);
+    await _pump(tester, members: members);
+
+    final toggle = find.byKey(const Key('members-my-ranking'));
+    expect(toggle, findsOneWidget);
+    expect(
+      find.text('Só quem aceita aparece no ranking do painel do espaço.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(members.rankingCalls.length, 1);
+    expect(members.rankingCalls.single.spaceId, 's1');
+    expect(members.rankingCalls.single.show, isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
   });
 }

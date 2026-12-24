@@ -13,6 +13,7 @@ abstract class SpaceMembersRepository {
     bool? canSeeExpenses,
     bool? canSeeOthersTasks,
   });
+  Future<void> setMyRanking(String spaceId, {required bool show});
 }
 
 class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
@@ -23,7 +24,9 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
   Future<List<SpaceMember>> listForSpace(String spaceId) async {
     final rows = await _client
         .from('space_members')
-        .select('user_id, role, can_see_expenses, can_see_others_tasks')
+        .select(
+          'user_id, role, relationship, show_in_ranking, can_see_expenses, can_see_others_tasks',
+        )
         .eq('space_id', spaceId);
     final ids = [for (final row in rows) row['user_id'] as String];
     final names = <String, String>{};
@@ -65,6 +68,14 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
         .select('user_id');
     ensureRowUpdated(rows);
   }
+
+  @override
+  Future<void> setMyRanking(String spaceId, {required bool show}) async {
+    await _client.rpc(
+      'set_my_ranking',
+      params: setMyRankingParams(spaceId: spaceId, show: show),
+    );
+  }
 }
 
 /// Por nome de apresentação, estável.
@@ -90,9 +101,16 @@ SpaceMember spaceMemberFromRow(
   userId: row['user_id'] as String,
   role: fromDbEnum(SpaceRole.values, row['role'] as String),
   displayName: displayName,
+  relationship: (row['relationship'] as String?) ?? 'resident',
+  showInRanking: row['show_in_ranking'] == true,
   canSeeExpenses: _flag(row['can_see_expenses']),
   canSeeOthersTasks: _flag(row['can_see_others_tasks']),
 );
+
+Map<String, dynamic> setMyRankingParams({
+  required String spaceId,
+  required bool show,
+}) => {'p_space': spaceId, 'p_show': show};
 
 Map<String, dynamic> setVisibilityPayload({
   bool? canSeeExpenses,

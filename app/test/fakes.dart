@@ -638,6 +638,30 @@ class FakeSpaceMembers implements SpaceMembersRepository {
           m,
     ];
   }
+
+  Object? rankingError;
+  final rankingCalls = <({String spaceId, bool show})>[];
+
+  @override
+  Future<void> setMyRanking(String spaceId, {required bool show}) async {
+    rankingCalls.add((spaceId: spaceId, show: show));
+    if (rankingError != null) throw rankingError!;
+    members = [
+      for (final m in members)
+        if (m.userId == 'u1')
+          SpaceMember(
+            userId: m.userId,
+            role: m.role,
+            displayName: m.displayName,
+            relationship: m.relationship,
+            showInRanking: show,
+            canSeeExpenses: m.canSeeExpenses,
+            canSeeOthersTasks: m.canSeeOthersTasks,
+          )
+        else
+          m,
+    ];
+  }
 }
 
 class FakeSpaceInvites implements SpaceInvitesRepository {

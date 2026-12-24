@@ -195,10 +195,36 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
+  Future<void> _setRanking(bool show) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await ref
+          .read(spaceMembersRepositoryProvider)
+          .setMyRanking(widget.spaceId, show: show);
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.membersRankingError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final member = widget.member;
+    final isSelf = member.userId == widget.myId;
     final canEdit = widget.isAdmin && member.role != SpaceRole.admin;
     return Column(
       key: Key('members-item-${member.userId}'),
@@ -217,6 +243,16 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
             member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember,
           ),
         ),
+        if (isSelf)
+          SwitchListTile(
+            key: const Key('members-my-ranking'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(t.membersShowInRanking),
+            subtitle: Text(t.membersShowInRankingHint),
+            value: member.showInRanking,
+            onChanged: _busy ? null : _setRanking,
+          ),
         if (canEdit) ...[
           SwitchListTile(
             key: Key('members-see-expenses-${member.userId}'),
