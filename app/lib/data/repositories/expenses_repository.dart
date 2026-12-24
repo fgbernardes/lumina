@@ -37,6 +37,9 @@ class SupabaseExpenseStore implements ExpenseStore {
   SupabaseExpenseStore(this._client);
   final SupabaseClient _client;
 
+  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  static const int defaultListLimit = 200;
+
   static const _columns =
       'id, space_id, title, amount_cents, currency, paid_by, split, '
       'spent_at, shopping_item_id, task_id, created_by, created_at';
@@ -52,7 +55,8 @@ class SupabaseExpenseStore implements ExpenseStore {
         .select(_columns)
         .eq('space_id', spaceId)
         .order('spent_at', ascending: false)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(defaultListLimit);
     return sortExpenses([for (final row in rows) expenseFromRow(row)]);
   }
 
@@ -91,7 +95,8 @@ class SupabaseExpenseStore implements ExpenseStore {
         .from('settlements')
         .select(_settlementColumns)
         .eq('space_id', spaceId)
-        .order('settled_at', ascending: false);
+        .order('settled_at', ascending: false)
+        .limit(defaultListLimit);
     return sortSettlements([for (final row in rows) settlementFromRow(row)]);
   }
 

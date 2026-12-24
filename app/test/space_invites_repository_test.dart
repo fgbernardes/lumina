@@ -85,4 +85,55 @@ void main() {
       expect(isInviteTokenValid('javascript://invite/abc123'), isFalse);
     },
   );
+
+  group('R-48: convites por link http (WEB_BASE_URL)', () {
+    test('normalizeWebBaseUrl aceita https e http localhost e normaliza barra final', () {
+      expect(
+        normalizeWebBaseUrl('https://lumina.indole.pt/'),
+        'https://lumina.indole.pt',
+      );
+      expect(
+        normalizeWebBaseUrl('https://example.github.io/lumina///'),
+        'https://example.github.io/lumina',
+      );
+      expect(
+        normalizeWebBaseUrl('http://localhost:8080/'),
+        'http://localhost:8080',
+      );
+      expect(
+        normalizeWebBaseUrl('http://127.0.0.1:3000'),
+        'http://127.0.0.1:3000',
+      );
+    });
+
+    test(
+      'normalizeWebBaseUrl rejeita vazio, http público e esquemas inválidos',
+      () {
+        expect(normalizeWebBaseUrl(''), isNull);
+        expect(normalizeWebBaseUrl('   '), isNull);
+        expect(normalizeWebBaseUrl('http://lumina.indole.pt'), isNull);
+        expect(normalizeWebBaseUrl('javascript:alert(1)'), isNull);
+        expect(normalizeWebBaseUrl('not-a-url'), isNull);
+      },
+    );
+
+    test('inviteHttpLink e inviteShareLink geram URL compatível com normalizeInviteToken', () {
+      const token = 'abcd1234efgh5678';
+      final httpLink = inviteHttpLink(
+        token,
+        baseUrl: 'https://lumina.indole.pt/',
+      );
+      expect(httpLink, 'https://lumina.indole.pt/invite/$token');
+      expect(normalizeInviteToken(httpLink!), token);
+      expect(
+        inviteShareLink(token, baseUrl: 'https://lumina.indole.pt/'),
+        httpLink,
+      );
+      // Sem WEB_BASE_URL mantém esquema da app
+      expect(
+        inviteShareLink(token, baseUrl: ''),
+        'com.culturagratis.lumina://invite/$token',
+      );
+    });
+  });
 }

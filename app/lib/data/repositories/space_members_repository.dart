@@ -23,6 +23,9 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
   SupabaseSpaceMembersRepository(this._client);
   final SupabaseClient _client;
 
+  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  static const int defaultListLimit = 100;
+
   @override
   Future<List<SpaceMember>> listForSpace(String spaceId) async {
     final rows = await _client
@@ -30,7 +33,9 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
         .select(
           'user_id, role, relationship, show_in_ranking, can_see_expenses, can_see_others_tasks',
         )
-        .eq('space_id', spaceId);
+        .eq('space_id', spaceId)
+        .order('role')
+        .limit(defaultListLimit);
     final ids = [for (final row in rows) row['user_id'] as String];
     final names = <String, String>{};
     if (ids.isNotEmpty) {

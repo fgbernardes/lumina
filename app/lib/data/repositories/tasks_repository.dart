@@ -48,6 +48,9 @@ class SupabaseTasksRepository implements TasksRepository {
   SupabaseTasksRepository(this._client);
   final SupabaseClient _client;
 
+  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  static const int defaultListLimit = 200;
+
   static const _columns =
       'id, space_id, title, status, points, created_at, completed_at, '
       'zone_id, due_at, executed_by, verified_at, created_by, assignee_id, '
@@ -58,7 +61,9 @@ class SupabaseTasksRepository implements TasksRepository {
     final rows = await _client
         .from('tasks')
         .select(_columns)
-        .eq('space_id', spaceId);
+        .eq('space_id', spaceId)
+        .order('created_at', ascending: false)
+        .limit(defaultListLimit);
     return sortTasks([for (final row in rows) taskFromRow(row)]);
   }
 

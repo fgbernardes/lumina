@@ -99,6 +99,7 @@ class ExpensesScreen extends ConsumerWidget {
       ),
       body: _ExpensesBody(
         spaceId: spaceId,
+        onCreate: () => _create(context, ref, spaceId),
         onSettle: () => _settle(context, ref, spaceId),
       ),
     );
@@ -106,8 +107,13 @@ class ExpensesScreen extends ConsumerWidget {
 }
 
 class _ExpensesBody extends ConsumerWidget {
-  const _ExpensesBody({required this.spaceId, required this.onSettle});
+  const _ExpensesBody({
+    required this.spaceId,
+    required this.onCreate,
+    required this.onSettle,
+  });
   final String spaceId;
+  final VoidCallback onCreate;
   final VoidCallback onSettle;
 
   @override
@@ -226,50 +232,81 @@ class _ExpensesBody extends ConsumerWidget {
             _Message(
               text: t.expensesLoadError,
               action: t.retry,
-              onAction: () => ref.invalidate(expensesForSpaceProvider(spaceId)),
+              onAction: () {
+                ref.invalidate(expensesForSpaceProvider(spaceId));
+                ref.invalidate(settlementsForSpaceProvider(spaceId));
+                ref.invalidate(myBalanceProvider(spaceId));
+              },
             ),
           ],
         ),
         data: (items) {
-          return ListView(
+          return CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
-            children: [
-              _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
+                ),
+              ),
               if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: LuminaEmptyState(
-                    icon: Icons.payments_outlined,
-                    title: t.expensesEmpty,
-                    key: const Key('expenses-empty'),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: LuminaEmptyState(
+                      icon: Icons.payments_outlined,
+                      title: t.expensesEmpty,
+                      actionKey: const Key('expenses-empty-create'),
+                      actionIcon: Icons.add,
+                      actionLabel: t.expensesCreate,
+                      onAction: onCreate,
+                      key: const Key('expenses-empty'),
+                    ),
                   ),
                 )
               else
-                for (final e in items)
-                  _ExpenseTile(
-                    expense: e,
-                    paidByName: names[e.paidBy] ?? t.dashUnknownMember,
-                    onDelete:
-                        canDeleteExpense(
-                          expense: e,
-                          userId: myId,
-                          isAdmin: isAdmin,
-                        )
-                        ? () => confirmDeleteExpense(e)
-                        : null,
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final e = items[index];
+                      return _ExpenseTile(
+                        expense: e,
+                        paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                        onDelete:
+                            canDeleteExpense(
+                              expense: e,
+                              userId: myId,
+                              isAdmin: isAdmin,
+                            )
+                            ? () => confirmDeleteExpense(e)
+                            : null,
+                      );
+                    },
                   ),
-              _SettlementsSection(
-                spaceId: spaceId,
-                value: settlements,
-                names: names,
-                isAdmin: isAdmin,
-                onDeleteSettlement: confirmDeleteSettlement,
-              ),
-              const SizedBox(height: 8),
-              const LuminaLumaBanner(
-                message:
-                    'Regista o acerto quando receberes ou pagares o dinheiro.',
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SettlementsSection(
+                        spaceId: spaceId,
+                        value: settlements,
+                        names: names,
+                        isAdmin: isAdmin,
+                        onDeleteSettlement: confirmDeleteSettlement,
+                      ),
+                      const SizedBox(height: 8),
+                      const LuminaLumaBanner(
+                        message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           );
@@ -316,8 +353,8 @@ class _BalanceBanner extends ConsumerWidget {
                   ? Icons.arrow_upward_rounded
                   : Icons.check_circle_outline);
         final badgeText = cents > 0
-            ? 'A receber'
-            : (cents < 0 ? 'A pagar' : 'Contas certas');
+            ? t.expensesBadgeCredit
+            : (cents < 0 ? t.expensesBadgeDebt : t.expensesBadgeEven);
         return LuminaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

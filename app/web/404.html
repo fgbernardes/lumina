@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumina</title>
+  <script>
+    // Fallback SPA para alojamentos estáticos sem regras de reescrita (ex.: GitHub Pages).
+    (function () {
+      var target = window.location.pathname + window.location.search + window.location.hash;
+      sessionStorage.setItem('lumina_spa_redirect', target);
+      window.location.replace('/');
+    })();
+  </script>
+</head>
+<body>
+  <noscript>A redirecionar para a Lumina...</noscript>
+</body>
+</html>

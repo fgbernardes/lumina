@@ -81,8 +81,38 @@ Map<String, dynamic> createInvitePayload({
   SpaceRole role = SpaceRole.member,
 }) => {'space_id': spaceId, 'invited_by': invitedBy, 'role': toDbEnum(role)};
 
-/// Ligação para partilhar o código (a app ainda pede para o colar em Espaços).
-String inviteShareLink(String token) =>
+/// URL base Web opcional passada por `--dart-define=WEB_BASE_URL=...` (R-48).
+const String kWebBaseUrl = String.fromEnvironment('WEB_BASE_URL');
+
+/// Valida e normaliza a URL base Web para convites http(s) (R-48).
+/// Aceita apenas `https://` ou `http://localhost` / `http://127.0.0.1`,
+/// removendo barras finais redundantes.
+String? normalizeWebBaseUrl(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+  final scheme = uri.scheme.toLowerCase();
+  final host = uri.host.toLowerCase();
+  final isLocal = host == 'localhost' || host == '127.0.0.1';
+  if (scheme != 'https' && !(scheme == 'http' && isLocal)) return null;
+  final cleaned = trimmed.replaceFirst(RegExp(r'/+$'), '');
+  return cleaned;
+}
+
+/// Constrói a ligação Web `https://<host>/invite/<código>` quando [baseUrl]
+/// está configurado e é válido; caso contrário devolve null (R-48).
+String? inviteHttpLink(String token, {String baseUrl = kWebBaseUrl}) {
+  final base = normalizeWebBaseUrl(baseUrl);
+  final cleanToken = normalizeInviteToken(token);
+  if (base == null || cleanToken.isEmpty) return null;
+  return '$base/invite/${Uri.encodeComponent(cleanToken)}';
+}
+
+/// Ligação para partilhar o código: usa `WEB_BASE_URL` quando definido (R-48),
+/// ou o esquema da app por omissão.
+String inviteShareLink(String token, {String baseUrl = kWebBaseUrl}) =>
+    inviteHttpLink(token, baseUrl: baseUrl) ??
     '$kAppId://invite/${Uri.encodeComponent(token)}';
 
 /// Converte `com.culturagratis.lumina://invite/codigo` (ou o path

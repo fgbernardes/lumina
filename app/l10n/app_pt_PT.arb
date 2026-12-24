@@ -343,7 +343,9 @@
   "membersLeaveBalanceWarning": "Tens um saldo pendente de {amount}. Mesmo depois de saíres, os acertos continuam disponíveis para fechar as contas.",
   "@membersLeaveBalanceWarning": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "membersLeaveConfirm": "Sair",
@@ -356,7 +358,9 @@
   "membersPromoteBody": "{name} vai poder gerir membros, convites e regras deste espaço.",
   "@membersPromoteBody": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "membersDemote": "Passar a membro",
@@ -364,7 +368,9 @@
   "membersDemoteBody": "{name} deixa de ser administrador deste espaço.",
   "@membersDemoteBody": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "membersDemoteLastAdmin": "O espaço precisa de pelo menos um administrador.",
@@ -375,7 +381,9 @@
   "membersRemoveBody": "{name} deixa de ter acesso a este espaço.",
   "@membersRemoveBody": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "membersRemoved": "Membro removido.",
@@ -399,7 +407,9 @@
   "spaceDeleteBody": "Esta ação apaga o espaço, tarefas, compras, despesas e regras. Para confirmar, escreve o nome exato do espaço: {name}",
   "@spaceDeleteBody": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "spaceDeleteConfirmField": "Nome do espaço",
@@ -647,5 +657,19 @@
   "settlementsDeleteConfirmBody": "Este acerto vai ser apagado e o saldo do espaço será recalculado.",
   "settlementsDeleteConfirm": "Apagar",
   "settlementsDeleteError": "Não deu para apagar o acerto.",
-  "navHome": "Início"
+  "navHome": "Início",
+  "expensesBadgeCredit": "A receber",
+  "expensesBadgeDebt": "A pagar",
+  "expensesBadgeEven": "Contas certas",
+  "floorplanViewList": "Ver em lista acessível",
+  "floorplanViewGrid": "Ver planta visual",
+  "floorplanZoneOk": "Em dia",
+  "floorplanZonePending": "{count, plural, one {1 tarefa por fazer} other {{count} tarefas por fazer}}",
+  "@floorplanZonePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
