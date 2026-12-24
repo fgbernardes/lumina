@@ -10,7 +10,9 @@ import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/shopping_repository.dart';
 import '../../domain/models/enums.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/shopping_item.dart';
+import '../../domain/models/space_member.dart';
 
 /// Lista de compras do espaço atual: criar com nome e marcar como comprado.
 class ShoppingScreen extends ConsumerWidget {
@@ -88,23 +90,90 @@ class _ShoppingList extends ConsumerStatefulWidget {
 class _ShoppingListState extends ConsumerState<_ShoppingList> {
   final _busy = <String>{};
 
-  Future<void> _buy(ShoppingItem item) async {
+  void _invalidateAll() {
+    ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
+    ref.invalidate(myDashboardProvider(widget.spaceId));
+    ref.invalidate(spaceDashboardProvider(widget.spaceId));
+  }
+
+  Future<void> _runItemAction(
+    ShoppingItem item,
+    Future<void> Function() action,
+    String fallbackError,
+  ) async {
     if (!_busy.add(item.id)) return;
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
-      await ref.read(shoppingRepositoryProvider).markBought(item.id);
-      ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
-      ref.invalidate(myDashboardProvider(widget.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.spaceId));
-    } catch (_) {
+      await action();
+      _invalidateAll();
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.shoppingBuyError)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyErrorMessage(t, e, fallback: fallbackError)),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy.remove(item.id));
     }
+  }
+
+  Future<void> _buy(ShoppingItem item) => _runItemAction(
+    item,
+    () => ref.read(shoppingRepositoryProvider).markBought(item.id),
+    AppLocalizations.of(context).shoppingBuyError,
+  );
+
+  Future<void> _editQuantity(ShoppingItem item) async {
+    final t = AppLocalizations.of(context);
+    final nextQty = await showDialog<num>(
+      context: context,
+      builder: (_) => _EditQuantityDialog(initialQuantity: item.quantity),
+    );
+    if (nextQty == null || !mounted) return;
+    await _runItemAction(
+      item,
+      () => ref
+          .read(shoppingRepositoryProvider)
+          .updateQuantity(item.id, quantity: nextQty),
+      t.shoppingQuantityError,
+    );
+  }
+
+  Future<void> _cancelItem(ShoppingItem item) => _runItemAction(
+    item,
+    () => ref.read(shoppingRepositoryProvider).cancelItem(item.id),
+    AppLocalizations.of(context).shoppingCancelError,
+  );
+
+  Future<void> _deleteItem(ShoppingItem item) async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.shoppingDeleteConfirmTitle),
+        content: Text(t.shoppingDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('shopping-delete-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.shoppingDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _runItemAction(
+      item,
+      () => ref.read(shoppingRepositoryProvider).deleteItem(item.id),
+      t.shoppingDeleteError,
+    );
   }
 
   @override
@@ -217,10 +286,66 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
   Widget _tile(ShoppingItem item, {required _TileKind kind}) {
     final t = AppLocalizations.of(context);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
+    final isAdmin = members.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    final canManage = canManageShoppingItem(
+      item: item,
+      userId: myId,
+      isAdmin: isAdmin,
+    );
+    final qtyLabel = shoppingQuantityLabel(item.quantity, item.unit);
     final fromTask = item.sourceTaskTitle != null
         ? t.shoppingFromTask(item.sourceTaskTitle!)
         : (item.sourceTaskId != null ? t.shoppingFromTaskUnknown : null);
-    final subtitle = fromTask == null ? null : Text(fromTask);
+    final subParts = [?qtyLabel, ?fromTask];
+    final subtitle = subParts.isEmpty ? null : Text(subParts.join(' · '));
+    final busy = _busy.contains(item.id);
+
+    Widget? menu = !canManage
+        ? null
+        : PopupMenuButton<String>(
+            key: Key('shopping-menu-${item.id}'),
+            enabled: !busy,
+            onSelected: (action) {
+              switch (action) {
+                case 'qty':
+                  _editQuantity(item);
+                case 'cancel':
+                  _cancelItem(item);
+                case 'delete':
+                  _deleteItem(item);
+              }
+            },
+            itemBuilder: (_) => [
+              if (kind == _TileKind.needed) ...[
+                PopupMenuItem(
+                  key: Key('shopping-edit-qty-${item.id}'),
+                  value: 'qty',
+                  child: Text(t.shoppingEditQuantity),
+                ),
+                PopupMenuItem(
+                  key: Key('shopping-cancel-${item.id}'),
+                  value: 'cancel',
+                  child: Text(t.shoppingCancelItem),
+                ),
+              ],
+              PopupMenuItem(
+                key: Key('shopping-delete-${item.id}'),
+                value: 'delete',
+                child: Text(t.shoppingDeleteItem),
+              ),
+            ],
+          );
+
+    Widget buildTrailing(Widget badge) => menu == null
+        ? badge
+        : Row(mainAxisSize: MainAxisSize.min, children: [badge, menu]);
+
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
         padding: EdgeInsets.zero,
@@ -228,15 +353,16 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           key: Key('shopping-tile-${item.id}'),
           title: Text(item.name),
           subtitle: subtitle,
-          trailing: const LuminaStatusBadge(
-            label: 'Cancelado',
-            icon: Icons.block,
-            tone: LuminaBadgeTone.neutral,
+          trailing: buildTrailing(
+            const LuminaStatusBadge(
+              label: 'Cancelado',
+              icon: Icons.block,
+              tone: LuminaBadgeTone.neutral,
+            ),
           ),
         ),
       );
     }
-    final busy = _busy.contains(item.id);
     final isBought = kind == _TileKind.bought;
     return LuminaCard(
       padding: EdgeInsets.zero,
@@ -258,12 +384,14 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               : null,
         ),
         subtitle: subtitle,
-        trailing: LuminaStatusBadge(
-          label: isBought ? 'Comprado' : 'Falta',
-          icon: isBought
-              ? Icons.check_circle_outline
-              : Icons.shopping_cart_outlined,
-          tone: isBought ? LuminaBadgeTone.success : LuminaBadgeTone.info,
+        trailing: buildTrailing(
+          LuminaStatusBadge(
+            label: isBought ? 'Comprado' : 'Falta',
+            icon: isBought
+                ? Icons.check_circle_outline
+                : Icons.shopping_cart_outlined,
+            tone: isBought ? LuminaBadgeTone.success : LuminaBadgeTone.info,
+          ),
         ),
       ),
     );
@@ -385,6 +513,72 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditQuantityDialog extends StatefulWidget {
+  const _EditQuantityDialog({required this.initialQuantity});
+  final num initialQuantity;
+
+  @override
+  State<_EditQuantityDialog> createState() => _EditQuantityDialogState();
+}
+
+class _EditQuantityDialogState extends State<_EditQuantityDialog> {
+  late final TextEditingController _ctrl;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuantity;
+    _ctrl = TextEditingController(
+      text: q == q.roundToDouble()
+          ? '${q.toInt()}'
+          : q.toString().replaceAll('.', ','),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(t.shoppingEditQuantity),
+      content: TextField(
+        key: const Key('shopping-qty-input'),
+        controller: _ctrl,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: t.shoppingQuantityLabel,
+          errorText: _err,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('shopping-qty-save'),
+          onPressed: () {
+            final parsed = parseShoppingQuantity(_ctrl.text);
+            if (parsed == null) {
+              setState(() => _err = t.shoppingQuantityInvalid);
+              return;
+            }
+            Navigator.of(context).pop(parsed);
+          },
+          child: Text(t.shoppingSave),
+        ),
+      ],
     );
   }
 }

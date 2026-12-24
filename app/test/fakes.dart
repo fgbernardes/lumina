@@ -384,6 +384,54 @@ class FakeShopping implements ShoppingRepository {
   }
 
   @override
+  Future<void> updateQuantity(String itemId, {required num quantity}) async {
+    calls.add('qty:$itemId:$quantity');
+    final i = items.indexWhere((x) => x.id == itemId);
+    if (i < 0) return;
+    final cur = items[i];
+    items[i] = ShoppingItem(
+      id: cur.id,
+      spaceId: cur.spaceId,
+      name: cur.name,
+      status: cur.status,
+      createdAt: cur.createdAt,
+      quantity: quantity,
+      unit: cur.unit,
+      sourceTaskId: cur.sourceTaskId,
+      sourceTaskTitle: cur.sourceTaskTitle,
+      boughtAt: cur.boughtAt,
+      addedBy: cur.addedBy,
+    );
+  }
+
+  @override
+  Future<void> cancelItem(String itemId) async {
+    calls.add('cancel:$itemId');
+    final i = items.indexWhere((x) => x.id == itemId);
+    if (i < 0) return;
+    final cur = items[i];
+    items[i] = ShoppingItem(
+      id: cur.id,
+      spaceId: cur.spaceId,
+      name: cur.name,
+      status: ShoppingStatus.cancelled,
+      createdAt: cur.createdAt,
+      quantity: cur.quantity,
+      unit: cur.unit,
+      sourceTaskId: cur.sourceTaskId,
+      sourceTaskTitle: cur.sourceTaskTitle,
+      boughtAt: null,
+      addedBy: cur.addedBy,
+    );
+  }
+
+  @override
+  Future<void> deleteItem(String itemId) async {
+    calls.add('delete:$itemId');
+    items.removeWhere((x) => x.id == itemId);
+  }
+
+  @override
   Future<void> markBought(String itemId) async {
     calls.add('bought:$itemId');
     if (buyError != null) throw buyError!;

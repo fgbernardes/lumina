@@ -13,6 +13,7 @@ class ShoppingItem {
     this.sourceTaskId,
     this.sourceTaskTitle,
     this.boughtAt,
+    this.addedBy,
   });
 
   final String id;
@@ -25,4 +26,16 @@ class ShoppingItem {
   final String? sourceTaskId;
   final String? sourceTaskTitle;
   final DateTime? boughtAt;
+  final String? addedBy;
+}
+
+/// Gerir artigo (editar quantidade, cancelar, apagar): admin ou quem adicionou (R-10).
+bool canManageShoppingItem({
+  required ShoppingItem item,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == item.addedBy;
 }

@@ -501,5 +501,17 @@
   "tasksDeleteConfirmTitle": "Apagar tarefa",
   "tasksDeleteConfirmBody": "Esta tarefa e os seus materiais vão ser apagados de forma permanente.",
   "tasksDeleteConfirm": "Apagar",
-  "tasksDeleteError": "Não deu para apagar a tarefa."
+  "tasksDeleteError": "Não deu para apagar a tarefa.",
+  "shoppingEditQuantity": "Editar quantidade",
+  "shoppingQuantityLabel": "Quantidade (1 a 999)",
+  "shoppingQuantityInvalid": "A quantidade tem de estar entre 1 e 999.",
+  "shoppingQuantityError": "Não deu para atualizar a quantidade.",
+  "shoppingCancelItem": "Cancelar artigo",
+  "shoppingCancelError": "Não deu para cancelar o artigo.",
+  "shoppingDeleteItem": "Apagar artigo",
+  "shoppingDeleteConfirmTitle": "Apagar artigo",
+  "shoppingDeleteConfirmBody": "Este artigo vai ser apagado da lista de compras.",
+  "shoppingDeleteConfirm": "Apagar",
+  "shoppingDeleteError": "Não deu para apagar o artigo.",
+  "shoppingSave": "Guardar"
 }
