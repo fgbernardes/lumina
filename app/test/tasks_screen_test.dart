@@ -771,4 +771,71 @@ void main() {
       expect(find.text('Execução: Membro'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'R-09: apagar tarefa com confirmação remove da lista e materiais; erro tratado',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task('t1', 'Limpar sótão', TaskStatus.todo, createdBy: 'u1'),
+      ]);
+      await tasks.addSupply(taskId: 't1', spaceId: 's1', name: 'Sacos');
+
+      // Primeiro, simular erro ao apagar
+      tasks.deleteError = const PostgrestException(
+        message: 'denied',
+        code: '42501',
+      );
+      await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Não tens permissão para fazer esta ação.'),
+        findsOneWidget,
+      );
+      expect(tasks.tasks, hasLength(1));
+
+      // Agora sem erro -> apaga e volta à lista
+      tasks.deleteError = null;
+      await tester.tap(find.byKey(const Key('task-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('delete:t1'));
+      expect(tasks.tasks, isEmpty);
+      expect(tasks.supplies, isEmpty);
+
+      // Membro que não criou não vê o botão apagar
+      await tester.pumpWidget(const SizedBox.shrink());
+      final other = FakeTasks([
+        _task(
+          't2',
+          'Outra',
+          TaskStatus.todo,
+          createdBy: 'u2',
+          assigneeId: 'u1',
+        ),
+      ]);
+      await _pump(
+        tester,
+        other,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-delete')), findsNothing);
+    },
+  );
 }

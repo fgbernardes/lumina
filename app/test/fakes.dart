@@ -125,6 +125,7 @@ const garagem = SpaceSummary(
 
 class FakeTasks implements TasksRepository {
   Object? updateError;
+  Object? deleteError;
   FakeTasks([List<Task>? initial]) : tasks = [...?initial];
   List<Task> tasks;
   Object? listError;
@@ -244,6 +245,14 @@ class FakeTasks implements TasksRepository {
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(verifiedAt: DateTime.utc(2026, 11, 7));
+  }
+
+  @override
+  Future<void> deleteTask(String taskId) async {
+    calls.add('delete:$taskId');
+    if (deleteError != null) throw deleteError!;
+    tasks.removeWhere((t) => t.id == taskId);
+    supplies.removeWhere((s) => s.taskId == taskId);
   }
 
   @override

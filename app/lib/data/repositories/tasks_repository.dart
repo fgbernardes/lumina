@@ -31,6 +31,7 @@ abstract class TasksRepository {
   Future<void> markDone(String taskId);
   Future<void> reopen(String taskId);
   Future<void> cancelTask(String taskId);
+  Future<void> deleteTask(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
   Future<List<TaskSupply>> listSupplies(String taskId);
@@ -153,6 +154,16 @@ class SupabaseTasksRepository implements TasksRepository {
     final rows = await _client
         .from('tasks')
         .update(cancelTaskPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> deleteTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .delete()
         .eq('id', taskId)
         .select('id');
     ensureRowUpdated(rows);

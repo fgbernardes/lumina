@@ -132,3 +132,14 @@ bool canReopenTask({
   if (userId == null) return false;
   return userId == task.createdBy || userId == task.assigneeId;
 }
+
+/// Apagar tarefa: só admin ou quem a criou (R-09).
+bool canDeleteTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == task.createdBy;
+}

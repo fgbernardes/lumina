@@ -43,8 +43,16 @@ class TaskDetailScreen extends ConsumerWidget {
       (m) => m.userId == myId && m.role == SpaceRole.admin,
     );
     final canEdit = canEditTask(task: shown, userId: myId, isAdmin: isAdmin);
+    final canDelete = canDeleteTask(
+      task: shown,
+      userId: myId,
+      isAdmin: isAdmin,
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(shown.title)),
+      appBar: AppBar(
+        title: Text(shown.title),
+        actions: [if (canDelete) _DeleteTaskButton(task: shown)],
+      ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               key: const Key('supply-create'),
@@ -839,6 +847,75 @@ class _TaskCpeSection extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DeleteTaskButton extends ConsumerStatefulWidget {
+  const _DeleteTaskButton({required this.task});
+  final Task task;
+
+  @override
+  ConsumerState<_DeleteTaskButton> createState() => _DeleteTaskButtonState();
+}
+
+class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
+  bool _busy = false;
+
+  Future<void> _confirmDelete() async {
+    if (_busy) return;
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tasksDeleteConfirmTitle),
+        content: Text(t.tasksDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('task-delete-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.tasksDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(tasksRepositoryProvider).deleteTask(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(suppliesForTaskProvider(widget.task.id));
+      ref.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksDeleteError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return IconButton(
+      key: const Key('task-delete'),
+      tooltip: t.tasksDelete,
+      icon: const Icon(Icons.delete_outline),
+      onPressed: _busy ? null : _confirmDelete,
     );
   }
 }

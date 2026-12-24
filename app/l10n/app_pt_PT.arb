@@ -496,5 +496,10 @@
   "tasksCpePlanned": "Planeamento",
   "tasksCpeExecuted": "Execução",
   "tasksCpeUnset": "Por definir",
-  "tasksCpePending": "Por executar"
+  "tasksCpePending": "Por executar",
+  "tasksDelete": "Apagar tarefa",
+  "tasksDeleteConfirmTitle": "Apagar tarefa",
+  "tasksDeleteConfirmBody": "Esta tarefa e os seus materiais vão ser apagados de forma permanente.",
+  "tasksDeleteConfirm": "Apagar",
+  "tasksDeleteError": "Não deu para apagar a tarefa."
 }
