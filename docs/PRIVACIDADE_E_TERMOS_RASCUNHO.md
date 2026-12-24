@@ -49,7 +49,7 @@ Verificado diretamente nas migrações `0020_delete_account.sql` e `0022_delete_
 
 ## 7. Prazos de conservação e backups
 - **Dados da conta ativa:** conservados enquanto mantiveres a conta aberta ou até solicitares a sua eliminação.
-- **Exportação de dados:** prevista na área «Os teus dados» antes da eliminação da conta.
+- **Exportação de dados:** já disponível na área «Os teus dados» através da RPC `export_my_data` (exporta em JSON apenas os dados do próprio utilizador e permite copiar o conteúdo). Continua por concluir na app o ecrã dedicado para apagar a conta (R-25, embora a RPC `delete_my_account` já exista na base de dados).
 - **Backups e logs de infraestrutura:** [pendente de confirmação no painel do projeto Supabase antes do lançamento; não é assumido nenhum prazo arbitrário como 7 dias para o plano gratuito].
 
 ## 8. Atualização de dados na aplicação (sem tempo real na 1.0)
