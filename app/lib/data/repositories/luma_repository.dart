@@ -485,14 +485,12 @@ List<LumaPreviewItem> previewNextProposal(
     final ordered = rule.membersInOrder;
     var rot = rule.rotationIndex;
     for (var offset = 0; offset < days; offset++) {
-      final day = base.add(Duration(days: offset));
+      final day = DateTime(base.year, base.month, base.day + offset);
       final matches = switch (rule.recurrence) {
         Recurrence.daily => true,
-        Recurrence.weekly =>
-          rule.weekday == null
-              ? day.weekday == DateTime.monday
-              : (day.weekday % 7) == rule.weekday,
-        Recurrence.monthly => day.day == base.day,
+        // Como em luma_propose (0028): 1 é segunda, 7 é domingo.
+        Recurrence.weekly => day.weekday == (rule.weekday ?? DateTime.monday),
+        Recurrence.monthly => day.day == 1,
       };
       if (!matches) continue;
       String? assignee;

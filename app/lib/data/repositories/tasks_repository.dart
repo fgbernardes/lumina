@@ -4,6 +4,7 @@ import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
+import 'paged_rows.dart';
 
 /// Tarefas do espaço: tabela `tasks` (0003) mais as RPCs que já existiam.
 abstract class TasksRepository {
@@ -44,11 +45,28 @@ abstract class TasksRepository {
   Future<void> setSupplyMissing(String supplyId, {required bool isMissing});
 }
 
+/// Tarefas que nunca podem faltar na lista: por fazer, em curso e concluídas
+/// à espera de confirmação.
+bool isPendingTask({required String status, required bool verified}) =>
+    switch (status) {
+      'todo' || 'in_progress' => true,
+      'done' => !verified,
+      _ => false,
+    };
+
+/// O critério de [isPendingTask] na sintaxe do PostgREST.
+const pendingTasksFilter =
+    'status.in.(todo,in_progress),and(status.eq.done,verified_at.is.null)';
+
+/// O resto: concluídas já confirmadas e canceladas.
+const historyTasksFilter =
+    'status.eq.cancelled,and(status.eq.done,verified_at.not.is.null)';
+
 class SupabaseTasksRepository implements TasksRepository {
   SupabaseTasksRepository(this._client);
   final SupabaseClient _client;
 
-  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  /// Tamanho de cada página das pendentes e teto do histórico (R-44).
   static const int defaultListLimit = 200;
 
   static const _columns =
@@ -58,13 +76,29 @@ class SupabaseTasksRepository implements TasksRepository {
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
-    final rows = await _client
-        .from('tasks')
-        .select(_columns)
-        .eq('space_id', spaceId)
-        .order('created_at', ascending: false)
-        .limit(defaultListLimit);
-    return sortTasks([for (final row in rows) taskFromRow(row)]);
+    final results = await Future.wait([
+      // Pendentes: todas, em páginas, porque o servidor também limita as linhas.
+      fetchAllById(defaultListLimit, (afterId) {
+        var query = _client
+            .from('tasks')
+            .select(_columns)
+            .eq('space_id', spaceId)
+            .or(pendingTasksFilter);
+        if (afterId != null) query = query.gt('id', afterId);
+        return query.order('id', ascending: true).limit(defaultListLimit);
+      }),
+      // Histórico: só as mais recentes.
+      _client
+          .from('tasks')
+          .select(_columns)
+          .eq('space_id', spaceId)
+          .or(historyTasksFilter)
+          .order('created_at', ascending: false)
+          .limit(defaultListLimit),
+    ]);
+    return sortTasks([
+      for (final row in mergeRowsById(results)) taskFromRow(row),
+    ]);
   }
 
   @override
