@@ -40,13 +40,27 @@ void main() {
     expect(parseEurosToCents('abc'), isNull);
     expect(parseEurosToCents('-3,00'), isNull);
     expect(parseEurosToCents('12,501'), isNull);
+    // V1: teto de 100000000 cêntimos (1 000 000 EUR)
+    expect(parseEurosToCents('1000000'), 100000000);
+    expect(parseEurosToCents('1 000 000,00'), 100000000);
+    expect(parseEurosToCents('1000000,01'), isNull);
+    expect(parseEurosToCents('99999999999999999999'), isNull);
   });
 
-  test('parseShareWeight e datas ISO locais', () {
+  test('parseShareWeight (S6) e datas ISO locais', () {
     expect(parseShareWeight('1'), 1);
     expect(parseShareWeight('1,5'), 1.5);
+    expect(parseShareWeight('1,25'), 1.25);
     expect(parseShareWeight('2.25'), 2.25);
+    expect(parseShareWeight('0,01'), 0.01);
+    expect(parseShareWeight('999999,99'), 999999.99);
     expect(parseShareWeight('0'), isNull);
+    expect(parseShareWeight('0,00'), isNull);
+    expect(parseShareWeight('0.001'), isNull);
+    expect(parseShareWeight('1,005'), isNull);
+    expect(parseShareWeight('1000000'), isNull);
+    expect(parseShareWeight('NaN'), isNull);
+    expect(parseShareWeight('Infinity'), isNull);
     expect(parseShareWeight('-1'), isNull);
     expect(parseShareWeight(''), isNull);
     final d = parseIsoDate('2026-11-03');
