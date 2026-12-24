@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/shopping_item.dart';
 
@@ -8,6 +9,9 @@ abstract class ShoppingRepository {
   Future<List<ShoppingItem>> listForSpace(String spaceId);
   Future<ShoppingItem> create({required String spaceId, required String name});
   Future<void> markBought(String itemId);
+  Future<void> updateQuantity(String itemId, {required num quantity});
+  Future<void> cancelItem(String itemId);
+  Future<void> deleteItem(String itemId);
 }
 
 class SupabaseShoppingRepository implements ShoppingRepository {
@@ -15,7 +19,7 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   final SupabaseClient _client;
 
   static const _columns =
-      'id, space_id, name, quantity, unit, status, source_task_id, bought_at, created_at, tasks!source_task_id(title)';
+      'id, space_id, name, quantity, unit, status, source_task_id, bought_at, added_by, created_at, tasks!source_task_id(title)';
 
   @override
   Future<List<ShoppingItem>> listForSpace(String spaceId) async {
@@ -46,10 +50,44 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   }
 
   @override
-  Future<void> markBought(String itemId) => _client
-      .from('shopping_items')
-      .update(markBoughtPayload())
-      .eq('id', itemId);
+  Future<void> markBought(String itemId) async {
+    final rows = await _client
+        .from('shopping_items')
+        .update(markBoughtPayload())
+        .eq('id', itemId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> updateQuantity(String itemId, {required num quantity}) async {
+    final rows = await _client
+        .from('shopping_items')
+        .update(updateShoppingQuantityPayload(quantity))
+        .eq('id', itemId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> cancelItem(String itemId) async {
+    final rows = await _client
+        .from('shopping_items')
+        .update(cancelShoppingPayload())
+        .eq('id', itemId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> deleteItem(String itemId) async {
+    final rows = await _client
+        .from('shopping_items')
+        .delete()
+        .eq('id', itemId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Nome aceite pela check da tabela (1 a 80 depois do trim).
@@ -76,6 +114,7 @@ ShoppingItem shoppingFromRow(Map<String, dynamic> row) => ShoppingItem(
   boughtAt: row['bought_at'] == null
       ? null
       : DateTime.parse(row['bought_at'] as String),
+  addedBy: row['added_by'] as String?,
 );
 
 /// Por comprar (`needed`, `created_at` asc), comprados (`bought_at` desc,
@@ -112,6 +151,31 @@ Map<String, dynamic> createShoppingPayload({
 }) => {'space_id': spaceId, 'name': name.trim(), 'added_by': ?addedBy};
 
 Map<String, dynamic> markBoughtPayload() => {'status': 'bought'};
+
+/// Quantidade entre 1 e 999 (R-10). Aceita inteiro ou decimal com vírgula/ponto.
+num? parseShoppingQuantity(String raw) {
+  final s = raw.trim().replaceAll(',', '.');
+  if (s.isEmpty || !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(s)) return null;
+  final n = num.tryParse(s);
+  if (n == null || !n.isFinite || n < 1 || n > 999) return null;
+  return n == n.roundToDouble() ? n.toInt() : n;
+}
+
+/// Subtítulo de quantidade e unidade quando não é 1 sem unidade (decisão 22 / R-10).
+String? shoppingQuantityLabel(num quantity, String? unit) {
+  final u = unit?.trim() ?? '';
+  if (quantity == 1 && u.isEmpty) return null;
+  final qStr = quantity == quantity.roundToDouble()
+      ? '${quantity.toInt()}'
+      : quantity.toString().replaceAll('.', ',');
+  return u.isEmpty ? qStr : '$qStr $u';
+}
+
+Map<String, dynamic> updateShoppingQuantityPayload(num quantity) => {
+  'quantity': quantity,
+};
+
+Map<String, dynamic> cancelShoppingPayload() => {'status': 'cancelled'};
 
 /// Título da tarefa embutido no select (`tasks!source_task_id(title)`).
 String? taskTitleFromEmbed(Object? value) {

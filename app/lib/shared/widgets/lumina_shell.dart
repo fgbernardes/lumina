@@ -48,11 +48,11 @@ class LuminaScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final items = [
-      const _NavItem(
+      _NavItem(
         route: AppRoutes.dashboard,
         icon: Icons.wb_sunny_outlined,
         selectedIcon: Icons.wb_sunny,
-        label: 'Início',
+        label: t.navHome,
       ),
       _NavItem(
         route: AppRoutes.tasks,

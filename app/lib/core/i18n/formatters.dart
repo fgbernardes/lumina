@@ -141,11 +141,15 @@ String taskDetailsLine(
   AppLocalizations t,
   Task task, {
   String? zoneName,
+  String? assigneeName,
   DateTime? now,
 }) {
   final parts = <String>[];
   if (zoneName != null && zoneName.isNotEmpty) {
     parts.add(zoneLabel(t, zoneName));
+  }
+  if (assigneeName != null && assigneeName.isNotEmpty) {
+    parts.add(assigneeName);
   }
   if (task.dueAt != null) {
     final day = formatDay(task.dueAt!);

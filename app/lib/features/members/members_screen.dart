@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/formatters.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../data/repositories/providers.dart';
@@ -146,7 +147,7 @@ class _MembersBody extends ConsumerWidget {
   }
 }
 
-class _MemberTile extends ConsumerWidget {
+class _MemberTile extends ConsumerStatefulWidget {
   const _MemberTile({
     required this.member,
     required this.spaceId,
@@ -158,35 +159,47 @@ class _MemberTile extends ConsumerWidget {
   final String? myId;
   final bool isAdmin;
 
-  Future<void> _set(
-    BuildContext context,
-    WidgetRef ref, {
-    bool? expenses,
-    bool? tasks,
-  }) async {
+  @override
+  ConsumerState<_MemberTile> createState() => _MemberTileState();
+}
+
+class _MemberTileState extends ConsumerState<_MemberTile> {
+  bool _busy = false;
+
+  Future<void> _set({bool? expenses, bool? tasks}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
       await ref
           .read(spaceMembersRepositoryProvider)
           .setVisibility(
-            spaceId,
-            member.userId,
-            canSeeExpenses: expenses ?? member.canSeeExpenses,
-            canSeeOthersTasks: tasks ?? member.canSeeOthersTasks,
+            widget.spaceId,
+            widget.member.userId,
+            canSeeExpenses: expenses,
+            canSeeOthersTasks: tasks,
           );
-      ref.invalidate(spaceMembersForSpaceProvider(spaceId));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.membersVisibilityError)));
+      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.membersVisibilityError),
+            ),
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final canEdit = isAdmin && member.role != SpaceRole.admin;
+    final member = widget.member;
+    final canEdit = widget.isAdmin && member.role != SpaceRole.admin;
     return Column(
       key: Key('members-item-${member.userId}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,7 +207,7 @@ class _MemberTile extends ConsumerWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            member.userId == myId
+            member.userId == widget.myId
                 ? t.dashMemberYou(
                     memberDisplayName(member, t.dashUnknownMember),
                   )
@@ -211,7 +224,7 @@ class _MemberTile extends ConsumerWidget {
             dense: true,
             title: Text(t.membersSeeExpenses),
             value: member.canSeeExpenses,
-            onChanged: (v) => _set(context, ref, expenses: v),
+            onChanged: _busy ? null : (v) => _set(expenses: v),
           ),
           SwitchListTile(
             key: Key('members-see-tasks-${member.userId}'),
@@ -219,7 +232,7 @@ class _MemberTile extends ConsumerWidget {
             dense: true,
             title: Text(t.membersSeeOthersTasks),
             value: member.canSeeOthersTasks,
-            onChanged: (v) => _set(context, ref, tasks: v),
+            onChanged: _busy ? null : (v) => _set(tasks: v),
           ),
         ],
       ],

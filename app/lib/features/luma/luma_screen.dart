@@ -114,13 +114,13 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
   @override
   void initState() {
     super.initState();
-    final today = DateTime.now();
+    final today = ref.read(clockProvider)();
     _start = DateTime(today.year, today.month, today.day);
     _end = _start.add(const Duration(days: 6));
   }
 
   Future<void> _pick({required bool start}) async {
-    final now = DateTime.now();
+    final now = ref.read(clockProvider)();
     final initial = start ? _start : _end;
     final picked = await showDatePicker(
       context: context,

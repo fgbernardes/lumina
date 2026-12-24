@@ -1,3 +1,5 @@
+import 'package:lumina/domain/models/settlement.dart';
+import 'package:lumina/domain/models/expense.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
@@ -100,5 +102,75 @@ void main() {
     expect(s.toUser, 'u1');
     expect(s.amountCents, 2250);
     expect(s.settledAt, DateTime(2026, 11, 4, 12));
+  });
+
+  test('R-11 (W2 / decisão 31): canDeleteExpense e canDeleteSettlement', () {
+    final ownPaid = Expense(
+      id: 'e1',
+      spaceId: 's1',
+      title: 'Luz',
+      amountCents: 1000,
+      currency: 'EUR',
+      paidBy: 'u1',
+      split: SplitMethod.equal,
+      spentAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    final createdNotPaid = Expense(
+      id: 'e2',
+      spaceId: 's1',
+      title: 'Água',
+      amountCents: 1000,
+      currency: 'EUR',
+      paidBy: 'u2',
+      split: SplitMethod.equal,
+      spentAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    final paidNotCreated = Expense(
+      id: 'e3',
+      spaceId: 's1',
+      title: 'Gás',
+      amountCents: 1000,
+      currency: 'EUR',
+      paidBy: 'u1',
+      split: SplitMethod.equal,
+      spentAt: DateTime(2026, 12, 1),
+      createdBy: 'u2',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    expect(
+      canDeleteExpense(expense: ownPaid, userId: 'u1', isAdmin: false),
+      isTrue,
+    );
+    expect(
+      canDeleteExpense(expense: createdNotPaid, userId: 'u1', isAdmin: false),
+      isFalse,
+    );
+    expect(
+      canDeleteExpense(expense: paidNotCreated, userId: 'u1', isAdmin: false),
+      isFalse,
+    );
+    expect(
+      canDeleteExpense(expense: createdNotPaid, userId: 'u3', isAdmin: true),
+      isTrue,
+    );
+
+    final settlement = Settlement(
+      id: 'st1',
+      spaceId: 's1',
+      fromUser: 'u1',
+      toUser: 'u2',
+      amountCents: 500,
+      settledAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+    );
+    expect(
+      canDeleteSettlement(settlement: settlement, isAdmin: false),
+      isFalse,
+    );
+    expect(canDeleteSettlement(settlement: settlement, isAdmin: true), isTrue);
   });
 }

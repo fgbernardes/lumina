@@ -19,3 +19,9 @@ class Settlement {
   final DateTime settledAt;
   final String createdBy;
 }
+
+/// Apagar acerto: só admin (W2 / decisão 31 / migração 0024).
+bool canDeleteSettlement({
+  required Settlement settlement,
+  required bool isAdmin,
+}) => isAdmin;

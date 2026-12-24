@@ -12,7 +12,10 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
+import '../../core/errors/friendly_error.dart';
+import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
+import '../../domain/models/space_member.dart';
 import 'task_detail_screen.dart';
 
 /// Lista do espaço atual: criar com título e passar de `todo` a `done`.
@@ -217,6 +220,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
   }
 
   Widget _tile(Task task, {required _TileKind kind}) {
+    final t = AppLocalizations.of(context);
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
         padding: EdgeInsets.zero,
@@ -224,8 +228,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
           key: Key('task-tile-${task.id}'),
           title: Text(task.title),
           subtitle: _subtitle(task),
-          trailing: const LuminaStatusBadge(
-            label: 'Cancelada',
+          trailing: LuminaStatusBadge(
+            label: t.tasksStatusCancelled,
             icon: Icons.block,
             tone: LuminaBadgeTone.neutral,
           ),
@@ -257,7 +261,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
         ),
         subtitle: _subtitle(task),
         trailing: LuminaStatusBadge(
-          label: isDone ? 'Feita' : (inProgress ? 'Em curso' : 'Pendente'),
+          label: isDone
+              ? t.tasksStatusDone
+              : (inProgress ? t.tasksStatusInProgress : t.tasksStatusTodo),
           icon: isDone
               ? Icons.check_circle_outline
               : (inProgress ? Icons.timelapse : Icons.radio_button_unchecked),
@@ -273,6 +279,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
   Widget? _subtitle(Task task) {
     final t = AppLocalizations.of(context);
     final zones = ref.watch(zonesForSpaceProvider(widget.spaceId)).value ?? [];
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
     String? name;
     if (task.zoneId != null) {
       for (final z in zones) {
@@ -282,7 +291,22 @@ class _TaskListState extends ConsumerState<_TaskList> {
         }
       }
     }
-    final line = taskDetailsLine(t, task, zoneName: name);
+    String? assigneeName;
+    if (task.assigneeId != null) {
+      for (final m in members) {
+        if (m.userId == task.assigneeId) {
+          assigneeName = memberDisplayName(m, t.dashUnknownMember);
+          break;
+        }
+      }
+    }
+    final line = taskDetailsLine(
+      t,
+      task,
+      zoneName: name,
+      assigneeName: assigneeName,
+      now: ref.watch(clockProvider)(),
+    );
     if (line.isEmpty) return null;
     return Text(line, key: Key('task-meta-${task.id}'));
   }
@@ -327,20 +351,28 @@ class _CreateTaskDialog extends ConsumerStatefulWidget {
 class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
+  final _points = TextEditingController(text: '10');
   bool _busy = false;
   String? _error;
   String? _zoneId;
   DateTime? _dueAt;
+  String? _assigneeId;
 
   @override
   void dispose() {
     _title.dispose();
+    _points.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(bool isAdmin) async {
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
+    final parsedPoints = isAdmin ? parseTaskPoints(_points.text) : null;
+    if (isAdmin && parsedPoints == null) {
+      setState(() => _error = t.tasksPointsInvalid);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -353,13 +385,15 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
             title: _title.text,
             zoneId: _zoneId,
             dueAt: _dueAt == null ? null : taskDueOn(_dueAt!),
+            assigneeId: isAdmin ? _assigneeId : null,
+            points: parsedPoints,
           );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.tasksCreateError;
+          _error = friendlyErrorMessage(t, e, fallback: t.tasksCreateError);
         });
       }
     }
@@ -368,6 +402,13 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
+    final isAdmin = members.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
@@ -396,6 +437,43 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
                   onZoneId: (v) => setState(() => _zoneId = v),
                   onDueAt: (v) => setState(() => _dueAt = v),
                 ),
+                if (isAdmin && members.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    key: const Key('task-assignee'),
+                    // ignore: deprecated_member_use
+                    value: _assigneeId,
+                    decoration: InputDecoration(labelText: t.tasksAssignee),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t.tasksNoAssignee),
+                      ),
+                      for (final m in members)
+                        DropdownMenuItem<String?>(
+                          value: m.userId,
+                          child: Text(
+                            memberDisplayName(m, t.dashUnknownMember),
+                          ),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _assigneeId = v),
+                  ),
+                ],
+                if (isAdmin) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('task-points-input'),
+                    controller: _points,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: t.tasksPointsLabel),
+                    validator: (v) => parseTaskPoints(v ?? '') != null
+                        ? null
+                        : t.tasksPointsInvalid,
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -417,7 +495,7 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
           ),
           FilledButton(
             key: const Key('task-create-submit'),
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy ? null : () => _submit(isAdmin),
             child: Text(t.create),
           ),
         ],

@@ -283,4 +283,33 @@ void main() {
     expect(find.byKey(const Key('dash-privacy')), findsOneWidget);
     expect(find.byTooltip('Os teus dados'), findsOneWidget);
   });
+
+  testWidgets(
+    'R-12: navegação principal a 360 dp sem overflow, <= 3 ações na barra e todas as rotas acessíveis',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final rpc = FakeDashRpc()
+        ..responses['my_dashboard'] = myJson
+        ..responses['space_dashboard'] = spaceJson;
+      await _pump(tester, rpc);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('lumina-nav-bar')), findsOneWidget);
+      expect(find.byKey(const Key('dash-refresh')), findsOneWidget);
+      expect(find.byKey(const Key('dash-more-menu')), findsOneWidget);
+      expect(find.byKey(const Key('dash-members')), findsNothing);
+      expect(find.byKey(const Key('dash-floorplan')), findsNothing);
+      expect(find.byKey(const Key('dash-privacy')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('dash-more-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Planta'), findsOneWidget);
+      expect(find.text('Membros'), findsOneWidget);
+      expect(find.text('Os teus dados'), findsOneWidget);
+      expect(find.text('Escolher espaço'), findsOneWidget);
+    },
+  );
 }

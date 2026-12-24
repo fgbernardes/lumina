@@ -111,4 +111,30 @@ void main() {
     );
     expect(taskTitleFromEmbed(null), isNull);
   });
+
+  test('R-10: parseShoppingQuantity, shoppingQuantityLabel (decisão 22) e payloads respeitam 0024', () {
+    expect(parseShoppingQuantity('1'), 1);
+    expect(parseShoppingQuantity('999'), 999);
+    expect(parseShoppingQuantity('2,5'), 2.5);
+    expect(parseShoppingQuantity('0'), isNull);
+    expect(parseShoppingQuantity('-1'), isNull);
+    expect(parseShoppingQuantity('1000'), isNull);
+    expect(parseShoppingQuantity('abc'), isNull);
+
+    expect(shoppingQuantityLabel(1, null), isNull);
+    expect(shoppingQuantityLabel(1, ''), isNull);
+    expect(shoppingQuantityLabel(2, null), '2');
+    expect(shoppingQuantityLabel(1, 'L'), '1 L');
+    expect(shoppingQuantityLabel(1.5, 'kg'), '1,5 kg');
+
+    final qtyPayload = updateShoppingQuantityPayload(3);
+    expect(qtyPayload, {'quantity': 3});
+    expect(qtyPayload.containsKey('added_by'), isFalse);
+    expect(qtyPayload.containsKey('space_id'), isFalse);
+    expect(qtyPayload.containsKey('source_task_id'), isFalse);
+
+    final cancelPayload = cancelShoppingPayload();
+    expect(cancelPayload, {'status': 'cancelled'});
+    expect(cancelPayload.containsKey('added_by'), isFalse);
+  });
 }

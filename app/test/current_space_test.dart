@@ -97,4 +97,17 @@ void main() {
     expect(store.values, isEmpty);
     expect(auth.calls, ['signOut']);
   });
+
+  test(
+    'S15: restore limpa state anterior quando não há espaço gravado',
+    () async {
+      final store = MemoryCurrentSpaceStore();
+      final c = _container(FakeAuth(signedIn: true), FakeSpaces([casa]), store);
+      addTearDown(c.dispose);
+      await c.read(currentSpaceProvider.notifier).select('s1');
+      await store.clear('u1');
+      expect(await c.read(currentSpaceProvider.notifier).restore(), isNull);
+      expect(c.read(currentSpaceProvider), isNull);
+    },
+  );
 }

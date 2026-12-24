@@ -87,6 +87,7 @@ class FakeSpaces implements MySpacesRepository {
   List<SpaceSummary> spaces;
   Object? listError;
   Object? createError;
+  Object? updateError;
   Completer<void>? gate;
   int listCalls = 0;
 
@@ -123,6 +124,8 @@ const garagem = SpaceSummary(
 );
 
 class FakeTasks implements TasksRepository {
+  Object? updateError;
+  Object? deleteError;
   FakeTasks([List<Task>? initial]) : tasks = [...?initial];
   List<Task> tasks;
   Object? listError;
@@ -147,10 +150,14 @@ class FakeTasks implements TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
+    int? points,
   }) async {
     calls.add('create:$spaceId:${title.trim()}');
     if (zoneId != null) calls.add('create-zone:$zoneId');
     if (dueAt != null) calls.add('create-due');
+    if (assigneeId != null) calls.add('create-assignee:$assigneeId');
+    if (points != null) calls.add('create-points:$points');
     if (createError != null) throw createError!;
     final task = Task(
       id: 't${tasks.length + 1}',
@@ -160,6 +167,8 @@ class FakeTasks implements TasksRepository {
       createdAt: DateTime.utc(2026, 11, 6, tasks.length),
       zoneId: zoneId,
       dueAt: dueAt,
+      assigneeId: assigneeId,
+      points: points ?? 0,
     );
     tasks.add(task);
     return task;
@@ -170,18 +179,50 @@ class FakeTasks implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
+    int? points,
+    bool updateZone = true,
+    bool updateDue = true,
+    bool updateAssignee = false,
+    bool updatePoints = false,
   }) async {
-    calls.add(
-      'update:$taskId:${zoneId ?? ''}:${dueAt == null ? '' : dueAt.toIso8601String()}',
-    );
+    if (updateError != null) throw updateError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
+    final nextZone = updateZone ? zoneId : (i >= 0 ? tasks[i].zoneId : null);
+    final nextDue = updateDue ? dueAt : (i >= 0 ? tasks[i].dueAt : null);
+    final nextAssignee = updateAssignee
+        ? assigneeId
+        : (i >= 0 ? tasks[i].assigneeId : null);
+    final nextPoints = updatePoints && points != null
+        ? points
+        : (i >= 0 ? tasks[i].points : 10);
+    calls.add(
+      'update:$taskId:${nextZone ?? ''}:${nextDue == null ? '' : nextDue.toIso8601String()}',
+    );
+    if (updateAssignee) {
+      calls.add('update-assignee:$taskId:${assigneeId ?? ''}');
+    }
+    if (updatePoints && points != null) {
+      calls.add('update-points:$taskId:$points');
+    }
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
-      zoneId: zoneId,
-      dueAt: dueAt,
-      clearZone: zoneId == null,
-      clearDue: dueAt == null,
+      zoneId: nextZone,
+      dueAt: nextDue,
+      assigneeId: nextAssignee,
+      points: nextPoints,
+      clearZone: updateZone && zoneId == null,
+      clearDue: updateDue && dueAt == null,
+      clearAssignee: updateAssignee && assigneeId == null,
     );
+  }
+
+  @override
+  Future<void> startTask(String taskId) async {
+    calls.add('start:$taskId');
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(status: TaskStatus.inProgress);
   }
 
   @override
@@ -204,6 +245,27 @@ class FakeTasks implements TasksRepository {
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(verifiedAt: DateTime.utc(2026, 11, 7));
+  }
+
+  @override
+  Future<void> deleteTask(String taskId) async {
+    calls.add('delete:$taskId');
+    if (deleteError != null) throw deleteError!;
+    tasks.removeWhere((t) => t.id == taskId);
+    supplies.removeWhere((s) => s.taskId == taskId);
+  }
+
+  @override
+  Future<void> cancelTask(String taskId) async {
+    calls.add('cancel:$taskId');
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(
+      status: TaskStatus.cancelled,
+      clearCompleted: true,
+      clearExecuted: true,
+      clearVerified: true,
+    );
   }
 
   @override
@@ -322,6 +384,54 @@ class FakeShopping implements ShoppingRepository {
   }
 
   @override
+  Future<void> updateQuantity(String itemId, {required num quantity}) async {
+    calls.add('qty:$itemId:$quantity');
+    final i = items.indexWhere((x) => x.id == itemId);
+    if (i < 0) return;
+    final cur = items[i];
+    items[i] = ShoppingItem(
+      id: cur.id,
+      spaceId: cur.spaceId,
+      name: cur.name,
+      status: cur.status,
+      createdAt: cur.createdAt,
+      quantity: quantity,
+      unit: cur.unit,
+      sourceTaskId: cur.sourceTaskId,
+      sourceTaskTitle: cur.sourceTaskTitle,
+      boughtAt: cur.boughtAt,
+      addedBy: cur.addedBy,
+    );
+  }
+
+  @override
+  Future<void> cancelItem(String itemId) async {
+    calls.add('cancel:$itemId');
+    final i = items.indexWhere((x) => x.id == itemId);
+    if (i < 0) return;
+    final cur = items[i];
+    items[i] = ShoppingItem(
+      id: cur.id,
+      spaceId: cur.spaceId,
+      name: cur.name,
+      status: ShoppingStatus.cancelled,
+      createdAt: cur.createdAt,
+      quantity: cur.quantity,
+      unit: cur.unit,
+      sourceTaskId: cur.sourceTaskId,
+      sourceTaskTitle: cur.sourceTaskTitle,
+      boughtAt: null,
+      addedBy: cur.addedBy,
+    );
+  }
+
+  @override
+  Future<void> deleteItem(String itemId) async {
+    calls.add('delete:$itemId');
+    items.removeWhere((x) => x.id == itemId);
+  }
+
+  @override
   Future<void> markBought(String itemId) async {
     calls.add('bought:$itemId');
     if (buyError != null) throw buyError!;
@@ -411,6 +521,20 @@ class FakeExpenseStore implements ExpenseStore {
   }
 
   @override
+  Future<void> deleteExpense(String expenseId) async {
+    calls.add('deleteExpense:$expenseId');
+    items.removeWhere((e) => e.id == expenseId);
+    balance = 0;
+  }
+
+  @override
+  Future<void> deleteSettlement(String settlementId) async {
+    calls.add('deleteSettlement:$settlementId');
+    settlements.removeWhere((s) => s.id == settlementId);
+    balance = 0;
+  }
+
+  @override
   Future<int> myBalance(String spaceId) async {
     calls.add('balance:$spaceId');
     if (gate != null) await gate!.future;
@@ -474,10 +598,13 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   Future<void> setVisibility(
     String spaceId,
     String userId, {
-    required bool canSeeExpenses,
-    required bool canSeeOthersTasks,
+    bool? canSeeExpenses,
+    bool? canSeeOthersTasks,
   }) async {
-    calls.add('vis:$spaceId:$userId:$canSeeExpenses:$canSeeOthersTasks');
+    final current = members.where((m) => m.userId == userId).firstOrNull;
+    final nextExp = canSeeExpenses ?? current?.canSeeExpenses ?? true;
+    final nextTasks = canSeeOthersTasks ?? current?.canSeeOthersTasks ?? true;
+    calls.add('vis:$spaceId:$userId:$nextExp:$nextTasks');
     if (visibilityError != null) throw visibilityError!;
     members = [
       for (final m in members)
@@ -486,8 +613,8 @@ class FakeSpaceMembers implements SpaceMembersRepository {
             userId: m.userId,
             role: m.role,
             displayName: m.displayName,
-            canSeeExpenses: canSeeExpenses,
-            canSeeOthersTasks: canSeeOthersTasks,
+            canSeeExpenses: nextExp,
+            canSeeOthersTasks: nextTasks,
           )
         else
           m,
@@ -994,6 +1121,7 @@ Widget scoped(
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
   LumaStore? luma,
+  DateTime Function()? clock,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -1015,6 +1143,7 @@ Widget scoped(
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
+    if (clock != null) clockProvider.overrideWithValue(clock),
   ],
   child: child,
 );

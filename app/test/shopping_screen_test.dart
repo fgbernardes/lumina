@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/domain/models/shopping_item.dart';
+import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/features/shopping/shopping_screen.dart';
 
 import 'fakes.dart';
@@ -26,9 +29,16 @@ Future<void> _pump(
   WidgetTester tester,
   FakeShopping shopping, {
   String? space = 's1',
+  AuthRepository? auth,
+  SpaceMembersRepository? members,
 }) async {
   await tester.pumpWidget(
-    scoped(localized(child: const ShoppingScreen()), shopping: shopping),
+    scoped(
+      localized(child: const ShoppingScreen()),
+      shopping: shopping,
+      auth: auth,
+      members: members,
+    ),
   );
   if (space != null) {
     final c = ProviderScope.containerOf(
@@ -188,4 +198,98 @@ void main() {
     expect(find.text('Detergente'), findsOneWidget);
     expect(find.text('Da tarefa: Lavar a loiça'), findsOneWidget);
   });
+
+  testWidgets(
+    'R-10: quantidade/unidade no subtítulo, editar quantidade, cancelar e apagar',
+    (tester) async {
+      final shopping = FakeShopping([
+        ShoppingItem(
+          id: 'i1',
+          spaceId: 's1',
+          name: 'Leite',
+          status: ShoppingStatus.needed,
+          createdAt: DateTime.utc(2026, 11, 1),
+          quantity: 2,
+          unit: 'L',
+          addedBy: 'u1',
+        ),
+      ]);
+      await _pump(tester, shopping, auth: FakeAuth(signedIn: true));
+      await tester.pumpAndSettle();
+
+      // Decisão 22: subtítulo mostra 2 L
+      expect(find.text('2 L'), findsOneWidget);
+
+      // Editar quantidade: 1000 falha na validação, 4 grava
+      await tester.tap(find.byKey(const Key('shopping-menu-i1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('shopping-edit-qty-i1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('shopping-qty-input')),
+        '1000',
+      );
+      await tester.tap(find.byKey(const Key('shopping-qty-save')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('A quantidade tem de estar entre 1 e 999.'),
+        findsOneWidget,
+      );
+      expect(shopping.items.single.quantity, 2);
+
+      await tester.enterText(find.byKey(const Key('shopping-qty-input')), '4');
+      await tester.tap(find.byKey(const Key('shopping-qty-save')));
+      await tester.pumpAndSettle();
+      expect(shopping.calls, contains('qty:i1:4'));
+      expect(find.text('4 L'), findsOneWidget);
+
+      // Cancelar vai para Canceladas
+      await tester.tap(find.byKey(const Key('shopping-menu-i1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('shopping-cancel-i1')));
+      await tester.pumpAndSettle();
+      expect(shopping.calls, contains('cancel:i1'));
+      expect(
+        find.byKey(const Key('shopping-section-cancelled')),
+        findsOneWidget,
+      );
+
+      // Apagar com confirmação remove da lista
+      await tester.tap(find.byKey(const Key('shopping-menu-i1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('shopping-delete-i1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('shopping-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(shopping.calls, contains('delete:i1'));
+      expect(shopping.items, isEmpty);
+
+      // Outro membro comum não vê menu de gestão
+      await tester.pumpWidget(const SizedBox.shrink());
+      final other = FakeShopping([
+        ShoppingItem(
+          id: 'i2',
+          spaceId: 's1',
+          name: 'Café',
+          status: ShoppingStatus.needed,
+          createdAt: DateTime.utc(2026, 11, 1),
+          addedBy: 'u2',
+        ),
+      ]);
+      await _pump(
+        tester,
+        other,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shopping-menu-i2')), findsNothing);
+    },
+  );
 }

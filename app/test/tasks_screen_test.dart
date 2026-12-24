@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/formatters.dart';
@@ -23,6 +24,9 @@ Task _task(
   String? assigneeId,
   int points = 10,
   bool verified = false,
+  String? conceivedBy,
+  String? plannedBy,
+  String? ruleId,
 }) => Task(
   id: id,
   spaceId: 's1',
@@ -37,6 +41,9 @@ Task _task(
   createdBy: createdBy,
   assigneeId: assigneeId,
   verifiedAt: verified ? DateTime.utc(2026, 11, 3) : null,
+  conceivedBy: conceivedBy,
+  plannedBy: plannedBy,
+  ruleId: ruleId,
 );
 
 Future<void> _pump(
@@ -46,6 +53,7 @@ Future<void> _pump(
   FakeFloorplan? floorplan,
   AuthRepository? auth,
   SpaceMembersRepository? members,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1.0;
@@ -57,6 +65,7 @@ Future<void> _pump(
       floorplan: floorplan ?? FakeFloorplan(),
       auth: auth,
       members: members,
+      clock: clock,
     ),
   );
   if (space != null) {
@@ -174,8 +183,10 @@ void main() {
   testWidgets('abrir a tarefa mostra materiais e deixa acrescentar em falta', (
     tester,
   ) async {
-    final tasks = FakeTasks([_task('t1', 'Lavar a loiça', TaskStatus.todo)]);
-    await _pump(tester, tasks);
+    final tasks = FakeTasks([
+      _task('t1', 'Lavar a loiça', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-tile-t1')));
     await tester.pumpAndSettle();
@@ -220,6 +231,14 @@ void main() {
         plan: emptyPlan,
         zones: [kitchenZone, livingZone],
       ),
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]),
     );
     await tester.pump();
     expect(find.byKey(const Key('task-meta-t1')), findsOneWidget);
@@ -263,17 +282,23 @@ void main() {
         plan: emptyPlan,
         zones: [kitchenZone, livingZone],
       ),
+      auth: FakeAuth(signedIn: true),
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-tile-t1')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-zone')), findsOneWidget);
     await tester.tap(find.byKey(const Key('task-zone')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cozinha').last);
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tasks.tasks.single.zoneId, 'z-k');
     expect(tasks.calls.any((c) => c.startsWith('update:t1:z-k:')), isTrue);
   });
@@ -362,4 +387,455 @@ void main() {
     expect(find.byKey(const Key('task-verify')), findsOneWidget);
     expect(find.byKey(const Key('task-reopen')), findsOneWidget);
   });
+
+  testWidgets(
+    'R-03 / S13: relógio injetável decide Atrasada vs Até à hora exata',
+    (tester) async {
+      final due = DateTime(2026, 12, 24, 20, 0);
+      final repo = FakeTasks([
+        _task('t1', 'Limpar forno', TaskStatus.todo, dueAt: due),
+      ]);
+
+      // Relógio às 21:00 do mesmo dia -> Atrasada
+      await _pump(tester, repo, clock: () => DateTime(2026, 12, 24, 21, 0));
+      expect(find.text('Atrasada (24/12/2026)'), findsOneWidget);
+
+      // Relógio às 19:00 do mesmo dia -> Até 24/12/2026
+      await _pump(tester, repo, clock: () => DateTime(2026, 12, 24, 19, 0));
+      expect(find.text('Até 24/12/2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets('R-04: cancelar tarefa com confirmação e reabrir cancelada', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task('t1', 'Arrumar garagem', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-tile-t1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('task-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('task-cancel-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(tasks.calls, contains('cancel:t1'));
+    expect(tasks.tasks.single.status, TaskStatus.cancelled);
+    expect(find.byKey(const Key('task-cancelled-notice')), findsOneWidget);
+    expect(find.byKey(const Key('task-reopen-cancelled')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('task-reopen-cancelled')));
+    await tester.pumpAndSettle();
+    expect(tasks.calls, contains('reopen:t1'));
+    expect(tasks.tasks.single.status, TaskStatus.todo);
+  });
+
+  testWidgets(
+    'M5: membro que não criou nem é responsável não vê edição no detalhe',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Limpar varanda',
+          TaskStatus.todo,
+          createdBy: 'u2',
+          assigneeId: 'u2',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        floorplan: FakeFloorplan(plan: emptyPlan, zones: [kitchenZone]),
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('supply-create')), findsNothing);
+      expect(find.byKey(const Key('task-cancel')), findsNothing);
+      final zone = tester.widget<DropdownButtonFormField<String?>>(
+        find.byKey(const Key('task-zone')),
+      );
+      expect(zone.onChanged, isNull);
+    },
+  );
+
+  testWidgets(
+    'R-05: começar tarefa, ver Em curso na lista, voltar atrás e concluir de in_progress',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task('t1', 'Aspirar sala', TaskStatus.todo, createdBy: 'u1'),
+      ]);
+      await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+      await tester.pumpAndSettle();
+
+      // Abrir detalhe e começar
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-start')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('start:t1'));
+      expect(tasks.tasks.single.status, TaskStatus.inProgress);
+      expect(find.byKey(const Key('task-back-to-todo')), findsOneWidget);
+
+      // Voltar à lista e confirmar badge Em curso
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Em curso'), findsOneWidget);
+
+      // Voltar ao detalhe e voltar a por fazer
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-back-to-todo')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.status, TaskStatus.todo);
+
+      // Começar outra vez e concluir a partir da lista (in_progress -> done)
+      await tester.tap(find.byKey(const Key('task-start')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-check-t1')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('done:t1'));
+      expect(tasks.tasks.single.status, TaskStatus.done);
+    },
+  );
+
+  testWidgets(
+    'R-06: admin escolhe responsável ao criar, vê na lista e limpa no detalhe',
+    (tester) async {
+      final tasks = FakeTasks();
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Bruno',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: members,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('task-title')),
+        'Lavar vidros',
+      );
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bruno').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(tasks.tasks.single.assigneeId, 'u2');
+      expect(find.textContaining('Bruno'), findsOneWidget);
+
+      // No detalhe, limpar responsável
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sem responsável').last);
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.assigneeId, isNull);
+    },
+  );
+
+  testWidgets(
+    'R-06: membro comum não vê seletor de responsável e erro RLS é traduzido',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Varrer',
+          TaskStatus.todo,
+          createdBy: 'u1',
+          assigneeId: 'u2',
+        ),
+      ]);
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Bruno',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: members,
+      );
+      await tester.pumpAndSettle();
+
+      // Ao criar, membro comum não vê seletor
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-assignee')), findsNothing);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      // No detalhe, membro comum só vê leitura
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-assignee')), findsNothing);
+      expect(find.byKey(const Key('task-assignee-readonly')), findsOneWidget);
+      expect(find.text('Bruno'), findsOneWidget);
+
+      // Erro RLS traduzido ao alterar zona como admin com erro 42501
+      await tester.pumpWidget(const SizedBox.shrink());
+      final errTasks =
+          FakeTasks([_task('t1', 'Varrer', TaskStatus.todo, createdBy: 'u1')])
+            ..updateError = const PostgrestException(
+              message: 'denied',
+              code: '42501',
+            );
+      await _pump(
+        tester,
+        errTasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+          const SpaceMember(
+            userId: 'u2',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bruno').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Não tens permissão para fazer esta ação.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'R-07: admin define pontos (0..100) ao criar e no detalhe; membro não vê',
+    (tester) async {
+      final tasks = FakeTasks();
+      final adminMembers = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: adminMembers,
+      );
+      await tester.pumpAndSettle();
+
+      // Criar com valor inválido (150) trava antes da rede
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('task-title')),
+        'Pintar parede',
+      );
+      await tester.enterText(find.byKey(const Key('task-points-input')), '150');
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, isEmpty);
+      expect(
+        find.text('Os pontos têm de ser um número inteiro entre 0 e 100.'),
+        findsOneWidget,
+      );
+
+      // Corrigir para 35 e criar
+      await tester.enterText(find.byKey(const Key('task-points-input')), '35');
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.points, 35);
+
+      // No detalhe, alterar para 60
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('task-points-input')), '60');
+      await tester.tap(find.byKey(const Key('task-points-save')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.points, 60);
+      expect(tasks.calls, contains('update-points:t1:60'));
+
+      // Como membro comum, campo não aparece nem ao criar nem no detalhe
+      await tester.pumpWidget(const SizedBox.shrink());
+      final memberTasks = FakeTasks([
+        _task(
+          't1',
+          'Pintar parede',
+          TaskStatus.todo,
+          createdBy: 'u1',
+          points: 60,
+        ),
+      ]);
+      await _pump(
+        tester,
+        memberTasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-points-input')), findsNothing);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-points-input')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'R-08: detalhe mostra CPE com nomes, Luma e fallback para membro que saiu',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Limpar cozinha',
+          TaskStatus.done,
+          conceivedBy: 'u1',
+          plannedBy: null,
+          executedBy: 'u-ex',
+          ruleId: 'r1',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('task-cpe-section')), findsOneWidget);
+      expect(find.text('Conceção: Ana'), findsOneWidget);
+      expect(find.text('Planeamento: Luma'), findsOneWidget);
+      expect(find.text('Execução: Membro'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'R-09: apagar tarefa com confirmação remove da lista e materiais; erro tratado',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task('t1', 'Limpar sótão', TaskStatus.todo, createdBy: 'u1'),
+      ]);
+      await tasks.addSupply(taskId: 't1', spaceId: 's1', name: 'Sacos');
+
+      // Primeiro, simular erro ao apagar
+      tasks.deleteError = const PostgrestException(
+        message: 'denied',
+        code: '42501',
+      );
+      await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Não tens permissão para fazer esta ação.'),
+        findsOneWidget,
+      );
+      expect(tasks.tasks, hasLength(1));
+
+      // Agora sem erro -> apaga e volta à lista
+      tasks.deleteError = null;
+      await tester.tap(find.byKey(const Key('task-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('delete:t1'));
+      expect(tasks.tasks, isEmpty);
+      expect(tasks.supplies, isEmpty);
+
+      // Membro que não criou não vê o botão apagar
+      await tester.pumpWidget(const SizedBox.shrink());
+      final other = FakeTasks([
+        _task(
+          't2',
+          'Outra',
+          TaskStatus.todo,
+          createdBy: 'u2',
+          assigneeId: 'u1',
+        ),
+      ]);
+      await _pump(
+        tester,
+        other,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-delete')), findsNothing);
+    },
+  );
 }

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
@@ -12,10 +13,25 @@ abstract class TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
+    int? points,
   });
-  Future<void> updateDetails(String taskId, {String? zoneId, DateTime? dueAt});
+  Future<void> updateDetails(
+    String taskId, {
+    String? zoneId,
+    DateTime? dueAt,
+    String? assigneeId,
+    int? points,
+    bool updateZone = true,
+    bool updateDue = true,
+    bool updateAssignee = false,
+    bool updatePoints = false,
+  });
+  Future<void> startTask(String taskId);
   Future<void> markDone(String taskId);
   Future<void> reopen(String taskId);
+  Future<void> cancelTask(String taskId);
+  Future<void> deleteTask(String taskId);
   Future<void> verifyTask(String taskId);
   Future<void> setMyRanking(String spaceId, {required bool show});
   Future<List<TaskSupply>> listSupplies(String taskId);
@@ -34,7 +50,8 @@ class SupabaseTasksRepository implements TasksRepository {
 
   static const _columns =
       'id, space_id, title, status, points, created_at, completed_at, '
-      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id';
+      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id, '
+      'conceived_by, planned_by, rule_id';
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -51,6 +68,8 @@ class SupabaseTasksRepository implements TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
+    int? points,
   }) async {
     final row = await _client
         .from('tasks')
@@ -60,6 +79,8 @@ class SupabaseTasksRepository implements TasksRepository {
             title: title,
             zoneId: zoneId,
             dueAt: dueAt,
+            assigneeId: assigneeId,
+            points: points,
           ),
         )
         .select(_columns)
@@ -72,18 +93,81 @@ class SupabaseTasksRepository implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
-  }) => _client
-      .from('tasks')
-      .update(updateTaskDetailsPayload(zoneId: zoneId, dueAt: dueAt))
-      .eq('id', taskId);
+    String? assigneeId,
+    int? points,
+    bool updateZone = true,
+    bool updateDue = true,
+    bool updateAssignee = false,
+    bool updatePoints = false,
+  }) async {
+    final payload = updateTaskDetailsPayload(
+      zoneId: zoneId,
+      dueAt: dueAt,
+      assigneeId: assigneeId,
+      points: points,
+      updateZone: updateZone,
+      updateDue: updateDue,
+      updateAssignee: updateAssignee,
+      updatePoints: updatePoints,
+    );
+    if (payload.isEmpty) return;
+    final rows = await _client
+        .from('tasks')
+        .update(payload)
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
-  Future<void> markDone(String taskId) =>
-      _client.from('tasks').update(markDonePayload()).eq('id', taskId);
+  Future<void> startTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(startTaskPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
-  Future<void> reopen(String taskId) =>
-      _client.from('tasks').update(reopenPayload()).eq('id', taskId);
+  Future<void> markDone(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(markDonePayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> reopen(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(reopenPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> cancelTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(cancelTaskPayload())
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> deleteTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .delete()
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 
   @override
   Future<void> verifyTask(String taskId) =>
@@ -129,17 +213,32 @@ class SupabaseTasksRepository implements TasksRepository {
   }
 
   @override
-  Future<void> setSupplyMissing(String supplyId, {required bool isMissing}) =>
-      _client
-          .from('task_supplies')
-          .update(setSupplyMissingPayload(isMissing: isMissing))
-          .eq('id', supplyId);
+  Future<void> setSupplyMissing(
+    String supplyId, {
+    required bool isMissing,
+  }) async {
+    final rows = await _client
+        .from('task_supplies')
+        .update(setSupplyMissingPayload(isMissing: isMissing))
+        .eq('id', supplyId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Título aceite pela check da tabela (1 a 120 depois do trim).
 bool isTaskTitleValid(String raw) {
   final n = raw.trim().length;
   return n >= 1 && n <= 120;
+}
+
+/// Pontos de uma tarefa definidos pelo admin (inteiro entre 0 e 100, R-07).
+int? parseTaskPoints(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty || !RegExp(r'^\d+$').hasMatch(s)) return null;
+  final n = int.tryParse(s);
+  if (n == null || n < 0 || n > 100) return null;
+  return n;
 }
 
 Task taskFromRow(Map<String, dynamic> row) => Task(
@@ -162,6 +261,9 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
       : DateTime.parse(row['verified_at'] as String).toLocal(),
   createdBy: row['created_by'] as String?,
   assigneeId: row['assignee_id'] as String?,
+  conceivedBy: row['conceived_by'] as String?,
+  plannedBy: row['planned_by'] as String?,
+  ruleId: row['rule_id'] as String?,
 );
 
 /// Por fazer (todo, depois in_progress, `created_at` asc), feitas
@@ -198,17 +300,34 @@ Map<String, dynamic> createTaskPayload({
   required String title,
   String? zoneId,
   DateTime? dueAt,
+  String? assigneeId,
+  int? points,
 }) => {
   'space_id': spaceId,
   'title': title.trim(),
   'zone_id': ?zoneId,
   'due_at': ?dueAt?.toUtc().toIso8601String(),
+  'assignee_id': ?assigneeId,
+  'points': ?points,
 };
 
 Map<String, dynamic> updateTaskDetailsPayload({
   String? zoneId,
   DateTime? dueAt,
-}) => {'zone_id': zoneId, 'due_at': dueAt?.toUtc().toIso8601String()};
+  String? assigneeId,
+  int? points,
+  bool updateZone = true,
+  bool updateDue = true,
+  bool updateAssignee = false,
+  bool updatePoints = false,
+}) => {
+  if (updateZone) 'zone_id': zoneId,
+  if (updateDue) 'due_at': dueAt?.toUtc().toIso8601String(),
+  if (updateAssignee) 'assignee_id': assigneeId,
+  if (updatePoints && points != null) 'points': points,
+};
+
+Map<String, dynamic> startTaskPayload() => {'status': 'in_progress'};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
 
@@ -217,6 +336,8 @@ Map<String, dynamic> markDonePayload() => {'status': 'done'};
 /// `validate_task` limpa sempre `executed_by` ao sair de `done`, por isso
 /// quem voltar a concluir fica como executor.
 Map<String, dynamic> reopenPayload() => {'status': 'todo'};
+
+Map<String, dynamic> cancelTaskPayload() => {'status': 'cancelled'};
 
 Map<String, dynamic> verifyTaskParams(String taskId) => {'p_task': taskId};
 

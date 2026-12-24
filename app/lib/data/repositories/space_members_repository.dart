@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
 
@@ -9,8 +10,8 @@ abstract class SpaceMembersRepository {
   Future<void> setVisibility(
     String spaceId,
     String userId, {
-    required bool canSeeExpenses,
-    required bool canSeeOthersTasks,
+    bool? canSeeExpenses,
+    bool? canSeeOthersTasks,
   });
 }
 
@@ -48,18 +49,22 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
   Future<void> setVisibility(
     String spaceId,
     String userId, {
-    required bool canSeeExpenses,
-    required bool canSeeOthersTasks,
-  }) => _client
-      .from('space_members')
-      .update(
-        setVisibilityPayload(
-          canSeeExpenses: canSeeExpenses,
-          canSeeOthersTasks: canSeeOthersTasks,
-        ),
-      )
-      .eq('space_id', spaceId)
-      .eq('user_id', userId);
+    bool? canSeeExpenses,
+    bool? canSeeOthersTasks,
+  }) async {
+    final payload = setVisibilityPayload(
+      canSeeExpenses: canSeeExpenses,
+      canSeeOthersTasks: canSeeOthersTasks,
+    );
+    if (payload.isEmpty) return;
+    final rows = await _client
+        .from('space_members')
+        .update(payload)
+        .eq('space_id', spaceId)
+        .eq('user_id', userId)
+        .select('user_id');
+    ensureRowUpdated(rows);
+  }
 }
 
 /// Por nome de apresentação, estável.
@@ -90,9 +95,9 @@ SpaceMember spaceMemberFromRow(
 );
 
 Map<String, dynamic> setVisibilityPayload({
-  required bool canSeeExpenses,
-  required bool canSeeOthersTasks,
+  bool? canSeeExpenses,
+  bool? canSeeOthersTasks,
 }) => {
-  'can_see_expenses': canSeeExpenses,
-  'can_see_others_tasks': canSeeOthersTasks,
+  'can_see_expenses': ?canSeeExpenses,
+  'can_see_others_tasks': ?canSeeOthersTasks,
 };

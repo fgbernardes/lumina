@@ -260,31 +260,36 @@ void main() {
     expect(canReopenTask(task: open, userId: 'u1', isAdmin: true), isFalse);
   });
 
-  test('isTaskOverdue só conta tarefas abertas com o dia já passado', () {
-    final now = DateTime(2026, 12, 4, 9);
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 3, 20)),
-        now,
-      ),
-      isTrue,
-    );
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
-        now,
-      ),
-      isFalse,
-    );
-    expect(
-      isTaskOverdue(
-        _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
-        now,
-      ),
-      isFalse,
-    );
-    expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
-  });
+  test(
+    'isTaskOverdue compara com a hora exata em tarefas abertas (R-03 / S13)',
+    () {
+      final now = DateTime(2026, 12, 4, 21, 0);
+      // Tarefa de hoje às 20h com o relógio às 21h dá atrasada
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+          now,
+        ),
+        isTrue,
+      );
+      // Com o relógio às 19h ainda não está atrasada
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.todo, now, due: DateTime(2026, 12, 4, 20)),
+          DateTime(2026, 12, 4, 19, 0),
+        ),
+        isFalse,
+      );
+      expect(
+        isTaskOverdue(
+          _task('t', TaskStatus.done, now, due: DateTime(2026, 12, 3, 20)),
+          now,
+        ),
+        isFalse,
+      );
+      expect(isTaskOverdue(_task('t', TaskStatus.todo, now), now), isFalse);
+    },
+  );
 
   test('supplyFromRow e payloads de materiais', () {
     final supply = supplyFromRow({
@@ -322,5 +327,153 @@ void main() {
       {'task_id': 't1', 'space_id': 's', 'name': 'Leite', 'is_missing': false},
     );
     expect(setSupplyMissingPayload(isMissing: false), {'is_missing': false});
+  });
+
+  test('R-04 / M5: canEditTask, canReopenTask (cancelled e W3) e cancelTaskPayload', () {
+    final open = Task(
+      id: 't1',
+      spaceId: 's1',
+      title: 'A',
+      status: TaskStatus.todo,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      assigneeId: 'u2',
+    );
+    final cancelled = Task(
+      id: 't2',
+      spaceId: 's1',
+      title: 'B',
+      status: TaskStatus.cancelled,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+    );
+    final verified = Task(
+      id: 't3',
+      spaceId: 's1',
+      title: 'C',
+      status: TaskStatus.done,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      verifiedAt: DateTime(2026, 12, 2),
+    );
+
+    expect(canEditTask(task: open, userId: 'u1', isAdmin: false), isTrue);
+    expect(canEditTask(task: open, userId: 'u2', isAdmin: false), isTrue);
+    expect(canEditTask(task: open, userId: 'u3', isAdmin: false), isFalse);
+    expect(canEditTask(task: open, userId: 'u3', isAdmin: true), isTrue);
+    expect(canEditTask(task: cancelled, userId: 'u1', isAdmin: true), isFalse);
+
+    expect(
+      canReopenTask(task: cancelled, userId: 'u1', isAdmin: false),
+      isTrue,
+    );
+    expect(
+      canReopenTask(task: cancelled, userId: 'u3', isAdmin: false),
+      isFalse,
+    );
+    expect(canReopenTask(task: cancelled, userId: 'u3', isAdmin: true), isTrue);
+
+    expect(
+      canReopenTask(task: verified, userId: 'u1', isAdmin: false),
+      isFalse,
+    );
+    expect(canReopenTask(task: verified, userId: 'u3', isAdmin: true), isTrue);
+
+    expect(cancelTaskPayload(), {'status': 'cancelled'});
+  });
+
+  test('R-05: startTaskPayload envia status in_progress', () {
+    expect(startTaskPayload(), {'status': 'in_progress'});
+  });
+
+  test(
+    'R-06: createTaskPayload e updateTaskDetailsPayload suportam assignee_id',
+    () {
+      expect(
+        createTaskPayload(spaceId: 's1', title: 'Regar', assigneeId: 'u2'),
+        {'space_id': 's1', 'title': 'Regar', 'assignee_id': 'u2'},
+      );
+      expect(
+        updateTaskDetailsPayload(
+          assigneeId: 'u2',
+          updateZone: false,
+          updateDue: false,
+          updateAssignee: true,
+        ),
+        {'assignee_id': 'u2'},
+      );
+      expect(
+        updateTaskDetailsPayload(
+          assigneeId: null,
+          updateZone: false,
+          updateDue: false,
+          updateAssignee: true,
+        ),
+        {'assignee_id': null},
+      );
+    },
+  );
+
+  test(
+    'R-07: parseTaskPoints valida inteiro 0..100 e payloads incluem points',
+    () {
+      expect(parseTaskPoints('0'), 0);
+      expect(parseTaskPoints('100'), 100);
+      expect(parseTaskPoints(' 25 '), 25);
+      expect(parseTaskPoints('-1'), isNull);
+      expect(parseTaskPoints('101'), isNull);
+      expect(parseTaskPoints('12.5'), isNull);
+      expect(parseTaskPoints('abc'), isNull);
+      expect(parseTaskPoints(''), isNull);
+
+      expect(createTaskPayload(spaceId: 's1', title: 'Limpar', points: 30), {
+        'space_id': 's1',
+        'title': 'Limpar',
+        'points': 30,
+      });
+      expect(
+        updateTaskDetailsPayload(
+          points: 45,
+          updateZone: false,
+          updateDue: false,
+          updatePoints: true,
+        ),
+        {'points': 45},
+      );
+    },
+  );
+
+  test('R-08: taskFromRow lê conceived_by, planned_by e rule_id', () {
+    final task = taskFromRow({
+      'id': 't-cpe',
+      'space_id': 's1',
+      'title': 'Regar',
+      'status': 'done',
+      'created_at': '2026-12-01T10:00:00Z',
+      'conceived_by': 'u1',
+      'planned_by': 'u2',
+      'executed_by': 'u3',
+      'rule_id': 'r1',
+    });
+    expect(task.conceivedBy, 'u1');
+    expect(task.plannedBy, 'u2');
+    expect(task.executedBy, 'u3');
+    expect(task.ruleId, 'r1');
+  });
+
+  test('R-09: canDeleteTask permite admin ou criador', () {
+    final task = Task(
+      id: 't1',
+      spaceId: 's1',
+      title: 'A',
+      status: TaskStatus.todo,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      assigneeId: 'u2',
+    );
+    expect(canDeleteTask(task: task, userId: 'u1', isAdmin: false), isTrue);
+    expect(canDeleteTask(task: task, userId: 'u2', isAdmin: false), isFalse);
+    expect(canDeleteTask(task: task, userId: 'u3', isAdmin: true), isTrue);
+    expect(canDeleteTask(task: task, userId: null, isAdmin: false), isFalse);
   });
 }

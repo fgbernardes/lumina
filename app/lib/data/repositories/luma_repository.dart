@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/i18n/formatters.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/luma.dart';
 import '../supabase_client.dart';
@@ -128,7 +129,11 @@ class SupabaseLumaStore implements LumaStore {
         .single();
     final rule = taskRuleFromRow(Map<String, dynamic>.from(row));
     if (mode == AssignmentMode.rotation && rotationUserIds.isNotEmpty) {
-      return _replaceMembers(rule, rotationUserIds);
+      try {
+        return await _replaceMembers(rule, rotationUserIds);
+      } catch (e) {
+        throw PartialRuleSaveException(rule.id, e);
+      }
     }
     return rule;
   }

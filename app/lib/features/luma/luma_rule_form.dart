@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/formatters.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/luma_repository.dart';
 import '../../data/repositories/providers.dart';
@@ -52,6 +53,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
   String? _fixedUserId;
   late List<String> _rotation;
   late bool _active;
+  String? _editingRuleId;
   String? _issue;
   bool _busy = false;
 
@@ -59,6 +61,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
   void initState() {
     super.initState();
     final rule = widget.rule;
+    _editingRuleId = rule?.id;
     final me = ref.read(authRepositoryProvider).userId;
     _title = TextEditingController(text: rule?.title ?? '');
     _points = TextEditingController(text: '${rule?.points ?? 10}');
@@ -106,7 +109,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
     });
     try {
       final store = ref.read(lumaStoreProvider);
-      if (widget.rule == null) {
+      if (_editingRuleId == null) {
         await store.createRule(
           spaceId: widget.spaceId,
           title: _title.text,
@@ -121,7 +124,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
         );
       } else {
         await store.updateRule(
-          ruleId: widget.rule!.id,
+          ruleId: _editingRuleId!,
           title: _title.text,
           points: points,
           recurrence: _recurrence,
@@ -136,11 +139,21 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
       ref.invalidate(lumaRulesForSpaceProvider(widget.spaceId));
       if (!mounted) return;
       Navigator.pop(context);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.lumaRuleSaveError)));
+      setState(() {
+        _busy = false;
+        if (e is PartialRuleSaveException) {
+          _editingRuleId = e.ruleId;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.lumaRuleSaveError),
+          ),
+        ),
+      );
     }
   }
 

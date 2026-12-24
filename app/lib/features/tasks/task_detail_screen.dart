@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_members_repository.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
@@ -35,14 +37,22 @@ class TaskDetailScreen extends ConsumerWidget {
     final list = ref.watch(tasksForSpaceProvider(task.spaceId)).value;
     final current = [if (list != null) ...list.where((x) => x.id == task.id)];
     final shown = current.isNotEmpty ? current.first : task;
-    final canEdit = shown.isOpen;
     final myId = ref.watch(authRepositoryProvider).userId;
     final members = ref.watch(spaceMembersForSpaceProvider(task.spaceId));
     final isAdmin = (members.value ?? const <SpaceMember>[]).any(
       (m) => m.userId == myId && m.role == SpaceRole.admin,
     );
+    final canEdit = canEditTask(task: shown, userId: myId, isAdmin: isAdmin);
+    final canDelete = canDeleteTask(
+      task: shown,
+      userId: myId,
+      isAdmin: isAdmin,
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(shown.title)),
+      appBar: AppBar(
+        title: Text(shown.title),
+        actions: [if (canDelete) _DeleteTaskButton(task: shown)],
+      ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               key: const Key('supply-create'),
@@ -51,68 +61,212 @@ class TaskDetailScreen extends ConsumerWidget {
               label: Text(t.tasksSupplyAdd),
             )
           : null,
-      body: Column(
+      body: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 112),
         children: [
-          _TaskDetails(task: shown, canEdit: canEdit),
+          _TaskDetails(task: shown, canEdit: canEdit, isAdmin: isAdmin),
+          _TaskCpeSection(task: shown),
+          if (canEdit) _OpenActions(task: shown),
           if (shown.status == TaskStatus.done)
             _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
-          Expanded(
-            child: _SupplyList(task: shown, canEdit: canEdit),
-          ),
+          if (shown.status == TaskStatus.cancelled)
+            _CancelledActions(task: shown, userId: myId, isAdmin: isAdmin),
+          _SupplyList(task: shown, canEdit: canEdit),
         ],
       ),
     );
   }
 }
 
-class _TaskDetails extends ConsumerWidget {
-  const _TaskDetails({required this.task, required this.canEdit});
+class _TaskDetails extends ConsumerStatefulWidget {
+  const _TaskDetails({
+    required this.task,
+    required this.canEdit,
+    required this.isAdmin,
+  });
   final Task task;
   final bool canEdit;
+  final bool isAdmin;
 
-  Future<void> _save(
-    BuildContext context,
-    WidgetRef ref, {
+  @override
+  ConsumerState<_TaskDetails> createState() => _TaskDetailsState();
+}
+
+class _TaskDetailsState extends ConsumerState<_TaskDetails> {
+  bool _busy = false;
+  late final TextEditingController _pointsCtrl;
+  String? _pointsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _pointsCtrl = TextEditingController(text: '${widget.task.points}');
+  }
+
+  @override
+  void didUpdateWidget(covariant _TaskDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.task.points != widget.task.points) {
+      _pointsCtrl.text = '${widget.task.points}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _pointsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePoints() async {
+    final t = AppLocalizations.of(context);
+    final parsed = parseTaskPoints(_pointsCtrl.text);
+    if (parsed == null) {
+      setState(() => _pointsError = t.tasksPointsInvalid);
+      return;
+    }
+    setState(() => _pointsError = null);
+    await _save(points: parsed, updatePoints: true);
+  }
+
+  Future<void> _save({
     String? zoneId,
-    bool setZone = false,
+    bool updateZone = false,
     DateTime? dueAt,
-    bool clearDue = false,
+    bool updateDue = false,
+    String? assigneeId,
+    bool updateAssignee = false,
+    int? points,
+    bool updatePoints = false,
   }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
       await ref
           .read(tasksRepositoryProvider)
           .updateDetails(
-            task.id,
-            zoneId: setZone ? zoneId : task.zoneId,
-            dueAt: clearDue
-                ? null
-                : (dueAt != null ? taskDueOn(dueAt) : task.dueAt),
+            widget.task.id,
+            zoneId: zoneId,
+            dueAt: dueAt == null ? null : taskDueOn(dueAt),
+            assigneeId: assigneeId,
+            points: points,
+            updateZone: updateZone,
+            updateDue: updateDue,
+            updateAssignee: updateAssignee,
+            updatePoints: updatePoints,
           );
-      ref.invalidate(tasksForSpaceProvider(task.spaceId));
-      ref.invalidate(myDashboardProvider(task.spaceId));
-      ref.invalidate(spaceDashboardProvider(task.spaceId));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.tasksDetailsError)));
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksDetailsError),
+            ),
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final zones =
-        ref.watch(zonesForSpaceProvider(task.spaceId)).value ?? const [];
+        ref.watch(zonesForSpaceProvider(widget.task.spaceId)).value ?? const [];
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.task.spaceId)).value ??
+        const <SpaceMember>[];
+    final currentAssignee = widget.task.assigneeId;
+    final assigneeInList =
+        currentAssignee != null &&
+        members.any((m) => m.userId == currentAssignee);
+    String assigneeLabel = t.tasksNoAssignee;
+    if (currentAssignee != null) {
+      final match = members
+          .where((m) => m.userId == currentAssignee)
+          .firstOrNull;
+      assigneeLabel = match != null
+          ? memberDisplayName(match, t.dashUnknownMember)
+          : t.dashUnknownMember;
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: TaskPlacementFields(
-        zones: zones,
-        zoneId: task.zoneId,
-        dueAt: task.dueAt,
-        readOnly: !canEdit,
-        onZoneId: (v) => _save(context, ref, zoneId: v, setZone: true),
-        onDueAt: (v) => _save(context, ref, dueAt: v, clearDue: v == null),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TaskPlacementFields(
+            zones: zones,
+            zoneId: widget.task.zoneId,
+            dueAt: widget.task.dueAt,
+            readOnly: !widget.canEdit || _busy,
+            onZoneId: (v) => _save(zoneId: v, updateZone: true),
+            onDueAt: (v) => _save(dueAt: v, updateDue: true),
+          ),
+          if (widget.isAdmin && widget.canEdit && members.isNotEmpty)
+            DropdownButtonFormField<String?>(
+              key: const Key('task-assignee'),
+              // ignore: deprecated_member_use
+              value: assigneeInList ? currentAssignee : null,
+              decoration: InputDecoration(labelText: t.tasksAssignee),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(t.tasksNoAssignee),
+                ),
+                for (final m in members)
+                  DropdownMenuItem<String?>(
+                    value: m.userId,
+                    child: Text(memberDisplayName(m, t.dashUnknownMember)),
+                  ),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) => _save(assigneeId: v, updateAssignee: true),
+            )
+          else if (currentAssignee != null)
+            ListTile(
+              key: const Key('task-assignee-readonly'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(t.tasksAssignee),
+              subtitle: Text(assigneeLabel),
+            ),
+          if (widget.isAdmin && widget.canEdit) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('task-points-input'),
+                    controller: _pointsCtrl,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: t.tasksPointsLabel,
+                      errorText: _pointsError,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonal(
+                    key: const Key('task-points-save'),
+                    onPressed: _busy ? null : _savePoints,
+                    child: Text(t.tasksPointsSave),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -176,9 +330,8 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
         ),
       ),
       data: (supplies) {
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 112),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
@@ -416,6 +569,353 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _OpenActions extends ConsumerStatefulWidget {
+  const _OpenActions({required this.task});
+  final Task task;
+
+  @override
+  ConsumerState<_OpenActions> createState() => _OpenActionsState();
+}
+
+class _OpenActionsState extends ConsumerState<_OpenActions> {
+  bool _busy = false;
+
+  Future<void> _confirmCancel() async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tasksCancelConfirmTitle),
+        content: Text(t.tasksCancelConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('task-cancel-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.tasksCancelConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(tasksRepositoryProvider).cancelTask(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksCancelError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setStatus(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await action();
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksStartError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final inProgress = widget.task.status == TaskStatus.inProgress;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (!inProgress)
+            FilledButton.tonalIcon(
+              key: const Key('task-start'),
+              onPressed: _busy
+                  ? null
+                  : () => _setStatus(
+                      () => ref
+                          .read(tasksRepositoryProvider)
+                          .startTask(widget.task.id),
+                    ),
+              icon: const Icon(Icons.play_arrow),
+              label: Text(t.tasksStart),
+            )
+          else
+            OutlinedButton.icon(
+              key: const Key('task-back-to-todo'),
+              onPressed: _busy
+                  ? null
+                  : () => _setStatus(
+                      () => ref
+                          .read(tasksRepositoryProvider)
+                          .reopen(widget.task.id),
+                    ),
+              icon: const Icon(Icons.undo),
+              label: Text(t.tasksBackToTodo),
+            ),
+          TextButton.icon(
+            key: const Key('task-cancel'),
+            onPressed: _busy ? null : _confirmCancel,
+            icon: const Icon(Icons.block),
+            label: Text(t.tasksCancel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CancelledActions extends ConsumerStatefulWidget {
+  const _CancelledActions({
+    required this.task,
+    required this.userId,
+    required this.isAdmin,
+  });
+  final Task task;
+  final String? userId;
+  final bool isAdmin;
+
+  @override
+  ConsumerState<_CancelledActions> createState() => _CancelledActionsState();
+}
+
+class _CancelledActionsState extends ConsumerState<_CancelledActions> {
+  bool _busy = false;
+
+  Future<void> _reopen() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await ref.read(tasksRepositoryProvider).reopen(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksReopenError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final reopen = canReopenTask(
+      task: widget.task,
+      userId: widget.userId,
+      isAdmin: widget.isAdmin,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.tasksCancelledNotice, key: const Key('task-cancelled-notice')),
+          if (reopen)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('task-reopen-cancelled'),
+                onPressed: _busy ? null : _reopen,
+                child: Text(t.tasksReopen),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Secção CPE (Conceção, Planeamento e Execução) no detalhe da tarefa (R-08).
+class _TaskCpeSection extends ConsumerWidget {
+  const _TaskCpeSection({required this.task});
+  final Task task;
+
+  String _resolveMember(
+    String? userId,
+    List<SpaceMember> members,
+    String fallback,
+  ) {
+    if (userId == null) return fallback;
+    final match = members.where((m) => m.userId == userId).firstOrNull;
+    return match != null ? memberDisplayName(match, fallback) : fallback;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(task.spaceId)).value ??
+        const <SpaceMember>[];
+    final fromLuma = task.ruleId != null;
+
+    final conceivedText = task.conceivedBy != null
+        ? _resolveMember(task.conceivedBy, members, t.dashUnknownMember)
+        : (fromLuma ? t.navLuma : t.tasksCpeUnset);
+
+    final String plannedText;
+    if (fromLuma) {
+      if (task.plannedBy != null) {
+        final planner = _resolveMember(
+          task.plannedBy,
+          members,
+          t.dashUnknownMember,
+        );
+        plannedText = '$planner (${t.navLuma})';
+      } else {
+        plannedText = t.navLuma;
+      }
+    } else if (task.plannedBy != null) {
+      plannedText = _resolveMember(
+        task.plannedBy,
+        members,
+        t.dashUnknownMember,
+      );
+    } else {
+      plannedText = t.tasksCpeUnset;
+    }
+
+    final executedText = task.executedBy != null
+        ? _resolveMember(task.executedBy, members, t.dashUnknownMember)
+        : t.tasksCpePending;
+
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        key: const Key('task-cpe-section'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.tasksCpeTitle, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            '${t.tasksCpeConceived}: $conceivedText',
+            key: const Key('task-cpe-conceived'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          Text(
+            '${t.tasksCpePlanned}: $plannedText',
+            key: const Key('task-cpe-planned'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          Text(
+            '${t.tasksCpeExecuted}: $executedText',
+            key: const Key('task-cpe-executed'),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeleteTaskButton extends ConsumerStatefulWidget {
+  const _DeleteTaskButton({required this.task});
+  final Task task;
+
+  @override
+  ConsumerState<_DeleteTaskButton> createState() => _DeleteTaskButtonState();
+}
+
+class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
+  bool _busy = false;
+
+  Future<void> _confirmDelete() async {
+    if (_busy) return;
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.tasksDeleteConfirmTitle),
+        content: Text(t.tasksDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('task-delete-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.tasksDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(tasksRepositoryProvider).deleteTask(widget.task.id);
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(suppliesForTaskProvider(widget.task.id));
+      ref.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksDeleteError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return IconButton(
+      key: const Key('task-delete'),
+      tooltip: t.tasksDelete,
+      icon: const Icon(Icons.delete_outline),
+      onPressed: _busy ? null : _confirmDelete,
     );
   }
 }

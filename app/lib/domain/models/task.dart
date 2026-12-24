@@ -16,6 +16,9 @@ class Task {
     this.verifiedAt,
     this.createdBy,
     this.assigneeId,
+    this.conceivedBy,
+    this.plannedBy,
+    this.ruleId,
   });
 
   final String id;
@@ -31,6 +34,9 @@ class Task {
   final DateTime? verifiedAt;
   final String? createdBy;
   final String? assigneeId;
+  final String? conceivedBy;
+  final String? plannedBy;
+  final String? ruleId;
 
   bool get isOpen =>
       status == TaskStatus.todo || status == TaskStatus.inProgress;
@@ -52,6 +58,10 @@ class Task {
     bool clearVerified = false,
     String? createdBy,
     String? assigneeId,
+    bool clearAssignee = false,
+    String? conceivedBy,
+    String? plannedBy,
+    String? ruleId,
   }) => Task(
     id: id,
     spaceId: spaceId,
@@ -65,16 +75,17 @@ class Task {
     executedBy: clearExecuted ? null : (executedBy ?? this.executedBy),
     verifiedAt: clearVerified ? null : (verifiedAt ?? this.verifiedAt),
     createdBy: createdBy ?? this.createdBy,
-    assigneeId: assigneeId ?? this.assigneeId,
+    assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
+    conceivedBy: conceivedBy ?? this.conceivedBy,
+    plannedBy: plannedBy ?? this.plannedBy,
+    ruleId: ruleId ?? this.ruleId,
   );
 }
 
-/// Prazo atrasado: dia do prazo anterior a hoje, e a tarefa ainda está aberta.
+/// Prazo atrasado: hora do prazo anterior ao instante atual, e tarefa aberta (R-03 / S13).
 bool isTaskOverdue(Task task, DateTime now) {
   if (task.dueAt == null || !task.isOpen) return false;
-  final due = DateTime(task.dueAt!.year, task.dueAt!.month, task.dueAt!.day);
-  final today = DateTime(now.year, now.month, now.day);
-  return due.isBefore(today);
+  return task.dueAt!.isBefore(now);
 }
 
 /// Data do prazo à hora 20:00 local, alinhada com a Luma.
@@ -93,14 +104,42 @@ bool canVerifyTask({
   return true;
 }
 
-/// Reabrir é um update de `status`. A RLS deixa admin, quem criou ou o responsável.
+/// Editar tarefa aberta (zona, prazo, materiais, estado, cancelar): admin, quem criou ou responsável (M5).
+bool canEditTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (!task.isOpen) return false;
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == task.createdBy || userId == task.assigneeId;
+}
+
+/// Reabrir tarefa concluída ou cancelada (R-04). Se já está confirmada, só o admin (W3).
 bool canReopenTask({
   required Task task,
   required String? userId,
   required bool isAdmin,
 }) {
-  if (task.status != TaskStatus.done) return false;
+  if (task.status != TaskStatus.done && task.status != TaskStatus.cancelled) {
+    return false;
+  }
+  if (task.status == TaskStatus.done && task.isVerified) {
+    return isAdmin;
+  }
   if (isAdmin) return true;
   if (userId == null) return false;
   return userId == task.createdBy || userId == task.assigneeId;
+}
+
+/// Apagar tarefa: só admin ou quem a criou (R-09).
+bool canDeleteTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return userId == task.createdBy;
 }
