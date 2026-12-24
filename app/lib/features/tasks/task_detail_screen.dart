@@ -10,6 +10,7 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
+import '../expenses/expenses_screen.dart';
 import 'task_placement.dart';
 
 /// Materiais de uma tarefa: acrescentar e marcar «em falta» (vai para compras).
@@ -51,7 +52,29 @@ class TaskDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(shown.title),
-        actions: [if (canDelete) _DeleteTaskButton(task: shown)],
+        actions: [
+          if (shown.status != TaskStatus.cancelled)
+            IconButton(
+              key: const Key('task-create-expense'),
+              tooltip: t.expenseCreateFromItem,
+              icon: const Icon(Icons.euro),
+              onPressed: () async {
+                final created = await showCreateExpenseDialog(
+                  context,
+                  ref,
+                  spaceId: shown.spaceId,
+                  initialTitle: shown.title,
+                  taskId: shown.id,
+                );
+                if (created == true && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t.expenseCreatedFromOrigin)),
+                  );
+                }
+              },
+            ),
+          if (canDelete) _DeleteTaskButton(task: shown),
+        ],
       ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(

@@ -12,6 +12,7 @@ import '../../data/repositories/shopping_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../domain/models/shopping_item.dart';
+import '../expenses/expenses_screen.dart';
 import '../../domain/models/space_member.dart';
 
 /// Lista de compras do espaço atual: criar com nome e marcar como comprado.
@@ -342,9 +343,34 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             ],
           );
 
-    Widget buildTrailing(Widget badge) => menu == null
-        ? badge
-        : Row(mainAxisSize: MainAxisSize.min, children: [badge, menu]);
+    Future<void> createExpenseFromItem() async {
+      final created = await showCreateExpenseDialog(
+        context,
+        ref,
+        spaceId: item.spaceId,
+        initialTitle: item.name,
+        shoppingItemId: item.id,
+      );
+      if (created == true && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.expenseCreatedFromOrigin)));
+      }
+    }
+
+    Widget buildTrailing(Widget badge) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (kind == _TileKind.bought)
+          IconButton(
+            key: Key('shopping-create-expense-${item.id}'),
+            tooltip: t.expenseCreateFromItem,
+            icon: const Icon(Icons.euro),
+            onPressed: busy ? null : createExpenseFromItem,
+          ),
+        badge,
+        if (menu != null) menu,
+      ],
+    );
 
     if (kind == _TileKind.cancelled) {
       return LuminaCard(

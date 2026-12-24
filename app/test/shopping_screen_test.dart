@@ -292,4 +292,56 @@ void main() {
       expect(find.byKey(const Key('shopping-menu-i2')), findsNothing);
     },
   );
+
+  testWidgets(
+    'R-27: criar despesa a partir de item comprado pré-preenche título e liga shoppingItemId',
+    (tester) async {
+      final expenses = FakeExpenseStore();
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]);
+      final shopping = FakeShopping([
+        ShoppingItem(
+          id: 'sh-bought',
+          spaceId: 's1',
+          name: 'Detergente',
+          status: ShoppingStatus.bought,
+          createdAt: DateTime(2026, 12, 20),
+          boughtAt: DateTime(2026, 12, 21),
+        ),
+      ]);
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const ShoppingScreen()),
+          auth: FakeAuth(signedIn: true),
+          shopping: shopping,
+          expenses: expenses,
+          members: members,
+        ),
+      );
+      final ctx = tester.element(find.byType(ShoppingScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('shopping-create-expense-sh-bought')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detergente'), findsWidgets);
+      await tester.enterText(find.byKey(const Key('expenses-amount')), '4,50');
+      await tester.tap(find.byKey(const Key('expenses-create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(expenses.items.length, 1);
+      expect(expenses.items.single.title, 'Detergente');
+      expect(expenses.items.single.shoppingItemId, 'sh-bought');
+    },
+  );
 }

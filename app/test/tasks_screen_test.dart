@@ -840,4 +840,47 @@ void main() {
       expect(find.byKey(const Key('task-delete')), findsNothing);
     },
   );
+
+  testWidgets(
+    'R-27: criar despesa a partir do detalhe da tarefa pré-preenche título e liga taskId',
+    (tester) async {
+      final expenses = FakeExpenseStore();
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+      ]);
+      final tasks = FakeTasks([_task('t-exp', 'Pintar sala', TaskStatus.todo)]);
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const TasksScreen()),
+          auth: FakeAuth(signedIn: true),
+          tasks: tasks,
+          expenses: expenses,
+          members: members,
+        ),
+      );
+      final ctx = tester.element(find.byType(TasksScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('task-tile-t-exp')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-create-expense')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pintar sala'), findsWidgets);
+      await tester.enterText(find.byKey(const Key('expenses-amount')), '20,00');
+      await tester.tap(find.byKey(const Key('expenses-create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(expenses.items.length, 1);
+      expect(expenses.items.single.title, 'Pintar sala');
+      expect(expenses.items.single.taskId, 't-exp');
+    },
+  );
 }
