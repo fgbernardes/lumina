@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/formatters.dart';
@@ -503,6 +504,142 @@ void main() {
       await tester.pumpAndSettle();
       expect(tasks.calls, contains('done:t1'));
       expect(tasks.tasks.single.status, TaskStatus.done);
+    },
+  );
+
+  testWidgets(
+    'R-06: admin escolhe responsável ao criar, vê na lista e limpa no detalhe',
+    (tester) async {
+      final tasks = FakeTasks();
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Bruno',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: members,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('task-title')),
+        'Lavar vidros',
+      );
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bruno').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(tasks.tasks.single.assigneeId, 'u2');
+      expect(find.textContaining('Bruno'), findsOneWidget);
+
+      // No detalhe, limpar responsável
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sem responsável').last);
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.assigneeId, isNull);
+    },
+  );
+
+  testWidgets(
+    'R-06: membro comum não vê seletor de responsável e erro RLS é traduzido',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Varrer',
+          TaskStatus.todo,
+          createdBy: 'u1',
+          assigneeId: 'u2',
+        ),
+      ]);
+      final members = FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Ana',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.member,
+          displayName: 'Bruno',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: members,
+      );
+      await tester.pumpAndSettle();
+
+      // Ao criar, membro comum não vê seletor
+      await tester.tap(find.byKey(const Key('tasks-create')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-assignee')), findsNothing);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      // No detalhe, membro comum só vê leitura
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task-assignee')), findsNothing);
+      expect(find.byKey(const Key('task-assignee-readonly')), findsOneWidget);
+      expect(find.text('Bruno'), findsOneWidget);
+
+      // Erro RLS traduzido ao alterar zona como admin com erro 42501
+      await tester.pumpWidget(const SizedBox.shrink());
+      final errTasks =
+          FakeTasks([_task('t1', 'Varrer', TaskStatus.todo, createdBy: 'u1')])
+            ..updateError = const PostgrestException(
+              message: 'denied',
+              code: '42501',
+            );
+      await _pump(
+        tester,
+        errTasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+          const SpaceMember(
+            userId: 'u2',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-assignee')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bruno').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Não tens permissão para fazer esta ação.'),
+        findsOneWidget,
+      );
     },
   );
 }

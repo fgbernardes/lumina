@@ -87,6 +87,7 @@ class FakeSpaces implements MySpacesRepository {
   List<SpaceSummary> spaces;
   Object? listError;
   Object? createError;
+  Object? updateError;
   Completer<void>? gate;
   int listCalls = 0;
 
@@ -123,6 +124,7 @@ const garagem = SpaceSummary(
 );
 
 class FakeTasks implements TasksRepository {
+  Object? updateError;
   FakeTasks([List<Task>? initial]) : tasks = [...?initial];
   List<Task> tasks;
   Object? listError;
@@ -147,10 +149,12 @@ class FakeTasks implements TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
   }) async {
     calls.add('create:$spaceId:${title.trim()}');
     if (zoneId != null) calls.add('create-zone:$zoneId');
     if (dueAt != null) calls.add('create-due');
+    if (assigneeId != null) calls.add('create-assignee:$assigneeId');
     if (createError != null) throw createError!;
     final task = Task(
       id: 't${tasks.length + 1}',
@@ -160,6 +164,7 @@ class FakeTasks implements TasksRepository {
       createdAt: DateTime.utc(2026, 11, 6, tasks.length),
       zoneId: zoneId,
       dueAt: dueAt,
+      assigneeId: assigneeId,
     );
     tasks.add(task);
     return task;
@@ -170,21 +175,32 @@ class FakeTasks implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
     bool updateZone = true,
     bool updateDue = true,
+    bool updateAssignee = false,
   }) async {
+    if (updateError != null) throw updateError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
     final nextZone = updateZone ? zoneId : (i >= 0 ? tasks[i].zoneId : null);
     final nextDue = updateDue ? dueAt : (i >= 0 ? tasks[i].dueAt : null);
+    final nextAssignee = updateAssignee
+        ? assigneeId
+        : (i >= 0 ? tasks[i].assigneeId : null);
     calls.add(
       'update:$taskId:${nextZone ?? ''}:${nextDue == null ? '' : nextDue.toIso8601String()}',
     );
+    if (updateAssignee) {
+      calls.add('update-assignee:$taskId:${assigneeId ?? ''}');
+    }
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
       zoneId: nextZone,
       dueAt: nextDue,
+      assigneeId: nextAssignee,
       clearZone: updateZone && zoneId == null,
       clearDue: updateDue && dueAt == null,
+      clearAssignee: updateAssignee && assigneeId == null,
     );
   }
 

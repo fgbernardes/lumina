@@ -12,7 +12,10 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
+import '../../core/errors/friendly_error.dart';
+import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
+import '../../domain/models/space_member.dart';
 import 'task_detail_screen.dart';
 
 /// Lista do espaço atual: criar com título e passar de `todo` a `done`.
@@ -276,6 +279,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
   Widget? _subtitle(Task task) {
     final t = AppLocalizations.of(context);
     final zones = ref.watch(zonesForSpaceProvider(widget.spaceId)).value ?? [];
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
     String? name;
     if (task.zoneId != null) {
       for (final z in zones) {
@@ -285,10 +291,20 @@ class _TaskListState extends ConsumerState<_TaskList> {
         }
       }
     }
+    String? assigneeName;
+    if (task.assigneeId != null) {
+      for (final m in members) {
+        if (m.userId == task.assigneeId) {
+          assigneeName = memberDisplayName(m, t.dashUnknownMember);
+          break;
+        }
+      }
+    }
     final line = taskDetailsLine(
       t,
       task,
       zoneName: name,
+      assigneeName: assigneeName,
       now: ref.watch(clockProvider)(),
     );
     if (line.isEmpty) return null;
@@ -339,6 +355,7 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   String? _error;
   String? _zoneId;
   DateTime? _dueAt;
+  String? _assigneeId;
 
   @override
   void dispose() {
@@ -361,13 +378,14 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
             title: _title.text,
             zoneId: _zoneId,
             dueAt: _dueAt == null ? null : taskDueOn(_dueAt!),
+            assigneeId: _assigneeId,
           );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.tasksCreateError;
+          _error = friendlyErrorMessage(t, e, fallback: t.tasksCreateError);
         });
       }
     }
@@ -376,6 +394,13 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
+    final isAdmin = members.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
@@ -404,6 +429,31 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
                   onZoneId: (v) => setState(() => _zoneId = v),
                   onDueAt: (v) => setState(() => _dueAt = v),
                 ),
+                if (isAdmin && members.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String?>(
+                    key: const Key('task-assignee'),
+                    // ignore: deprecated_member_use
+                    value: _assigneeId,
+                    decoration: InputDecoration(labelText: t.tasksAssignee),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t.tasksNoAssignee),
+                      ),
+                      for (final m in members)
+                        DropdownMenuItem<String?>(
+                          value: m.userId,
+                          child: Text(
+                            memberDisplayName(m, t.dashUnknownMember),
+                          ),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _assigneeId = v),
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),

@@ -385,4 +385,32 @@ void main() {
   test('R-05: startTaskPayload envia status in_progress', () {
     expect(startTaskPayload(), {'status': 'in_progress'});
   });
+
+  test(
+    'R-06: createTaskPayload e updateTaskDetailsPayload suportam assignee_id',
+    () {
+      expect(
+        createTaskPayload(spaceId: 's1', title: 'Regar', assigneeId: 'u2'),
+        {'space_id': 's1', 'title': 'Regar', 'assignee_id': 'u2'},
+      );
+      expect(
+        updateTaskDetailsPayload(
+          assigneeId: 'u2',
+          updateZone: false,
+          updateDue: false,
+          updateAssignee: true,
+        ),
+        {'assignee_id': 'u2'},
+      );
+      expect(
+        updateTaskDetailsPayload(
+          assigneeId: null,
+          updateZone: false,
+          updateDue: false,
+          updateAssignee: true,
+        ),
+        {'assignee_id': null},
+      );
+    },
+  );
 }

@@ -52,6 +52,7 @@ class Task {
     bool clearVerified = false,
     String? createdBy,
     String? assigneeId,
+    bool clearAssignee = false,
   }) => Task(
     id: id,
     spaceId: spaceId,
@@ -65,7 +66,7 @@ class Task {
     executedBy: clearExecuted ? null : (executedBy ?? this.executedBy),
     verifiedAt: clearVerified ? null : (verifiedAt ?? this.verifiedAt),
     createdBy: createdBy ?? this.createdBy,
-    assigneeId: assigneeId ?? this.assigneeId,
+    assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
   );
 }
 

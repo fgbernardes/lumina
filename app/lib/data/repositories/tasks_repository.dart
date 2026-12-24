@@ -13,13 +13,16 @@ abstract class TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
   });
   Future<void> updateDetails(
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
     bool updateZone = true,
     bool updateDue = true,
+    bool updateAssignee = false,
   });
   Future<void> startTask(String taskId);
   Future<void> markDone(String taskId);
@@ -60,6 +63,7 @@ class SupabaseTasksRepository implements TasksRepository {
     required String title,
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
   }) async {
     final row = await _client
         .from('tasks')
@@ -69,6 +73,7 @@ class SupabaseTasksRepository implements TasksRepository {
             title: title,
             zoneId: zoneId,
             dueAt: dueAt,
+            assigneeId: assigneeId,
           ),
         )
         .select(_columns)
@@ -81,14 +86,18 @@ class SupabaseTasksRepository implements TasksRepository {
     String taskId, {
     String? zoneId,
     DateTime? dueAt,
+    String? assigneeId,
     bool updateZone = true,
     bool updateDue = true,
+    bool updateAssignee = false,
   }) async {
     final payload = updateTaskDetailsPayload(
       zoneId: zoneId,
       dueAt: dueAt,
+      assigneeId: assigneeId,
       updateZone: updateZone,
       updateDue: updateDue,
+      updateAssignee: updateAssignee,
     );
     if (payload.isEmpty) return;
     final rows = await _client
@@ -258,21 +267,26 @@ Map<String, dynamic> createTaskPayload({
   required String title,
   String? zoneId,
   DateTime? dueAt,
+  String? assigneeId,
 }) => {
   'space_id': spaceId,
   'title': title.trim(),
   'zone_id': ?zoneId,
   'due_at': ?dueAt?.toUtc().toIso8601String(),
+  'assignee_id': ?assigneeId,
 };
 
 Map<String, dynamic> updateTaskDetailsPayload({
   String? zoneId,
   DateTime? dueAt,
+  String? assigneeId,
   bool updateZone = true,
   bool updateDue = true,
+  bool updateAssignee = false,
 }) => {
   if (updateZone) 'zone_id': zoneId,
   if (updateDue) 'due_at': dueAt?.toUtc().toIso8601String(),
+  if (updateAssignee) 'assignee_id': assigneeId,
 };
 
 Map<String, dynamic> startTaskPayload() => {'status': 'in_progress'};

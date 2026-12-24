@@ -485,5 +485,7 @@
   "tasksStatusTodo": "Pendente",
   "tasksStatusInProgress": "Em curso",
   "tasksStatusDone": "Feita",
-  "tasksStatusCancelled": "Cancelada"
+  "tasksStatusCancelled": "Cancelada",
+  "tasksAssignee": "Responsável",
+  "tasksNoAssignee": "Sem responsável"
 }

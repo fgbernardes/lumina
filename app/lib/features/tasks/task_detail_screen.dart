@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_members_repository.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
@@ -54,7 +55,7 @@ class TaskDetailScreen extends ConsumerWidget {
           : null,
       body: Column(
         children: [
-          _TaskDetails(task: shown, canEdit: canEdit),
+          _TaskDetails(task: shown, canEdit: canEdit, isAdmin: isAdmin),
           if (canEdit) _OpenActions(task: shown),
           if (shown.status == TaskStatus.done)
             _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
@@ -70,9 +71,14 @@ class TaskDetailScreen extends ConsumerWidget {
 }
 
 class _TaskDetails extends ConsumerStatefulWidget {
-  const _TaskDetails({required this.task, required this.canEdit});
+  const _TaskDetails({
+    required this.task,
+    required this.canEdit,
+    required this.isAdmin,
+  });
   final Task task;
   final bool canEdit;
+  final bool isAdmin;
 
   @override
   ConsumerState<_TaskDetails> createState() => _TaskDetailsState();
@@ -86,6 +92,8 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
     bool updateZone = false,
     DateTime? dueAt,
     bool updateDue = false,
+    String? assigneeId,
+    bool updateAssignee = false,
   }) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -97,8 +105,10 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
             widget.task.id,
             zoneId: zoneId,
             dueAt: dueAt == null ? null : taskDueOn(dueAt),
+            assigneeId: assigneeId,
             updateZone: updateZone,
             updateDue: updateDue,
+            updateAssignee: updateAssignee,
           );
       ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
       ref.invalidate(myDashboardProvider(widget.task.spaceId));
@@ -120,17 +130,68 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final zones =
         ref.watch(zonesForSpaceProvider(widget.task.spaceId)).value ?? const [];
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.task.spaceId)).value ??
+        const <SpaceMember>[];
+    final currentAssignee = widget.task.assigneeId;
+    final assigneeInList =
+        currentAssignee != null &&
+        members.any((m) => m.userId == currentAssignee);
+    String assigneeLabel = t.tasksNoAssignee;
+    if (currentAssignee != null) {
+      final match = members
+          .where((m) => m.userId == currentAssignee)
+          .firstOrNull;
+      assigneeLabel = match != null
+          ? memberDisplayName(match, t.dashUnknownMember)
+          : t.dashUnknownMember;
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: TaskPlacementFields(
-        zones: zones,
-        zoneId: widget.task.zoneId,
-        dueAt: widget.task.dueAt,
-        readOnly: !widget.canEdit || _busy,
-        onZoneId: (v) => _save(zoneId: v, updateZone: true),
-        onDueAt: (v) => _save(dueAt: v, updateDue: true),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TaskPlacementFields(
+            zones: zones,
+            zoneId: widget.task.zoneId,
+            dueAt: widget.task.dueAt,
+            readOnly: !widget.canEdit || _busy,
+            onZoneId: (v) => _save(zoneId: v, updateZone: true),
+            onDueAt: (v) => _save(dueAt: v, updateDue: true),
+          ),
+          if (widget.isAdmin && widget.canEdit && members.isNotEmpty)
+            DropdownButtonFormField<String?>(
+              key: const Key('task-assignee'),
+              // ignore: deprecated_member_use
+              value: assigneeInList ? currentAssignee : null,
+              decoration: InputDecoration(labelText: t.tasksAssignee),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(t.tasksNoAssignee),
+                ),
+                for (final m in members)
+                  DropdownMenuItem<String?>(
+                    value: m.userId,
+                    child: Text(memberDisplayName(m, t.dashUnknownMember)),
+                  ),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) => _save(assigneeId: v, updateAssignee: true),
+            )
+          else if (currentAssignee != null)
+            ListTile(
+              key: const Key('task-assignee-readonly'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(t.tasksAssignee),
+              subtitle: Text(assigneeLabel),
+            ),
+        ],
       ),
     );
   }
