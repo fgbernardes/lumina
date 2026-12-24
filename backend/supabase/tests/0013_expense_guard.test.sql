@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pt'),
@@ -77,9 +77,11 @@ select throws_ok(
       where id = (select v from ids where k = 'e1') $$,
   '42501', null, 'Criador não muda a origem (tarefa ou compra)');
 
--- As partes não se escrevem diretamente (sem política de update)
-update expense_shares set amount_cents = 0
- where expense_id = (select v from ids where k = 'e1');
+-- As partes não se escrevem diretamente (privilégio revogado na 0026)
+select throws_ok(
+  $$ update expense_shares set amount_cents = 0
+      where expense_id = (select v from ids where k = 'e1') $$,
+  '42501', null, 'Escrita direta em expense_shares recusada por privilégio');
 select is((select sum(amount_cents)::bigint from expense_shares
             where expense_id = (select v from ids where k = 'e1')), 1000::bigint,
   'Criador não reescreve as partes');
@@ -147,6 +149,3 @@ select is((select sum(balance_cents)::bigint from expense_balances
 select is((select count(*)::int from expenses
             where space_id = '11111111-1111-1111-1111-111111111111'), 2,
   'Só ficaram as duas despesas válidas');
-
-select * from finish();
-rollback;
