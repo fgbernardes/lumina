@@ -715,40 +715,66 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
   String acceptResult;
   Object? listError;
   Object? createError;
+  Object? revokeError;
   Object? acceptError;
-  Completer<void>? gate;
   final calls = <String>[];
+  final revokedTokens = <String>{};
+  int _seq = 0;
 
   @override
   Future<List<SpaceInvite>> listPending(String spaceId) async {
-    calls.add('list:$spaceId');
-    if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
-    return sortInvites(
-      pending.where((i) => i.spaceId == spaceId && i.isPending).toList(),
-    );
+    return sortInvites([
+      for (final i in pending)
+        if (i.spaceId == spaceId && i.isPending) i,
+    ]);
   }
 
   @override
-  Future<SpaceInvite> create({required String spaceId}) async {
+  Future<SpaceInvite> create({
+    required String spaceId,
+    SpaceRole role = SpaceRole.member,
+  }) async {
     calls.add('create:$spaceId');
     if (createError != null) throw createError!;
+    _seq++;
     final invite = SpaceInvite(
-      id: 'inv${pending.length + 1}',
+      id: 'inv$_seq',
       spaceId: spaceId,
-      token: 'tok-${pending.length + 1}',
-      role: SpaceRole.member,
+      token: 'tok-$_seq',
+      role: role,
       invitedBy: 'u1',
-      expiresAt: DateTime(2026, 12, 6, 12),
+      expiresAt: DateTime(2027, 1, 1),
     );
     pending.add(invite);
     return invite;
   }
 
   @override
+  Future<void> revoke({
+    required String spaceId,
+    required String inviteId,
+  }) async {
+    calls.add('revoke:$spaceId:$inviteId');
+    if (revokeError != null) throw revokeError!;
+    for (final i in pending) {
+      if (i.id == inviteId && i.spaceId == spaceId) {
+        revokedTokens.add(i.token);
+      }
+    }
+    pending = pending
+        .where((i) => !(i.id == inviteId && i.spaceId == spaceId))
+        .toList();
+  }
+
+  @override
   Future<String> accept(String token) async {
-    calls.add('accept:${token.trim()}');
+    final normalized = normalizeInviteToken(token);
+    calls.add('accept:$normalized');
     if (acceptError != null) throw acceptError!;
+    if (revokedTokens.contains(normalized)) {
+      throw StateError('Convite inválido');
+    }
     return acceptResult;
   }
 }

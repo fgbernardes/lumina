@@ -8,7 +8,16 @@ void main() {
     expect(createInvitePayload(spaceId: 's1', invitedBy: 'u1'), {
       'space_id': 's1',
       'invited_by': 'u1',
+      'role': 'member',
     });
+    expect(
+      createInvitePayload(
+        spaceId: 's1',
+        invitedBy: 'u1',
+        role: SpaceRole.admin,
+      ),
+      {'space_id': 's1', 'invited_by': 'u1', 'role': 'admin'},
+    );
     final i = inviteFromRow({
       'id': 'inv1',
       'space_id': 's1',

@@ -91,8 +91,9 @@ void main() {
     final invites = FakeSpaceInvites();
     await _pump(tester, invites: invites);
     await tester.tap(find.byKey(const Key('members-invite')));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-invite-create-confirm')));
+    await tester.pumpAndSettle();
     expect(invites.calls, contains('create:s1'));
     expect(find.byKey(const Key('members-invite-token')), findsOneWidget);
     expect(find.text('tok-1'), findsWidgets);
@@ -360,6 +361,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(members.removeCalls.single.userId, 'u2');
       expect(find.byKey(const Key('members-item-u2')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'R-23: escolher papel admin ao criar convite, ver papel na lista e revogar',
+    (tester) async {
+      final invites = FakeSpaceInvites();
+      await _pump(tester, invites: invites);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('members-invite')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin').last);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('members-invite-create-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-done')));
+      await tester.pumpAndSettle();
+
+      expect(invites.pending.single.role, SpaceRole.admin);
+      expect(find.textContaining('Admin · Expira a'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('members-invite-revoke-inv1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-revoke-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(invites.calls, contains('revoke:s1:inv1'));
+      expect(find.byKey(const Key('members-invite-inv1')), findsNothing);
+      await expectLater(invites.accept('tok-1'), throwsStateError);
     },
   );
 }

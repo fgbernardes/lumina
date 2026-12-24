@@ -89,13 +89,22 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               ),
             ],
             const SizedBox(height: 24),
-            if (loggedIn)
+            if (loggedIn) ...[
               FilledButton(
                 key: const Key('invite-accept'),
                 onPressed: _busy ? null : _accept,
                 child: Text(t.inviteAccept),
-              )
-            else
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const Key('invite-go-spaces'),
+                  onPressed: () =>
+                      GoRouter.maybeOf(context)?.go(AppRoutes.spaces),
+                  child: Text(t.inviteGoSpaces),
+                ),
+              ],
+            ] else
               FilledButton(
                 key: const Key('invite-login'),
                 onPressed: _goAuth,

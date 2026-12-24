@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/auth_redirect.dart';
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_invite.dart';
 import '../supabase_client.dart';
@@ -9,7 +10,11 @@ import 'spaces_repository.dart';
 /// Convites do espaço: criar e listar (admin, RLS) e aceitar (`accept_invite`).
 abstract class SpaceInvitesRepository {
   Future<List<SpaceInvite>> listPending(String spaceId);
-  Future<SpaceInvite> create({required String spaceId});
+  Future<SpaceInvite> create({
+    required String spaceId,
+    SpaceRole role = SpaceRole.member,
+  });
+  Future<void> revoke({required String spaceId, required String inviteId});
   Future<String> accept(String token);
 }
 
@@ -32,17 +37,36 @@ class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
   }
 
   @override
-  Future<SpaceInvite> create({required String spaceId}) async {
+  Future<SpaceInvite> create({
+    required String spaceId,
+    SpaceRole role = SpaceRole.member,
+  }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) {
       throw StateError('Sessão inválida');
     }
     final row = await _client
         .from('space_invites')
-        .insert(createInvitePayload(spaceId: spaceId, invitedBy: uid))
+        .insert(
+          createInvitePayload(spaceId: spaceId, invitedBy: uid, role: role),
+        )
         .select(_columns)
         .single();
     return inviteFromRow(row);
+  }
+
+  @override
+  Future<void> revoke({
+    required String spaceId,
+    required String inviteId,
+  }) async {
+    final rows = await _client
+        .from('space_invites')
+        .delete()
+        .eq('space_id', spaceId)
+        .eq('id', inviteId)
+        .select('id');
+    ensureRowUpdated(rows);
   }
 
   @override
@@ -54,7 +78,8 @@ class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
 Map<String, dynamic> createInvitePayload({
   required String spaceId,
   required String invitedBy,
-}) => {'space_id': spaceId, 'invited_by': invitedBy};
+  SpaceRole role = SpaceRole.member,
+}) => {'space_id': spaceId, 'invited_by': invitedBy, 'role': toDbEnum(role)};
 
 /// Ligação para partilhar o código (a app ainda pede para o colar em Espaços).
 String inviteShareLink(String token) =>
