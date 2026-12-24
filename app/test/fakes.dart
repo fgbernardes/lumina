@@ -521,6 +521,20 @@ class FakeExpenseStore implements ExpenseStore {
   }
 
   @override
+  Future<void> deleteExpense(String expenseId) async {
+    calls.add('deleteExpense:$expenseId');
+    items.removeWhere((e) => e.id == expenseId);
+    balance = 0;
+  }
+
+  @override
+  Future<void> deleteSettlement(String settlementId) async {
+    calls.add('deleteSettlement:$settlementId');
+    settlements.removeWhere((s) => s.id == settlementId);
+    balance = 0;
+  }
+
+  @override
   Future<int> myBalance(String spaceId) async {
     calls.add('balance:$spaceId');
     if (gate != null) await gate!.future;

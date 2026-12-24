@@ -513,5 +513,15 @@
   "shoppingDeleteConfirmBody": "Este artigo vai ser apagado da lista de compras.",
   "shoppingDeleteConfirm": "Apagar",
   "shoppingDeleteError": "Não deu para apagar o artigo.",
-  "shoppingSave": "Guardar"
+  "shoppingSave": "Guardar",
+  "expensesDelete": "Apagar despesa",
+  "expensesDeleteConfirmTitle": "Apagar despesa",
+  "expensesDeleteConfirmBody": "Esta despesa vai ser apagada e o saldo do espaço será recalculado.",
+  "expensesDeleteConfirm": "Apagar",
+  "expensesDeleteError": "Não deu para apagar a despesa.",
+  "settlementsDelete": "Apagar acerto",
+  "settlementsDeleteConfirmTitle": "Apagar acerto",
+  "settlementsDeleteConfirmBody": "Este acerto vai ser apagado e o saldo do espaço será recalculado.",
+  "settlementsDeleteConfirm": "Apagar",
+  "settlementsDeleteError": "Não deu para apagar o acerto."
 }

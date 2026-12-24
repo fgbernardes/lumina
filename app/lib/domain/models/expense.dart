@@ -45,3 +45,14 @@ class Expense {
   final String? shoppingItemId;
   final String? taskId;
 }
+
+/// Apagar despesa: só admin ou quem a criou E pagou (W2 / decisão 31 / migração 0024).
+bool canDeleteExpense({
+  required Expense expense,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  return expense.createdBy == userId && expense.paidBy == userId;
+}

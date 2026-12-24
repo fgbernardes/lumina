@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
@@ -115,10 +116,93 @@ class _ExpensesBody extends ConsumerWidget {
     final list = ref.watch(expensesForSpaceProvider(spaceId));
     final settlements = ref.watch(settlementsForSpaceProvider(spaceId));
     final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final memberList = members.value ?? const <SpaceMember>[];
+    final isAdmin = memberList.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
     final names = {
-      for (final m in members.value ?? const <SpaceMember>[])
+      for (final m in memberList)
         m.userId: memberDisplayName(m, t.dashUnknownMember),
     };
+
+    Future<void> confirmDeleteExpense(Expense expense) async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t.expensesDeleteConfirmTitle),
+          content: Text(t.expensesDeleteConfirmBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(t.cancel),
+            ),
+            FilledButton(
+              key: const Key('expenses-delete-confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(t.expensesDeleteConfirm),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      try {
+        await ref.read(expenseStoreProvider).deleteExpense(expense.id);
+        ref.invalidate(expensesForSpaceProvider(spaceId));
+        ref.invalidate(myBalanceProvider(spaceId));
+        ref.invalidate(myDashboardProvider(spaceId));
+        ref.invalidate(spaceDashboardProvider(spaceId));
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                friendlyErrorMessage(t, e, fallback: t.expensesDeleteError),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    Future<void> confirmDeleteSettlement(Settlement settlement) async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t.settlementsDeleteConfirmTitle),
+          content: Text(t.settlementsDeleteConfirmBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(t.cancel),
+            ),
+            FilledButton(
+              key: const Key('settlements-delete-confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(t.settlementsDeleteConfirm),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      try {
+        await ref.read(expenseStoreProvider).deleteSettlement(settlement.id);
+        ref.invalidate(settlementsForSpaceProvider(spaceId));
+        ref.invalidate(myBalanceProvider(spaceId));
+        ref.invalidate(myDashboardProvider(spaceId));
+        ref.invalidate(spaceDashboardProvider(spaceId));
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                friendlyErrorMessage(t, e, fallback: t.settlementsDeleteError),
+              ),
+            ),
+          );
+        }
+      }
+    }
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -166,11 +250,21 @@ class _ExpensesBody extends ConsumerWidget {
                   _ExpenseTile(
                     expense: e,
                     paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                    onDelete:
+                        canDeleteExpense(
+                          expense: e,
+                          userId: myId,
+                          isAdmin: isAdmin,
+                        )
+                        ? () => confirmDeleteExpense(e)
+                        : null,
                   ),
               _SettlementsSection(
                 spaceId: spaceId,
                 value: settlements,
                 names: names,
+                isAdmin: isAdmin,
+                onDeleteSettlement: confirmDeleteSettlement,
               ),
               const SizedBox(height: 8),
               const LuminaLumaBanner(
@@ -251,9 +345,14 @@ class _BalanceBanner extends ConsumerWidget {
 }
 
 class _ExpenseTile extends StatelessWidget {
-  const _ExpenseTile({required this.expense, required this.paidByName});
+  const _ExpenseTile({
+    required this.expense,
+    required this.paidByName,
+    this.onDelete,
+  });
   final Expense expense;
   final String paidByName;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -283,10 +382,22 @@ class _ExpenseTile extends StatelessWidget {
         subtitle: Text(
           '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
         ),
-        trailing: LuminaStatusBadge(
-          label: formatEuros(expense.amountCents),
-          icon: Icons.euro,
-          tone: LuminaBadgeTone.info,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LuminaStatusBadge(
+              label: formatEuros(expense.amountCents),
+              icon: Icons.euro,
+              tone: LuminaBadgeTone.info,
+            ),
+            if (onDelete != null)
+              IconButton(
+                key: Key('expenses-delete-${expense.id}'),
+                tooltip: t.expensesDelete,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: onDelete,
+              ),
+          ],
         ),
       ),
     );
@@ -688,10 +799,14 @@ class _SettlementsSection extends ConsumerWidget {
     required this.spaceId,
     required this.value,
     required this.names,
+    required this.isAdmin,
+    required this.onDeleteSettlement,
   });
   final String spaceId;
   final AsyncValue<List<Settlement>> value;
   final Map<String, String> names;
+  final bool isAdmin;
+  final ValueChanged<Settlement> onDeleteSettlement;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -728,6 +843,9 @@ class _SettlementsSection extends ConsumerWidget {
                 settlement: s,
                 fromName: names[s.fromUser] ?? t.dashUnknownMember,
                 toName: names[s.toUser] ?? t.dashUnknownMember,
+                onDelete: canDeleteSettlement(settlement: s, isAdmin: isAdmin)
+                    ? () => onDeleteSettlement(s)
+                    : null,
               ),
           ],
         );
@@ -741,10 +859,12 @@ class _SettlementTile extends StatelessWidget {
     required this.settlement,
     required this.fromName,
     required this.toName,
+    this.onDelete,
   });
   final Settlement settlement;
   final String fromName;
   final String toName;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -760,6 +880,14 @@ class _SettlementTile extends StatelessWidget {
         ),
       ),
       subtitle: Text(formatDay(settlement.settledAt)),
+      trailing: onDelete == null
+          ? null
+          : IconButton(
+              key: Key('settlements-delete-${settlement.id}'),
+              tooltip: t.settlementsDelete,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: onDelete,
+            ),
     );
   }
 }

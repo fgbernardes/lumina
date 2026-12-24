@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/formatters.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
@@ -28,6 +29,8 @@ abstract class ExpenseStore {
     required String toUser,
     required int amountCents,
   });
+  Future<void> deleteExpense(String expenseId);
+  Future<void> deleteSettlement(String settlementId);
 }
 
 class SupabaseExpenseStore implements ExpenseStore {
@@ -117,6 +120,26 @@ class SupabaseExpenseStore implements ExpenseStore {
         .select(_settlementColumns)
         .single();
     return settlementFromRow(row);
+  }
+
+  @override
+  Future<void> deleteExpense(String expenseId) async {
+    final rows = await _client
+        .from('expenses')
+        .delete()
+        .eq('id', expenseId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> deleteSettlement(String settlementId) async {
+    final rows = await _client
+        .from('settlements')
+        .delete()
+        .eq('id', settlementId)
+        .select('id');
+    ensureRowUpdated(rows);
   }
 }
 

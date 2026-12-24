@@ -294,4 +294,113 @@ void main() {
       expect(field.controller?.text, isEmpty);
     },
   );
+
+  testWidgets(
+    'R-11 (W2 / decisão 31): apagar despesa (criou E pagou ou admin) e acerto (só admin) atualiza saldo',
+    (tester) async {
+      final ownExpense = Expense(
+        id: 'e1',
+        spaceId: 's1',
+        title: 'Supermercado',
+        amountCents: 2000,
+        currency: 'EUR',
+        paidBy: 'u1',
+        split: SplitMethod.equal,
+        spentAt: DateTime(2026, 12, 1),
+        createdBy: 'u1',
+        createdAt: DateTime(2026, 12, 1),
+      );
+      final otherPaidExpense = Expense(
+        id: 'e2',
+        spaceId: 's1',
+        title: 'Internet',
+        amountCents: 3000,
+        currency: 'EUR',
+        paidBy: 'u2',
+        split: SplitMethod.equal,
+        spentAt: DateTime(2026, 12, 1),
+        createdBy: 'u1',
+        createdAt: DateTime(2026, 12, 1),
+      );
+      final settlement = Settlement(
+        id: 'st1',
+        spaceId: 's1',
+        fromUser: 'u1',
+        toUser: 'u2',
+        amountCents: 500,
+        settledAt: DateTime(2026, 12, 2),
+        createdBy: 'u1',
+      );
+
+      // Como membro comum u1: pode apagar e1 (criou E pagou), não pode apagar e2 nem st1!
+      final storeMember = FakeExpenseStore(
+        items: [ownExpense, otherPaidExpense],
+        settlements: [settlement],
+        balance: 1000,
+      );
+      await _pump(
+        tester,
+        expenses: storeMember,
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Ana',
+          ),
+          const SpaceMember(
+            userId: 'u2',
+            role: SpaceRole.admin,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('expenses-delete-e1')), findsOneWidget);
+      expect(find.byKey(const Key('expenses-delete-e2')), findsNothing);
+      expect(find.byKey(const Key('settlements-delete-st1')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('expenses-delete-e1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(storeMember.calls, contains('deleteExpense:e1'));
+      expect(find.text('Supermercado'), findsNothing);
+      expect(find.text('Estás em dia.'), findsOneWidget);
+
+      // Como admin u1: pode apagar st1 e saldo atualiza-se
+      await tester.pumpWidget(const SizedBox.shrink());
+      final storeAdmin = FakeExpenseStore(
+        items: const [],
+        settlements: [settlement],
+        balance: -500,
+      );
+      await _pump(
+        tester,
+        expenses: storeAdmin,
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+          const SpaceMember(
+            userId: 'u2',
+            role: SpaceRole.member,
+            displayName: 'Bruno',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('settlements-delete-st1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settlements-delete-st1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settlements-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(storeAdmin.calls, contains('deleteSettlement:st1'));
+      expect(find.byKey(const Key('expenses-settlement-st1')), findsNothing);
+      expect(find.text('Estás em dia.'), findsOneWidget);
+    },
+  );
 }
