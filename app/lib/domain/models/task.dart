@@ -91,7 +91,7 @@ bool isTaskOverdue(Task task, DateTime now) {
 /// Data do prazo à hora 20:00 local, alinhada com a Luma.
 DateTime taskDueOn(DateTime day) => DateTime(day.year, day.month, day.day, 20);
 
-/// Confirmar dá pontos. O executor não se autoconfirma, salvo se for admin.
+/// Confirmar dá pontos. Ninguém confirma a própria tarefa, nem mesmo um admin (B1 / decisão 28).
 /// Sem `executed_by` a RPC não consegue atribuir os pontos.
 bool canVerifyTask({
   required Task task,
@@ -100,7 +100,7 @@ bool canVerifyTask({
 }) {
   if (task.status != TaskStatus.done || task.isVerified) return false;
   if (task.executedBy == null || userId == null) return false;
-  if (task.executedBy == userId && !isAdmin) return false;
+  if (task.executedBy == userId) return false;
   return true;
 }
 

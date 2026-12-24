@@ -366,7 +366,9 @@ void main() {
     expect(find.byKey(const Key('supply-create')), findsOneWidget);
   });
 
-  testWidgets('um admin confirma a própria tarefa', (tester) async {
+  testWidgets('um admin não confirma a própria tarefa (B1 / decisão 28)', (
+    tester,
+  ) async {
     final tasks = FakeTasks([
       _task('t2', 'Varrer', TaskStatus.done, executedBy: 'u1'),
     ]);
@@ -384,7 +386,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('task-tile-t2')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('task-verify')), findsOneWidget);
+    expect(find.byKey(const Key('task-verify')), findsNothing);
     expect(find.byKey(const Key('task-reopen')), findsOneWidget);
   });
 
