@@ -433,7 +433,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             onPressed: busy ? null : createExpenseFromItem,
           ),
         badge,
-        if (menu != null) menu,
+        ?menu,
       ],
     );
 
