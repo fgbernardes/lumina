@@ -47,4 +47,33 @@ void main() {
     expect(isInviteLocation('/invite/abc123'), isTrue);
     expect(isInviteLocation('/members'), isFalse);
   });
+
+  test(
+    'normalizeInviteToken extrai o código de ligações e valida esquemas',
+    () {
+      expect(
+        normalizeInviteToken('com.culturagratis.lumina://invite/abc123'),
+        'abc123',
+      );
+      expect(
+        normalizeInviteToken('  com.culturagratis.lumina://invite/abc123  '),
+        'abc123',
+      );
+      expect(
+        normalizeInviteToken('https://culturagratis.com/invite/xyz789'),
+        'xyz789',
+      );
+      expect(normalizeInviteToken('/invite/xyz789'), 'xyz789');
+      expect(normalizeInviteToken('  codigosimples  '), 'codigosimples');
+      expect(normalizeInviteToken('   '), '');
+      expect(normalizeInviteToken('javascript://invite/abc123'), '');
+      expect(normalizeInviteToken('ftp://invite/abc123'), '');
+      expect(normalizeInviteToken('https://culturagratis.com/tasks'), '');
+      expect(
+        isInviteTokenValid('com.culturagratis.lumina://invite/abc123'),
+        isTrue,
+      );
+      expect(isInviteTokenValid('javascript://invite/abc123'), isFalse);
+    },
+  );
 }
