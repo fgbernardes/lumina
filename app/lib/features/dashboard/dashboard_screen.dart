@@ -264,7 +264,7 @@ class MyDashboardView extends ConsumerWidget {
             label: t.dashOpen,
             value: '${d.openTasks}',
             tone: LuminaBadgeTone.info,
-            onTap: () => router?.push(AppRoutes.tasks),
+            onTap: () => router?.push('${AppRoutes.tasks}?filter=open'),
           ),
           LuminaStatTile(
             tileKey: const Key('my-due-soon'),
@@ -274,6 +274,7 @@ class MyDashboardView extends ConsumerWidget {
             tone: d.dueSoon > 0
                 ? LuminaBadgeTone.warning
                 : LuminaBadgeTone.neutral,
+            onTap: () => router?.push('${AppRoutes.tasks}?filter=due_soon'),
           ),
           LuminaStatTile(
             tileKey: const Key('my-overdue'),
@@ -283,6 +284,7 @@ class MyDashboardView extends ConsumerWidget {
             tone: d.overdue > 0
                 ? LuminaBadgeTone.error
                 : LuminaBadgeTone.success,
+            onTap: () => router?.push('${AppRoutes.tasks}?filter=overdue'),
           ),
         ];
         final right = <Widget>[
@@ -314,7 +316,7 @@ class MyDashboardView extends ConsumerWidget {
             tone: d.myShoppingNeeded > 0
                 ? LuminaBadgeTone.info
                 : LuminaBadgeTone.neutral,
-            onTap: () => router?.push(AppRoutes.shopping),
+            onTap: () => router?.push('${AppRoutes.shopping}?filter=needed'),
           ),
           const SizedBox(height: 6),
           LuminaLumaBanner(

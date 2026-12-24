@@ -113,10 +113,21 @@ GoRouter buildRouter({
       path: AppRoutes.floorplan,
       builder: (_, _) => const FloorplanScreen(),
     ),
-    GoRoute(path: AppRoutes.tasks, builder: (_, _) => const TasksScreen()),
+    GoRoute(
+      path: AppRoutes.tasks,
+      builder: (_, state) => TasksScreen(
+        initialFilter: tasksFilterFromQuery(
+          state.uri.queryParameters['filter'],
+        ),
+      ),
+    ),
     GoRoute(
       path: AppRoutes.shopping,
-      builder: (_, _) => const ShoppingScreen(),
+      builder: (_, state) => ShoppingScreen(
+        initialFilter: shoppingFilterFromQuery(
+          state.uri.queryParameters['filter'],
+        ),
+      ),
     ),
     GoRoute(
       path: AppRoutes.expenses,

@@ -883,4 +883,53 @@ void main() {
       expect(expenses.items.single.taskId, 't-exp');
     },
   );
+
+  testWidgets(
+    'R-28: filtro inicial (atrasadas) filtra lista, mostra chip e botão para limpar',
+    (tester) async {
+      final now = DateTime(2026, 12, 24, 15, 0);
+      final tasks = FakeTasks([
+        _task(
+          't-over',
+          'Atrasada',
+          TaskStatus.todo,
+          dueAt: DateTime(2026, 12, 23, 20, 0),
+        ),
+        _task(
+          't-soon',
+          'A vencer',
+          TaskStatus.todo,
+          dueAt: DateTime(2026, 12, 25, 20, 0),
+        ),
+        _task('t-done', 'Loiça lavada', TaskStatus.done),
+      ]);
+      await tester.pumpWidget(
+        scoped(
+          localized(
+            child: const TasksScreen(initialFilter: TasksFilter.overdue),
+          ),
+          auth: FakeAuth(signedIn: true),
+          tasks: tasks,
+          clock: () => now,
+        ),
+      );
+      final ctx = tester.element(find.byType(TasksScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tasks-active-filter')), findsOneWidget);
+      expect(find.text('Atrasada'), findsOneWidget);
+      expect(find.text('A vencer'), findsNothing);
+      expect(find.text('Loiça lavada'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('tasks-clear-filter')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tasks-active-filter')), findsNothing);
+      expect(find.text('A vencer'), findsOneWidget);
+      expect(find.text('Loiça lavada'), findsOneWidget);
+    },
+  );
 }

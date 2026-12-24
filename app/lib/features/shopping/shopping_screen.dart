@@ -15,9 +15,17 @@ import '../../domain/models/shopping_item.dart';
 import '../expenses/expenses_screen.dart';
 import '../../domain/models/space_member.dart';
 
+/// Filtro rápido aberto a partir do painel pessoal (R-28).
+enum ShoppingFilter { needed }
+
+ShoppingFilter? shoppingFilterFromQuery(String? raw) =>
+    raw == 'needed' ? ShoppingFilter.needed : null;
+
 /// Lista de compras do espaço atual: criar com nome e marcar como comprado.
 class ShoppingScreen extends ConsumerWidget {
-  const ShoppingScreen({super.key});
+  const ShoppingScreen({super.key, this.initialFilter});
+
+  final ShoppingFilter? initialFilter;
 
   Future<void> _create(
     BuildContext context,
@@ -73,6 +81,7 @@ class ShoppingScreen extends ConsumerWidget {
       ],
       body: _ShoppingList(
         spaceId: spaceId,
+        initialFilter: initialFilter,
         onCreate: () => _create(context, ref, spaceId),
       ),
     );
@@ -80,9 +89,14 @@ class ShoppingScreen extends ConsumerWidget {
 }
 
 class _ShoppingList extends ConsumerStatefulWidget {
-  const _ShoppingList({required this.spaceId, required this.onCreate});
+  const _ShoppingList({
+    required this.spaceId,
+    required this.onCreate,
+    this.initialFilter,
+  });
   final String spaceId;
   final VoidCallback onCreate;
+  final ShoppingFilter? initialFilter;
 
   @override
   ConsumerState<_ShoppingList> createState() => _ShoppingListState();
@@ -90,6 +104,21 @@ class _ShoppingList extends ConsumerStatefulWidget {
 
 class _ShoppingListState extends ConsumerState<_ShoppingList> {
   final _busy = <String>{};
+  ShoppingFilter? _filter;
+
+  @override
+  void initState() {
+    super.initState();
+    _filter = widget.initialFilter;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ShoppingList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFilter != widget.initialFilter) {
+      _filter = widget.initialFilter;
+    }
+  }
 
   void _invalidateAll() {
     ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
@@ -206,18 +235,23 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             ),
           );
         }
+        final activeFilter = _filter;
         final needed = [
           for (final item in items)
             if (item.status == ShoppingStatus.needed) item,
         ];
-        final bought = [
-          for (final item in items)
-            if (item.status == ShoppingStatus.bought) item,
-        ];
-        final cancelled = [
-          for (final item in items)
-            if (item.status == ShoppingStatus.cancelled) item,
-        ];
+        final bought = activeFilter == ShoppingFilter.needed
+            ? const <ShoppingItem>[]
+            : [
+                for (final item in items)
+                  if (item.status == ShoppingStatus.bought) item,
+              ];
+        final cancelled = activeFilter == ShoppingFilter.needed
+            ? const <ShoppingItem>[]
+            : [
+                for (final item in items)
+                  if (item.status == ShoppingStatus.cancelled) item,
+              ];
         return RefreshIndicator(
           onRefresh: () => ref
               .refresh(p.future)
@@ -231,6 +265,37 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
+              if (activeFilter != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      InputChip(
+                        key: const Key('shopping-active-filter'),
+                        label: Text(t.shoppingFilterNeeded),
+                        deleteButtonTooltipMessage: t.filterClear,
+                        onDeleted: () => setState(() => _filter = null),
+                      ),
+                      TextButton(
+                        key: const Key('shopping-clear-filter'),
+                        onPressed: () => setState(() => _filter = null),
+                        child: Text(t.filterClear),
+                      ),
+                    ],
+                  ),
+                ),
+              if (activeFilter != null && needed.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    t.shoppingFilterEmpty,
+                    key: const Key('shopping-filter-empty'),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               LuminaCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

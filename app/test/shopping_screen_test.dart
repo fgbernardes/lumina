@@ -344,4 +344,51 @@ void main() {
       expect(expenses.items.single.shoppingItemId, 'sh-bought');
     },
   );
+
+  testWidgets(
+    'R-28: filtro inicial (por comprar) oculta comprados e permite limpar filtro',
+    (tester) async {
+      final shopping = FakeShopping([
+        ShoppingItem(
+          id: 'i-need',
+          spaceId: 's1',
+          name: 'Pão',
+          status: ShoppingStatus.needed,
+          createdAt: DateTime(2026, 12, 20),
+        ),
+        ShoppingItem(
+          id: 'i-bought',
+          spaceId: 's1',
+          name: 'Café',
+          status: ShoppingStatus.bought,
+          createdAt: DateTime(2026, 12, 20),
+          boughtAt: DateTime(2026, 12, 21),
+        ),
+      ]);
+      await tester.pumpWidget(
+        scoped(
+          localized(
+            child: const ShoppingScreen(initialFilter: ShoppingFilter.needed),
+          ),
+          auth: FakeAuth(signedIn: true),
+          shopping: shopping,
+        ),
+      );
+      final ctx = tester.element(find.byType(ShoppingScreen));
+      await ProviderScope.containerOf(ctx)
+          .read(currentSpaceProvider.notifier)
+          .select('s1');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shopping-active-filter')), findsOneWidget);
+      expect(find.text('Pão'), findsOneWidget);
+      expect(find.text('Café'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('shopping-clear-filter')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('shopping-active-filter')), findsNothing);
+      expect(find.text('Café'), findsOneWidget);
+    },
+  );
 }
