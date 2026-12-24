@@ -442,4 +442,22 @@ void main() {
       );
     },
   );
+
+  test('R-08: taskFromRow lê conceived_by, planned_by e rule_id', () {
+    final task = taskFromRow({
+      'id': 't-cpe',
+      'space_id': 's1',
+      'title': 'Regar',
+      'status': 'done',
+      'created_at': '2026-12-01T10:00:00Z',
+      'conceived_by': 'u1',
+      'planned_by': 'u2',
+      'executed_by': 'u3',
+      'rule_id': 'r1',
+    });
+    expect(task.conceivedBy, 'u1');
+    expect(task.plannedBy, 'u2');
+    expect(task.executedBy, 'u3');
+    expect(task.ruleId, 'r1');
+  });
 }

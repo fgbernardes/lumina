@@ -49,7 +49,8 @@ class SupabaseTasksRepository implements TasksRepository {
 
   static const _columns =
       'id, space_id, title, status, points, created_at, completed_at, '
-      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id';
+      'zone_id, due_at, executed_by, verified_at, created_by, assignee_id, '
+      'conceived_by, planned_by, rule_id';
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -249,6 +250,9 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
       : DateTime.parse(row['verified_at'] as String).toLocal(),
   createdBy: row['created_by'] as String?,
   assigneeId: row['assignee_id'] as String?,
+  conceivedBy: row['conceived_by'] as String?,
+  plannedBy: row['planned_by'] as String?,
+  ruleId: row['rule_id'] as String?,
 );
 
 /// Por fazer (todo, depois in_progress, `created_at` asc), feitas

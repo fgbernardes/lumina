@@ -24,6 +24,9 @@ Task _task(
   String? assigneeId,
   int points = 10,
   bool verified = false,
+  String? conceivedBy,
+  String? plannedBy,
+  String? ruleId,
 }) => Task(
   id: id,
   spaceId: 's1',
@@ -38,6 +41,9 @@ Task _task(
   createdBy: createdBy,
   assigneeId: assigneeId,
   verifiedAt: verified ? DateTime.utc(2026, 11, 3) : null,
+  conceivedBy: conceivedBy,
+  plannedBy: plannedBy,
+  ruleId: ruleId,
 );
 
 Future<void> _pump(
@@ -726,6 +732,43 @@ void main() {
       await tester.tap(find.byKey(const Key('task-tile-t1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('task-points-input')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'R-08: detalhe mostra CPE com nomes, Luma e fallback para membro que saiu',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task(
+          't1',
+          'Limpar cozinha',
+          TaskStatus.done,
+          conceivedBy: 'u1',
+          plannedBy: null,
+          executedBy: 'u-ex',
+          ruleId: 'r1',
+        ),
+      ]);
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('task-cpe-section')), findsOneWidget);
+      expect(find.text('Conceção: Ana'), findsOneWidget);
+      expect(find.text('Planeamento: Luma'), findsOneWidget);
+      expect(find.text('Execução: Membro'), findsOneWidget);
     },
   );
 }

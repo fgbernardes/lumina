@@ -53,17 +53,18 @@ class TaskDetailScreen extends ConsumerWidget {
               label: Text(t.tasksSupplyAdd),
             )
           : null,
-      body: Column(
+      body: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 112),
         children: [
           _TaskDetails(task: shown, canEdit: canEdit, isAdmin: isAdmin),
+          _TaskCpeSection(task: shown),
           if (canEdit) _OpenActions(task: shown),
           if (shown.status == TaskStatus.done)
             _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
           if (shown.status == TaskStatus.cancelled)
             _CancelledActions(task: shown, userId: myId, isAdmin: isAdmin),
-          Expanded(
-            child: _SupplyList(task: shown, canEdit: canEdit),
-          ),
+          _SupplyList(task: shown, canEdit: canEdit),
         ],
       ),
     );
@@ -321,9 +322,8 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
         ),
       ),
       data: (supplies) {
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 112),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
@@ -754,6 +754,89 @@ class _CancelledActionsState extends ConsumerState<_CancelledActions> {
                 child: Text(t.tasksReopen),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Secção CPE (Conceção, Planeamento e Execução) no detalhe da tarefa (R-08).
+class _TaskCpeSection extends ConsumerWidget {
+  const _TaskCpeSection({required this.task});
+  final Task task;
+
+  String _resolveMember(
+    String? userId,
+    List<SpaceMember> members,
+    String fallback,
+  ) {
+    if (userId == null) return fallback;
+    final match = members.where((m) => m.userId == userId).firstOrNull;
+    return match != null ? memberDisplayName(match, fallback) : fallback;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(task.spaceId)).value ??
+        const <SpaceMember>[];
+    final fromLuma = task.ruleId != null;
+
+    final conceivedText = task.conceivedBy != null
+        ? _resolveMember(task.conceivedBy, members, t.dashUnknownMember)
+        : (fromLuma ? t.navLuma : t.tasksCpeUnset);
+
+    final String plannedText;
+    if (fromLuma) {
+      if (task.plannedBy != null) {
+        final planner = _resolveMember(
+          task.plannedBy,
+          members,
+          t.dashUnknownMember,
+        );
+        plannedText = '$planner (${t.navLuma})';
+      } else {
+        plannedText = t.navLuma;
+      }
+    } else if (task.plannedBy != null) {
+      plannedText = _resolveMember(
+        task.plannedBy,
+        members,
+        t.dashUnknownMember,
+      );
+    } else {
+      plannedText = t.tasksCpeUnset;
+    }
+
+    final executedText = task.executedBy != null
+        ? _resolveMember(task.executedBy, members, t.dashUnknownMember)
+        : t.tasksCpePending;
+
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        key: const Key('task-cpe-section'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.tasksCpeTitle, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            '${t.tasksCpeConceived}: $conceivedText',
+            key: const Key('task-cpe-conceived'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          Text(
+            '${t.tasksCpePlanned}: $plannedText',
+            key: const Key('task-cpe-planned'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          Text(
+            '${t.tasksCpeExecuted}: $executedText',
+            key: const Key('task-cpe-executed'),
+            style: theme.textTheme.bodyMedium,
+          ),
         ],
       ),
     );

@@ -16,6 +16,9 @@ class Task {
     this.verifiedAt,
     this.createdBy,
     this.assigneeId,
+    this.conceivedBy,
+    this.plannedBy,
+    this.ruleId,
   });
 
   final String id;
@@ -31,6 +34,9 @@ class Task {
   final DateTime? verifiedAt;
   final String? createdBy;
   final String? assigneeId;
+  final String? conceivedBy;
+  final String? plannedBy;
+  final String? ruleId;
 
   bool get isOpen =>
       status == TaskStatus.todo || status == TaskStatus.inProgress;
@@ -53,6 +59,9 @@ class Task {
     String? createdBy,
     String? assigneeId,
     bool clearAssignee = false,
+    String? conceivedBy,
+    String? plannedBy,
+    String? ruleId,
   }) => Task(
     id: id,
     spaceId: spaceId,
@@ -67,6 +76,9 @@ class Task {
     verifiedAt: clearVerified ? null : (verifiedAt ?? this.verifiedAt),
     createdBy: createdBy ?? this.createdBy,
     assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
+    conceivedBy: conceivedBy ?? this.conceivedBy,
+    plannedBy: plannedBy ?? this.plannedBy,
+    ruleId: ruleId ?? this.ruleId,
   );
 }
 
