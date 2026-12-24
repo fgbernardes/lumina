@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'core/errors/error_screen.dart';
@@ -12,6 +13,7 @@ Future<void> main() async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
       installGlobalErrorHandlers();
+      await initializeDateFormatting('pt_PT');
       await initSupabase();
       runApp(const ProviderScope(child: LuminaApp()));
     },
