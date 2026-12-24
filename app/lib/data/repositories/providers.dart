@@ -22,6 +22,7 @@ import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
 import 'my_spaces_repository.dart';
+import 'privacy_repository.dart';
 import 'shopping_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
@@ -115,6 +116,9 @@ final spaceMembersRepositoryProvider = Provider<SpaceMembersRepository>(
 );
 final spaceInvitesRepositoryProvider = Provider<SpaceInvitesRepository>(
   (ref) => SupabaseSpaceInvitesRepository(ref.watch(supabaseClientProvider)),
+);
+final privacyRepositoryProvider = Provider<PrivacyRepository>(
+  (ref) => SupabasePrivacyRepository(ref.watch(supabaseClientProvider)),
 );
 final lumaRepositoryProvider = Provider(
   (ref) => LumaRepository(ref.watch(rpcClientProvider)),

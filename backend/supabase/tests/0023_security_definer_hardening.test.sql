@@ -41,7 +41,7 @@ select is((select count(*)::int from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef
              and has_function_privilege('authenticated', p.oid, 'execute')),
-  19, 'Exatamente as 19 funções SECURITY DEFINER de API/RLS são executáveis por authenticated');
+  20, 'Exatamente as 20 funções SECURITY DEFINER de API/RLS são executáveis por authenticated');
 
 -- ===== Dados de teste =====
 insert into auth.users (id, email, raw_user_meta_data) values

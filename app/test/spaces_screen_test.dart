@@ -151,4 +151,52 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('colar ligação completa do convite envia só o código', (
+    tester,
+  ) async {
+    final invites = FakeSpaceInvites(acceptResult: 's-inv');
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const SpacesScreen()),
+        spaces: FakeSpaces(),
+        auth: FakeAuth(signedIn: true),
+        invites: invites,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('space-accept-invite')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('space-accept-token')),
+      '  com.culturagratis.lumina://invite/tok-link  ',
+    );
+    await tester.tap(find.byKey(const Key('space-accept-submit')));
+    await tester.pumpAndSettle();
+    expect(invites.calls, contains('accept:tok-link'));
+  });
+
+  testWidgets('esquema inválido no convite não chama o repositório', (
+    tester,
+  ) async {
+    final invites = FakeSpaceInvites(acceptResult: 's-inv');
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const SpacesScreen()),
+        spaces: FakeSpaces(),
+        auth: FakeAuth(signedIn: true),
+        invites: invites,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('space-accept-invite')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('space-accept-token')),
+      'javascript://invite/tok-bad',
+    );
+    await tester.tap(find.byKey(const Key('space-accept-submit')));
+    await tester.pumpAndSettle();
+    expect(invites.calls, isEmpty);
+  });
 }

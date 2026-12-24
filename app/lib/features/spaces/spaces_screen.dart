@@ -310,7 +310,7 @@ class _AcceptInviteDialogState extends ConsumerState<_AcceptInviteDialog> {
     try {
       final id = await ref
           .read(spaceInvitesRepositoryProvider)
-          .accept(_token.text);
+          .accept(normalizeInviteToken(_token.text));
       if (mounted) Navigator.of(context).pop(id);
     } catch (_) {
       if (mounted) {

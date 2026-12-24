@@ -199,4 +199,99 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('com três membros o acerto não pré-preenche quem nem o valor', (
+    tester,
+  ) async {
+    final three = [
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.admin,
+        displayName: 'Filipe',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.member,
+        displayName: 'Ana',
+      ),
+      const SpaceMember(
+        userId: 'u3',
+        role: SpaceRole.member,
+        displayName: 'Rui',
+      ),
+    ];
+    await _pump(
+      tester,
+      expenses: FakeExpenseStore(balance: 3000),
+      members: FakeSpaceMembers(three),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextFormField>(
+      find.byKey(const Key('expenses-settle-amount')),
+    );
+    expect(field.controller?.text, isEmpty);
+    final from = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const Key('expenses-settle-from')),
+    );
+    final to = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const Key('expenses-settle-to')),
+    );
+    expect(from.initialValue, isNull);
+    expect(to.initialValue, isNull);
+  });
+
+  testWidgets('com dois membros e saldo positivo pré-preenche o valor', (
+    tester,
+  ) async {
+    await _pump(tester, expenses: FakeExpenseStore(balance: 3000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextFormField>(
+      find.byKey(const Key('expenses-settle-amount')),
+    );
+    expect(field.controller?.text, '30,00');
+  });
+
+  testWidgets(
+    'membro comum não consegue escolher outro destinatário no acerto',
+    (tester) async {
+      final asMember = [
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Filipe',
+        ),
+        const SpaceMember(
+          userId: 'u2',
+          role: SpaceRole.admin,
+          displayName: 'Ana',
+        ),
+        const SpaceMember(
+          userId: 'u3',
+          role: SpaceRole.member,
+          displayName: 'Rui',
+        ),
+      ];
+      await _pump(
+        tester,
+        expenses: FakeExpenseStore(balance: -1500),
+        members: FakeSpaceMembers(asMember),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      final to = tester.widget<DropdownButtonFormField<String>>(
+        find.byKey(const Key('expenses-settle-to')),
+      );
+      expect(to.onChanged, isNull);
+      expect(to.initialValue, 'u1');
+      final field = tester.widget<TextFormField>(
+        find.byKey(const Key('expenses-settle-amount')),
+      );
+      expect(field.controller?.text, isEmpty);
+    },
+  );
 }

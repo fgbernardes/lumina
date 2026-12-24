@@ -47,7 +47,8 @@ class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
 
   @override
   Future<String> accept(String token) =>
-      SpacesRepository(SupabaseRpcClient(_client)).acceptInvite(token.trim());
+      SpacesRepository(SupabaseRpcClient(_client))
+          .acceptInvite(normalizeInviteToken(token));
 }
 
 Map<String, dynamic> createInvitePayload({
@@ -59,7 +60,7 @@ Map<String, dynamic> createInvitePayload({
 String inviteShareLink(String token) =>
     '$kAppId://invite/${Uri.encodeComponent(token)}';
 
-/// Converte `com.culturagratis.lumina://invite/<código>` (ou o path
+/// Converte `com.culturagratis.lumina://invite/codigo` (ou o path
 /// interno `/invite/<código>`) na rota da app. Devolve null se não for convite.
 String? inviteRouteFromUri(Uri uri) {
   if (uri.host == 'invite') {
@@ -80,7 +81,34 @@ bool isInviteLocation(String location) {
   return path == '/invite' || path.startsWith('/invite/');
 }
 
-bool isInviteTokenValid(String raw) => raw.trim().isNotEmpty;
+/// Extrai só o código de convite quando a pessoa cola a ligação inteira
+/// (esquema da app, https/http ou path interno /invite/codigo), mantendo
+/// um código simples como está. Devolve string vazia se o texto estiver vazio
+/// ou usar um esquema inválido.
+String normalizeInviteToken(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) return '';
+  if (uri.hasScheme) {
+    final scheme = uri.scheme.toLowerCase();
+    const allowed = {'http', 'https', kAppId};
+    if (!allowed.contains(scheme)) return '';
+    final route = inviteRouteFromUri(uri);
+    if (route == null) return '';
+    final segments = Uri.parse(route).pathSegments;
+    return segments.isEmpty ? '' : segments.last.trim();
+  }
+  final route = inviteRouteFromUri(uri);
+  if (route != null) {
+    final segments = Uri.parse(route).pathSegments;
+    return segments.isEmpty ? '' : segments.last.trim();
+  }
+  if (RegExp(r'\s').hasMatch(trimmed) || trimmed.contains('/')) return '';
+  return trimmed;
+}
+
+bool isInviteTokenValid(String raw) => normalizeInviteToken(raw).isNotEmpty;
 
 SpaceInvite inviteFromRow(Map<String, dynamic> row) => SpaceInvite(
   id: row['id'] as String,
