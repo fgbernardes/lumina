@@ -491,15 +491,66 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
     }
   }
 
+  Future<void> _setStatus(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final t = AppLocalizations.of(context);
+    try {
+      await action();
+      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      ref.invalidate(myDashboardProvider(widget.task.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksStartError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final inProgress = widget.task.status == TaskStatus.inProgress;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,
         children: [
+          if (!inProgress)
+            FilledButton.tonalIcon(
+              key: const Key('task-start'),
+              onPressed: _busy
+                  ? null
+                  : () => _setStatus(
+                      () => ref
+                          .read(tasksRepositoryProvider)
+                          .startTask(widget.task.id),
+                    ),
+              icon: const Icon(Icons.play_arrow),
+              label: Text(t.tasksStart),
+            )
+          else
+            OutlinedButton.icon(
+              key: const Key('task-back-to-todo'),
+              onPressed: _busy
+                  ? null
+                  : () => _setStatus(
+                      () => ref
+                          .read(tasksRepositoryProvider)
+                          .reopen(widget.task.id),
+                    ),
+              icon: const Icon(Icons.undo),
+              label: Text(t.tasksBackToTodo),
+            ),
           TextButton.icon(
             key: const Key('task-cancel'),
             onPressed: _busy ? null : _confirmCancel,

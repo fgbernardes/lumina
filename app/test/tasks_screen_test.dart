@@ -463,4 +463,46 @@ void main() {
       expect(zone.onChanged, isNull);
     },
   );
+
+  testWidgets(
+    'R-05: começar tarefa, ver Em curso na lista, voltar atrás e concluir de in_progress',
+    (tester) async {
+      final tasks = FakeTasks([
+        _task('t1', 'Aspirar sala', TaskStatus.todo, createdBy: 'u1'),
+      ]);
+      await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
+      await tester.pumpAndSettle();
+
+      // Abrir detalhe e começar
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-start')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('start:t1'));
+      expect(tasks.tasks.single.status, TaskStatus.inProgress);
+      expect(find.byKey(const Key('task-back-to-todo')), findsOneWidget);
+
+      // Voltar à lista e confirmar badge Em curso
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Em curso'), findsOneWidget);
+
+      // Voltar ao detalhe e voltar a por fazer
+      await tester.tap(find.byKey(const Key('task-tile-t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-back-to-todo')));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.status, TaskStatus.todo);
+
+      // Começar outra vez e concluir a partir da lista (in_progress -> done)
+      await tester.tap(find.byKey(const Key('task-start')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-check-t1')));
+      await tester.pumpAndSettle();
+      expect(tasks.calls, contains('done:t1'));
+      expect(tasks.tasks.single.status, TaskStatus.done);
+    },
+  );
 }

@@ -189,6 +189,14 @@ class FakeTasks implements TasksRepository {
   }
 
   @override
+  Future<void> startTask(String taskId) async {
+    calls.add('start:$taskId');
+    final i = tasks.indexWhere((t) => t.id == taskId);
+    if (i < 0) return;
+    tasks[i] = tasks[i].copyWith(status: TaskStatus.inProgress);
+  }
+
+  @override
   Future<void> markDone(String taskId) async {
     calls.add('done:$taskId');
     if (completeError != null) throw completeError!;

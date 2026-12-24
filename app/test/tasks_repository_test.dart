@@ -381,4 +381,8 @@ void main() {
 
     expect(cancelTaskPayload(), {'status': 'cancelled'});
   });
+
+  test('R-05: startTaskPayload envia status in_progress', () {
+    expect(startTaskPayload(), {'status': 'in_progress'});
+  });
 }

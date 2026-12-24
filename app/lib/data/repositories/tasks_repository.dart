@@ -21,6 +21,7 @@ abstract class TasksRepository {
     bool updateZone = true,
     bool updateDue = true,
   });
+  Future<void> startTask(String taskId);
   Future<void> markDone(String taskId);
   Future<void> reopen(String taskId);
   Future<void> cancelTask(String taskId);
@@ -93,6 +94,16 @@ class SupabaseTasksRepository implements TasksRepository {
     final rows = await _client
         .from('tasks')
         .update(payload)
+        .eq('id', taskId)
+        .select('id');
+    ensureRowUpdated(rows);
+  }
+
+  @override
+  Future<void> startTask(String taskId) async {
+    final rows = await _client
+        .from('tasks')
+        .update(startTaskPayload())
         .eq('id', taskId)
         .select('id');
     ensureRowUpdated(rows);
@@ -263,6 +274,8 @@ Map<String, dynamic> updateTaskDetailsPayload({
   if (updateZone) 'zone_id': zoneId,
   if (updateDue) 'due_at': dueAt?.toUtc().toIso8601String(),
 };
+
+Map<String, dynamic> startTaskPayload() => {'status': 'in_progress'};
 
 Map<String, dynamic> markDonePayload() => {'status': 'done'};
 

@@ -478,5 +478,12 @@
   "tasksCancelConfirmBody": "A tarefa passa para Canceladas e não dá pontos. Podes reabri-la mais tarde.",
   "tasksCancelConfirm": "Sim, cancelar",
   "tasksCancelError": "Não deu para cancelar a tarefa.",
-  "tasksCancelledNotice": "Esta tarefa está cancelada."
+  "tasksCancelledNotice": "Esta tarefa está cancelada.",
+  "tasksStart": "Começar tarefa",
+  "tasksBackToTodo": "Voltar a por fazer",
+  "tasksStartError": "Não deu para alterar o estado da tarefa.",
+  "tasksStatusTodo": "Pendente",
+  "tasksStatusInProgress": "Em curso",
+  "tasksStatusDone": "Feita",
+  "tasksStatusCancelled": "Cancelada"
 }

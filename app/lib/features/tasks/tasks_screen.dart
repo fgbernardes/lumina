@@ -217,6 +217,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
   }
 
   Widget _tile(Task task, {required _TileKind kind}) {
+    final t = AppLocalizations.of(context);
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
         padding: EdgeInsets.zero,
@@ -224,8 +225,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
           key: Key('task-tile-${task.id}'),
           title: Text(task.title),
           subtitle: _subtitle(task),
-          trailing: const LuminaStatusBadge(
-            label: 'Cancelada',
+          trailing: LuminaStatusBadge(
+            label: t.tasksStatusCancelled,
             icon: Icons.block,
             tone: LuminaBadgeTone.neutral,
           ),
@@ -257,7 +258,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
         ),
         subtitle: _subtitle(task),
         trailing: LuminaStatusBadge(
-          label: isDone ? 'Feita' : (inProgress ? 'Em curso' : 'Pendente'),
+          label: isDone
+              ? t.tasksStatusDone
+              : (inProgress ? t.tasksStatusInProgress : t.tasksStatusTodo),
           icon: isDone
               ? Icons.check_circle_outline
               : (inProgress ? Icons.timelapse : Icons.radio_button_unchecked),
