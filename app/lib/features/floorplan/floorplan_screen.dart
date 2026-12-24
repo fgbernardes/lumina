@@ -10,13 +10,21 @@ import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
+import '../../domain/models/task.dart';
 
 /// Planta simbólica do espaço: grelha de zonas, modelos e edição mínima.
-class FloorplanScreen extends ConsumerWidget {
+class FloorplanScreen extends ConsumerStatefulWidget {
   const FloorplanScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FloorplanScreen> createState() => _FloorplanScreenState();
+}
+
+class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
+  bool _listOnly = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final spaceId = ref.watch(currentSpaceProvider);
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
@@ -39,6 +47,14 @@ class FloorplanScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(t.navFloorplan),
         actions: [
+          IconButton(
+            key: const Key('floorplan-view-toggle'),
+            tooltip: _listOnly ? t.floorplanViewGrid : t.floorplanViewList,
+            icon: Icon(
+              _listOnly ? Icons.grid_view_outlined : Icons.view_list_outlined,
+            ),
+            onPressed: () => setState(() => _listOnly = !_listOnly),
+          ),
           if (isAdmin) ...[
             IconButton(
               key: const Key('floorplan-templates'),
@@ -55,15 +71,24 @@ class FloorplanScreen extends ConsumerWidget {
           ],
         ],
       ),
-      body: _FloorplanBody(spaceId: spaceId, isAdmin: isAdmin),
+      body: _FloorplanBody(
+        spaceId: spaceId,
+        isAdmin: isAdmin,
+        listOnly: _listOnly,
+      ),
     );
   }
 }
 
 class _FloorplanBody extends ConsumerWidget {
-  const _FloorplanBody({required this.spaceId, required this.isAdmin});
+  const _FloorplanBody({
+    required this.spaceId,
+    required this.isAdmin,
+    required this.listOnly,
+  });
   final String spaceId;
   final bool isAdmin;
+  final bool listOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -142,24 +167,53 @@ class _FloorplanBody extends ConsumerWidget {
               ],
             );
           }
+          final tasks =
+              ref.watch(tasksForSpaceProvider(spaceId)).value ?? const <Task>[];
+          final openByZone = <String, int>{};
+          for (final task in tasks) {
+            if (task.zoneId != null &&
+                (task.status == TaskStatus.todo ||
+                    task.status == TaskStatus.inProgress)) {
+              openByZone[task.zoneId!] = (openByZone[task.zoneId!] ?? 0) + 1;
+            }
+          }
+          String statusLabelFor(Zone z) {
+            final count = openByZone[z.id] ?? 0;
+            return count == 0
+                ? t.floorplanZoneOk
+                : t.floorplanZonePending(count);
+          }
+
           return ListView(
+            key: listOnly ? const Key('floorplan-accessible-list') : null,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              _FloorplanGrid(
-                plan: fp,
-                zones: items,
-                onZoneTap: (z) =>
-                    _openZone(context, ref, spaceId, fp, items, z),
-              ),
-              const SizedBox(height: 16),
+              if (!listOnly) ...[
+                _FloorplanGrid(
+                  plan: fp,
+                  zones: items,
+                  statusFor: statusLabelFor,
+                  onZoneTap: (z) =>
+                      _openZone(context, ref, spaceId, fp, items, z),
+                ),
+                const SizedBox(height: 16),
+              ],
               for (final z in items)
-                ListTile(
-                  key: Key('floorplan-item-${z.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(zoneLabel(t, z.name)),
-                  subtitle: Text(zoneKindLabel(t, z.kind)),
-                  onTap: () => _openZone(context, ref, spaceId, fp, items, z),
+                Semantics(
+                  button: true,
+                  label:
+                      '${zoneLabel(t, z.name)}, ${zoneKindLabel(t, z.kind)}, ${statusLabelFor(z)}',
+                  child: ListTile(
+                    key: Key('floorplan-item-${z.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(zoneLabel(t, z.name)),
+                    subtitle: Text(
+                      '${zoneKindLabel(t, z.kind)} · ${statusLabelFor(z)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openZone(context, ref, spaceId, fp, items, z),
+                  ),
                 ),
             ],
           );
@@ -173,10 +227,12 @@ class _FloorplanGrid extends StatelessWidget {
   const _FloorplanGrid({
     required this.plan,
     required this.zones,
+    required this.statusFor,
     required this.onZoneTap,
   });
   final Floorplan plan;
   final List<Zone> zones;
+  final String Function(Zone zone) statusFor;
   final void Function(Zone zone) onZoneTap;
 
   @override
@@ -203,18 +259,24 @@ class _FloorplanGrid extends StatelessWidget {
                     top: z.y * cell,
                     width: z.width * cell,
                     height: z.height * cell,
-                    child: Material(
-                      color: zoneFill(z.kind),
-                      child: InkWell(
-                        key: Key('floorplan-zone-${z.id}'),
-                        onTap: () => onZoneTap(z),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Text(
-                            zoneLabel(t, z.name),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall,
+                    child: Semantics(
+                      button: true,
+                      label:
+                          '${zoneLabel(t, z.name)}, ${zoneKindLabel(t, z.kind)}, ${statusFor(z)}',
+                      child: Material(
+                        color: zoneFill(z.kind),
+                        child: InkWell(
+                          key: Key('floorplan-zone-${z.id}'),
+                          onTap: () => onZoneTap(z),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Text(
+                              zoneLabel(t, z.name),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: const Color(0xFF1C2526)),
+                            ),
                           ),
                         ),
                       ),

@@ -660,5 +660,16 @@
   "navHome": "Início",
   "expensesBadgeCredit": "A receber",
   "expensesBadgeDebt": "A pagar",
-  "expensesBadgeEven": "Contas certas"
+  "expensesBadgeEven": "Contas certas",
+  "floorplanViewList": "Ver em lista acessível",
+  "floorplanViewGrid": "Ver planta visual",
+  "floorplanZoneOk": "Em dia",
+  "floorplanZonePending": "{count, plural, one {1 tarefa por fazer} other {{count} tarefas por fazer}}",
+  "@floorplanZonePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
