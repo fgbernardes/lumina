@@ -1249,6 +1249,15 @@ class FakeLumaStore implements LumaStore {
     if (updated == null) throw StateError('rule');
     return updated;
   }
+
+  Object? deleteRuleError;
+
+  @override
+  Future<void> deleteRule(String ruleId) async {
+    calls.add('deleteRule:$ruleId');
+    if (deleteRuleError != null) throw deleteRuleError!;
+    rules = rules.where((r) => r.id != ruleId).toList();
+  }
 }
 
 class FakePoints implements PointsRepository {

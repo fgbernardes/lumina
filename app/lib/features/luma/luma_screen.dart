@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
@@ -408,6 +409,51 @@ class _RulesTab extends ConsumerWidget {
     return parts.where((s) => s.isNotEmpty).join(' · ');
   }
 
+  Future<void> _deleteRule(
+    BuildContext context,
+    WidgetRef ref,
+    TaskRule rule,
+  ) async {
+    final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.lumaRuleDeleteTitle),
+        content: Text(t.lumaRuleDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('luma-rule-delete-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.lumaRuleDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await ref.read(lumaStoreProvider).deleteRule(rule.id);
+      ref.invalidate(lumaRulesForSpaceProvider(spaceId));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.lumaRuleDeleted)));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.lumaRuleDeleteError),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
@@ -434,32 +480,68 @@ class _RulesTab extends ConsumerWidget {
             ),
           );
         }
+        final preview = previewNextProposal(
+          rules,
+          start: ref.watch(clockProvider)(),
+        );
         return RefreshIndicator(
           onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
-          child: ListView.builder(
-            itemCount: rules.length,
-            itemBuilder: (context, i) {
-              final rule = rules[i];
-              String? zoneName;
-              for (final z in zones) {
-                if (z.id == rule.zoneId) {
-                  zoneName = zoneLabel(t, z.name);
-                  break;
-                }
-              }
-              return ListTile(
-                key: Key('luma-rule-${rule.id}'),
-                title: Text(rule.title),
-                subtitle: Text(_subtitle(t, rule, zoneName)),
-                onTap: () => showLumaRuleForm(
-                  context,
-                  ref,
-                  spaceId: spaceId,
-                  members: members,
-                  rule: rule,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ExpansionTile(
+                key: const Key('luma-next-preview'),
+                title: Text(t.lumaPreviewTitle),
+                subtitle: Text('${preview.length}'),
+                children: preview.isEmpty
+                    ? [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Text(t.lumaPreviewEmpty),
+                        ),
+                      ]
+                    : [
+                        for (final item in preview)
+                          ListTile(
+                            dense: true,
+                            title: Text(item.title),
+                            subtitle: Text(
+                              '${formatDay(item.dueDate)} · ${_nameOf(t, item.assigneeId)}',
+                            ),
+                          ),
+                      ],
+              ),
+              for (final rule in rules)
+                Builder(
+                  builder: (context) {
+                    String? zoneName;
+                    for (final z in zones) {
+                      if (z.id == rule.zoneId) {
+                        zoneName = zoneLabel(t, z.name);
+                        break;
+                      }
+                    }
+                    return ListTile(
+                      key: Key('luma-rule-${rule.id}'),
+                      title: Text(rule.title),
+                      subtitle: Text(_subtitle(t, rule, zoneName)),
+                      trailing: IconButton(
+                        key: Key('luma-rule-delete-${rule.id}'),
+                        tooltip: t.lumaRuleDelete,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _deleteRule(context, ref, rule),
+                      ),
+                      onTap: () => showLumaRuleForm(
+                        context,
+                        ref,
+                        spaceId: spaceId,
+                        members: members,
+                        rule: rule,
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+            ],
           ),
         );
       },

@@ -41,6 +41,7 @@ abstract class LumaStore {
     List<String> rotationUserIds = const [],
     required bool active,
   });
+  Future<void> deleteRule(String ruleId);
 }
 
 class SupabaseLumaStore implements LumaStore {
@@ -173,6 +174,16 @@ class SupabaseLumaStore implements LumaStore {
         ? rotationUserIds
         : const <String>[];
     return _replaceMembers(rule, users);
+  }
+
+  @override
+  Future<void> deleteRule(String ruleId) async {
+    final rows = await _client
+        .from('task_rules')
+        .delete()
+        .eq('id', ruleId)
+        .select('id');
+    ensureRowUpdated(rows);
   }
 
   Future<TaskRule> _replaceMembers(TaskRule rule, List<String> userIds) async {
@@ -444,4 +455,66 @@ List<TaskRule> sortRules(List<TaskRule> items) {
     return a.title.toLowerCase().compareTo(b.title.toLowerCase());
   });
   return items;
+}
+
+/// Item previsto na pré-visualização local da próxima proposta da Luma (R-29).
+class LumaPreviewItem {
+  const LumaPreviewItem({
+    required this.ruleId,
+    required this.title,
+    required this.dueDate,
+    required this.assigneeId,
+  });
+
+  final String ruleId;
+  final String title;
+  final DateTime dueDate;
+  final String? assigneeId;
+}
+
+/// Calcula localmente os itens que as regras ativas vão gerar no período [start..start+days-1].
+List<LumaPreviewItem> previewNextProposal(
+  List<TaskRule> rules, {
+  required DateTime start,
+  int days = 7,
+}) {
+  final base = DateTime(start.year, start.month, start.day);
+  final out = <LumaPreviewItem>[];
+  for (final rule in rules) {
+    if (!rule.active) continue;
+    final ordered = rule.membersInOrder;
+    var rot = rule.rotationIndex;
+    for (var offset = 0; offset < days; offset++) {
+      final day = base.add(Duration(days: offset));
+      final matches = switch (rule.recurrence) {
+        Recurrence.daily => true,
+        Recurrence.weekly =>
+          rule.weekday == null
+              ? day.weekday == DateTime.monday
+              : (day.weekday % 7) == rule.weekday,
+        Recurrence.monthly => day.day == base.day,
+      };
+      if (!matches) continue;
+      String? assignee;
+      if (rule.mode == AssignmentMode.fixed) {
+        assignee = rule.fixedUserId;
+      } else if (ordered.isNotEmpty) {
+        assignee = ordered[rot % ordered.length].userId;
+        rot++;
+      }
+      out.add(
+        LumaPreviewItem(
+          ruleId: rule.id,
+          title: rule.title,
+          dueDate: day,
+          assigneeId: assignee,
+        ),
+      );
+    }
+  }
+  out.sort((a, b) {
+    final cmp = a.dueDate.compareTo(b.dueDate);
+    return cmp != 0 ? cmp : a.title.compareTo(b.title);
+  });
+  return out;
 }
