@@ -16,10 +16,10 @@ String authEmailRedirectTo({bool? isWeb, String? webOrigin}) {
   return kAppAuthRedirectUri;
 }
 
-/// Destino depois de entrar com uma conta externa. Na Web a página recarrega,
-/// por isso o convite [from] (`/invite/...`) vai no endereço para não se
-/// perder; no Android a app continua aberta no mesmo sítio.
-String authSocialRedirectTo({String? from, bool? isWeb, String? webOrigin}) {
+/// Destino depois de entrar com uma conta externa ou de confirmar o email.
+/// Na Web a página recarrega, por isso o convite [from] (`/invite/...`) vai no
+/// endereço para não se perder; no Android a app continua aberta no mesmo sítio.
+String authReturnTo({String? from, bool? isWeb, String? webOrigin}) {
   final base = authEmailRedirectTo(isWeb: isWeb, webOrigin: webOrigin);
   if (!(isWeb ?? kIsWeb) || from == null) return base;
   return '$base/auth?from=${Uri.encodeComponent(from)}';

@@ -38,6 +38,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
     setState(() {

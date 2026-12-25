@@ -356,3 +356,20 @@ Reproduzida pelo Claude sobre o `main` `949d75c`, num Postgres local e com teste
 | GB-08: apagar uma zona sem permissão parecia ter resultado | baixa | fechado na app |
 | GB-09: o título da despesa ia com espaços nas pontas | baixa | fechado na app |
 | Extra: na semana da mudança para a hora de inverno, o período proposto pela Luma tinha 6 dias em vez de 7 | baixa | fechado na app |
+
+## Revisão do Gemini de 25/12/2026, Parte C (app Flutter)
+
+Confirmada pelo Claude sobre o `main` `0a3ec32`, com testes Flutter em `app/test/gemini_parte_c_test.dart`. A gravidade é a do Claude. Correções só na app (`fix/gemini-parte-c`), sem migração.
+
+| Achado | Gravidade | Estado |
+| :---- | :---- | :---- |
+| GC-01: com sessão aberta, um link de email já usado ou um endereço que não existe davam «Page Not Found» | média | fechado na app; abrir o site e entrar com o Google já funcionavam |
+| GC-02: quem se registava a partir de um convite perdia-o ao confirmar o email (Web); uma falha de rede no arranque escondia o botão do Google até recarregar | média | fechado na app; perder o erro do regresso do Google não se confirma |
+| GC-03: sair do ecrã a meio de uma gravação deixava as listas por atualizar | média | fechado na app |
+| GC-04: convites caducados continuavam na lista de pendentes | média | fechado na app |
+| GC-05: zona apagada ou pessoa que já saiu nos formulários de tarefas e regras | baixa | fechado na app |
+| GC-06: conta, membros, planta, pontos e privacidade sem botão de voltar depois de recarregar a página | média | fechado na app |
+| GC-07: ecrãs com dados antigos depois de aprovar uma proposta, atualizar as despesas ou terminar a sessão | média | fechado na app |
+| GC-08: toques duplos na entrada e ao sair do espaço; sem rede, a app dizia que a sessão tinha expirado | média | fechado na app |
+| GC-09: o total de pontos podia ser a soma dos últimos 50 eventos | baixa | fechado na app |
+| GC-10: um admin que não é dono consegue mudar o nome do espaço pela API | baixa | aberto; a app já só o mostra ao dono, e fechar na base de dados pede uma migração |

@@ -40,8 +40,9 @@ final authRepositoryProvider = Provider<AuthRepository>(
 );
 
 /// Contas externas a mostrar na entrada. Vêm do Supabase, para um botão só
-/// aparecer quando o fornecedor está mesmo ligado.
-final socialProvidersProvider = FutureProvider<Set<SocialProvider>>(
+/// aparecer quando o fornecedor está mesmo ligado. Se falhar, o Riverpod volta
+/// a tentar sozinho.
+final socialProvidersProvider = FutureProvider.autoDispose<Set<SocialProvider>>(
   (ref) => ref.watch(authRepositoryProvider).enabledSocialProviders(),
 );
 final mySpacesRepositoryProvider = Provider<MySpacesRepository>(
@@ -187,7 +188,14 @@ Future<void> signOutAndClear(WidgetRef ref) async {
   // de servir; o contentor continua válido.
   final container = ProviderScope.containerOf(ref.context, listen: false);
   await ref.read(currentSpaceProvider.notifier).select(null);
-  await container.read(authRepositoryProvider).signOut();
+  final auth = container.read(authRepositoryProvider);
+  try {
+    await auth.signOut();
+  } catch (_) {
+    // Sem rede, o Supabase já apagou a sessão deste dispositivo antes de
+    // falhar o pedido: para a pessoa, saiu.
+    if (auth.isSignedIn) rethrow;
+  }
   // A lista segue o utilizador atual; relê já para ficar vazia sem sessão.
   container.read(currentUserIdProvider.notifier).sync();
   container.invalidate(mySpacesProvider);

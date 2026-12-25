@@ -86,9 +86,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     });
   }
 
+  /// Convite de onde se veio (`?from=/invite/<código>`), se houver.
+  String? get _inviteFrom => inviteRouteFromLocation(
+    GoRouter.maybeOf(context)?.state.uri.queryParameters['from'],
+  );
+
   Future<void> _signInWith(SocialProvider provider) async {
     final t = AppLocalizations.of(context);
-    final from = GoRouter.maybeOf(context)?.state.uri.queryParameters['from'];
+    final from = _inviteFrom;
     setState(() {
       _busy = true;
       _error = null;
@@ -97,10 +102,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       await ref
           .read(authRepositoryProvider)
-          .signInWithProvider(
-            provider,
-            from: from != null && isInviteLocation(from) ? from : null,
-          );
+          .signInWithProvider(provider, from: from);
     } on AuthError catch (e) {
       if (mounted) {
         setState(
@@ -131,6 +133,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());
 
   Future<void> _submit() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -146,6 +149,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           email: _email.text.trim(),
           password: _password.text,
           displayName: _name.text.trim(),
+          from: _inviteFrom,
         );
         if (out == SignUpOutcome.confirmEmail && mounted) {
           setState(() {
@@ -729,6 +733,7 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
   }
 
   Future<void> _send() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
     setState(() {

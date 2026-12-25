@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
@@ -11,6 +12,7 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
+import '../../shared/widgets/lumina_back_button.dart';
 
 /// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
 /// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
@@ -29,7 +31,16 @@ class _ActionLock extends ChangeNotifier {
   void finish() {
     if (!_busy) return;
     _busy = false;
-    notifyListeners();
+    // O ecrã pode ter saído a meio da ação.
+    if (!_disposed) notifyListeners();
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 
@@ -69,7 +80,10 @@ class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.navFloorplan)),
+        appBar: AppBar(
+          leading: const LuminaBackButton(),
+          title: Text(t.navFloorplan),
+        ),
         body: _Message(
           text: t.dashNoSpace,
           action: t.dashChooseSpace,
@@ -84,6 +98,7 @@ class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
     );
     return Scaffold(
       appBar: AppBar(
+        leading: const LuminaBackButton(),
         title: Text(t.navFloorplan),
         actions: [
           IconButton(
@@ -356,12 +371,12 @@ Color zoneFill(ZoneKind kind) => switch (kind) {
   ZoneKind.other => const Color(0xFFE0E0E0),
 };
 
-Future<void> _reload(WidgetRef ref, String spaceId) async {
-  ref.invalidate(floorplanForSpaceProvider(spaceId));
-  ref.invalidate(zonesForSpaceProvider(spaceId));
+Future<void> _reload(ProviderContainer container, String spaceId) async {
+  container.invalidate(floorplanForSpaceProvider(spaceId));
+  container.invalidate(zonesForSpaceProvider(spaceId));
   await Future.wait([
-    ref.read(floorplanForSpaceProvider(spaceId).future),
-    ref.read(zonesForSpaceProvider(spaceId).future),
+    container.read(floorplanForSpaceProvider(spaceId).future),
+    container.read(zonesForSpaceProvider(spaceId).future),
   ]);
 }
 
@@ -371,11 +386,12 @@ Future<void> _startBlank(
   String spaceId,
   _ActionLock lock,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   if (!lock.tryStart()) return;
   final t = AppLocalizations.of(context);
   try {
-    await ref.read(floorplanRepositoryProvider).createEmpty(spaceId);
-    await _reload(ref, spaceId);
+    await container.read(floorplanRepositoryProvider).createEmpty(spaceId);
+    await _reload(container, spaceId);
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -405,10 +421,11 @@ Future<void> _pickTemplateLocked(
   WidgetRef ref,
   String spaceId,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
   List<FloorplanTemplate> templates;
   try {
-    templates = await ref.read(floorplanTemplatesProvider.future);
+    templates = await container.read(floorplanTemplatesProvider.future);
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -417,7 +434,7 @@ Future<void> _pickTemplateLocked(
     return;
   }
   if (!context.mounted) return;
-  final spaces = ref.read(mySpacesProvider).value ?? const [];
+  final spaces = container.read(mySpacesProvider).value ?? const [];
   final kind = spaces.where((s) => s.id == spaceId).firstOrNull?.kind;
   final sorted = sortTemplates([...templates], prefer: kind);
   final chosen = await showDialog<FloorplanTemplate>(
@@ -464,8 +481,10 @@ Future<void> _pickTemplateLocked(
   // elas ficam sem zona (zone_id passa a null na base de dados).
   bool replacesZones;
   try {
-    final plan = await ref.read(floorplanForSpaceProvider(spaceId).future);
-    final zones = await ref.read(zonesForSpaceProvider(spaceId).future);
+    final plan = await container.read(
+      floorplanForSpaceProvider(spaceId).future,
+    );
+    final zones = await container.read(zonesForSpaceProvider(spaceId).future);
     replacesZones = plan != null && zones.isNotEmpty;
   } catch (_) {
     // Sem saber o estado atual, é mais seguro pedir confirmação.
@@ -496,16 +515,16 @@ Future<void> _pickTemplateLocked(
     if (ok != true || !context.mounted) return;
   }
   try {
-    await ref
+    await container
         .read(floorplanRepositoryProvider)
         .applyTemplate(spaceId, chosen.id);
     // As tarefas e as regras da Luma perderam a zona: recarregar essas listas.
-    ref.invalidate(tasksForSpaceProvider(spaceId));
-    ref.invalidate(lumaRulesForSpaceProvider(spaceId));
-    ref.invalidate(lumaProposalsForSpaceProvider(spaceId));
-    ref.invalidate(myDashboardProvider(spaceId));
-    ref.invalidate(spaceDashboardProvider(spaceId));
-    await _reload(ref, spaceId);
+    container.invalidate(tasksForSpaceProvider(spaceId));
+    container.invalidate(lumaRulesForSpaceProvider(spaceId));
+    container.invalidate(lumaProposalsForSpaceProvider(spaceId));
+    container.invalidate(myDashboardProvider(spaceId));
+    container.invalidate(spaceDashboardProvider(spaceId));
+    await _reload(container, spaceId);
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -533,12 +552,32 @@ Future<void> _addZoneLocked(
   WidgetRef ref,
   String spaceId,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
-  var plan = await ref.read(floorplanForSpaceProvider(spaceId).future);
+  void showLoadError(Object e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          friendlyErrorMessage(t, e, fallback: t.floorplanLoadError),
+        ),
+      ),
+    );
+  }
+
+  Floorplan? plan;
+  try {
+    plan = await container.read(floorplanForSpaceProvider(spaceId).future);
+  } catch (e) {
+    showLoadError(e);
+    return;
+  }
   if (plan == null) {
     try {
-      plan = await ref.read(floorplanRepositoryProvider).createEmpty(spaceId);
-      await _reload(ref, spaceId);
+      plan = await container
+          .read(floorplanRepositoryProvider)
+          .createEmpty(spaceId);
+      await _reload(container, spaceId);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -548,7 +587,13 @@ Future<void> _addZoneLocked(
     }
   }
   if (!context.mounted) return;
-  final zones = await ref.read(zonesForSpaceProvider(spaceId).future);
+  final List<Zone> zones;
+  try {
+    zones = await container.read(zonesForSpaceProvider(spaceId).future);
+  } catch (e) {
+    showLoadError(e);
+    return;
+  }
   if (!context.mounted) return;
   final spot =
       suggestZonePlacement(
@@ -607,8 +652,10 @@ Future<void> _editZoneDialog(
   required Zone initial,
   required bool isNew,
 }) async {
-  final members = ref.read(spaceMembersForSpaceProvider(spaceId)).value ?? [];
-  final myId = ref.read(authRepositoryProvider).userId;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final members =
+      container.read(spaceMembersForSpaceProvider(spaceId)).value ?? [];
+  final myId = container.read(authRepositoryProvider).userId;
   final isAdmin = members.any(
     (m) => m.userId == myId && m.role == SpaceRole.admin,
   );
@@ -622,7 +669,7 @@ Future<void> _editZoneDialog(
       isNew: isNew,
       readOnly: !isAdmin,
       onSave: (zone) async {
-        final repo = ref.read(floorplanRepositoryProvider);
+        final repo = container.read(floorplanRepositoryProvider);
         if (isNew) {
           await repo.createZone(
             floorplanId: zone.floorplanId,
@@ -638,15 +685,15 @@ Future<void> _editZoneDialog(
         } else {
           await repo.updateZone(zone);
         }
-        await _reload(ref, spaceId);
+        await _reload(container, spaceId);
       },
       onDelete: isNew
           ? null
           : () async {
-              await ref
+              await container
                   .read(floorplanRepositoryProvider)
                   .deleteZone(initial.id);
-              await _reload(ref, spaceId);
+              await _reload(container, spaceId);
             },
     ),
   );

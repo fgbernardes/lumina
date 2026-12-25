@@ -154,13 +154,13 @@ void main() {
 
   test('na Web o regresso guarda o convite; no Android usa o deep link', () {
     const origin = 'https://lumina.exemplo.pt';
-    expect(authSocialRedirectTo(isWeb: true, webOrigin: origin), origin);
+    expect(authReturnTo(isWeb: true, webOrigin: origin), origin);
     expect(
-      authSocialRedirectTo(isWeb: true, webOrigin: origin, from: '/invite/a b'),
+      authReturnTo(isWeb: true, webOrigin: origin, from: '/invite/a b'),
       '$origin/auth?from=%2Finvite%2Fa%20b',
     );
     expect(
-      authSocialRedirectTo(isWeb: false, from: '/invite/abc'),
+      authReturnTo(isWeb: false, from: '/invite/abc'),
       kAppAuthRedirectUri,
     );
   });

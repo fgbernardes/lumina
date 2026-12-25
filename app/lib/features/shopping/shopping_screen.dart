@@ -39,15 +39,16 @@ class ShoppingScreen extends ConsumerWidget {
     WidgetRef ref,
     String spaceId,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateItemDialog(spaceId: spaceId),
     );
     if (created == true) {
-      ref.invalidate(shoppingForSpaceProvider(spaceId));
-      ref.invalidate(myDashboardProvider(spaceId));
-      ref.invalidate(spaceDashboardProvider(spaceId));
+      container.invalidate(shoppingForSpaceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
     }
   }
 
@@ -139,23 +140,20 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     _mine = false;
   });
 
-  void _invalidateAll() {
-    ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
-    ref.invalidate(myDashboardProvider(widget.spaceId));
-    ref.invalidate(spaceDashboardProvider(widget.spaceId));
-  }
-
   Future<void> _runItemAction(
     ShoppingItem item,
     Future<void> Function() action,
     String fallbackError,
   ) async {
     if (!_busy.add(item.id)) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
       await action();
-      _invalidateAll();
+      container.invalidate(shoppingForSpaceProvider(widget.spaceId));
+      container.invalidate(myDashboardProvider(widget.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -575,11 +573,11 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
           .read(shoppingRepositoryProvider)
           .create(spaceId: widget.spaceId, name: _name.text);
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.shoppingCreateError;
+          _error = friendlyErrorMessage(t, e, fallback: t.shoppingCreateError);
         });
       }
     }

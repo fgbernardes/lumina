@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/providers.dart';
+import '../../shared/widgets/lumina_back_button.dart';
 import 'privacy_policy_link.dart';
 
 /// Ecrã «Os teus dados»: texto honesto sobre os dados e exportação em JSON (R-49).
@@ -35,11 +37,11 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
         _busy = false;
         _exportedJson = encoder.convert(data);
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = t.privacyExportError;
+        _error = friendlyErrorMessage(t, e, fallback: t.privacyExportError);
       });
     }
   }
@@ -59,7 +61,10 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
     final t = AppLocalizations.of(context);
     final style = Theme.of(context).textTheme.bodyLarge;
     return Scaffold(
-      appBar: AppBar(title: Text(t.navPrivacy)),
+      appBar: AppBar(
+        leading: const LuminaBackButton(),
+        title: Text(t.navPrivacy),
+      ),
       body: ListView(
         key: const Key('privacy-body'),
         padding: const EdgeInsets.all(24),

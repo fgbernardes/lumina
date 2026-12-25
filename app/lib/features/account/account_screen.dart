@@ -10,6 +10,7 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/providers.dart';
+import '../../shared/widgets/lumina_back_button.dart';
 
 /// Ecrã «A minha conta»: email (leitura), nome editável (1..60) e terminar sessão (R-25).
 class AccountScreen extends ConsumerStatefulWidget {
@@ -33,6 +34,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   }
 
   Future<void> _save() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -40,14 +42,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _error = null;
     });
     try {
-      await ref
+      await container
           .read(accountRepositoryProvider)
           .updateDisplayName(_name.text.trim());
-      ref.invalidate(myDisplayNameProvider);
-      final spaceId = ref.read(currentSpaceProvider);
+      container.invalidate(myDisplayNameProvider);
+      final spaceId = container.read(currentSpaceProvider);
       if (spaceId != null) {
-        ref.invalidate(spaceMembersForSpaceProvider(spaceId));
-        ref.invalidate(spaceDashboardProvider(spaceId));
+        container.invalidate(spaceMembersForSpaceProvider(spaceId));
+        container.invalidate(spaceDashboardProvider(spaceId));
       }
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -66,9 +68,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   }
 
   Future<void> _signOut() async {
+    final t = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       await signOutAndClear(ref);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(t, e))));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -80,7 +88,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final email = ref.watch(authRepositoryProvider).userEmail ?? '';
     final profile = ref.watch(myDisplayNameProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(t.navAccount)),
+      appBar: AppBar(
+        leading: const LuminaBackButton(),
+        title: Text(t.navAccount),
+      ),
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Padding(

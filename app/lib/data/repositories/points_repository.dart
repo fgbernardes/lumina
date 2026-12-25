@@ -8,7 +8,13 @@ const int kMaxPointsAdjust = 10000;
 
 /// Histórico de pontos do próprio e ajuste manual por admin.
 abstract class PointsRepository {
-  Future<List<PointsEvent>> listMine(String spaceId, {int limit = 50});
+  /// Quantos eventos traz a lista, dos mais recentes para os mais antigos.
+  static const int defaultListLimit = 50;
+
+  Future<List<PointsEvent>> listMine(
+    String spaceId, {
+    int limit = defaultListLimit,
+  });
   Future<void> adjust({
     required String spaceId,
     required String userId,
@@ -25,7 +31,10 @@ class SupabasePointsRepository implements PointsRepository {
       'id, space_id, user_id, task_id, reason, points, note, created_at';
 
   @override
-  Future<List<PointsEvent>> listMine(String spaceId, {int limit = 50}) async {
+  Future<List<PointsEvent>> listMine(
+    String spaceId, {
+    int limit = PointsRepository.defaultListLimit,
+  }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw StateError('Sem sessão');
     final rows = await _client

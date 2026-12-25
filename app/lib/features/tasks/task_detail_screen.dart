@@ -19,16 +19,17 @@ class TaskDetailScreen extends ConsumerWidget {
   final Task task;
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateSupplyDialog(task: task),
     );
     if (created == true) {
-      ref.invalidate(suppliesForTaskProvider(task.id));
-      ref.invalidate(shoppingForSpaceProvider(task.spaceId));
-      ref.invalidate(myDashboardProvider(task.spaceId));
-      ref.invalidate(spaceDashboardProvider(task.spaceId));
+      container.invalidate(suppliesForTaskProvider(task.id));
+      container.invalidate(shoppingForSpaceProvider(task.spaceId));
+      container.invalidate(myDashboardProvider(task.spaceId));
+      container.invalidate(spaceDashboardProvider(task.spaceId));
     }
   }
 
@@ -162,11 +163,12 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
     int? points,
     bool updatePoints = false,
   }) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await ref
+      await container
           .read(tasksRepositoryProvider)
           .updateDetails(
             widget.task.id,
@@ -179,9 +181,9 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
             updateAssignee: updateAssignee,
             updatePoints: updatePoints,
           );
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -308,21 +310,27 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
   final _busy = <String>{};
 
   Future<void> _toggle(TaskSupply supply, bool value) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (!_busy.add(supply.id)) return;
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
-      await ref
+      await container
           .read(tasksRepositoryProvider)
           .setSupplyMissing(supply.id, isMissing: value);
-      ref.invalidate(suppliesForTaskProvider(widget.task.id));
-      ref.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
-    } catch (_) {
+      container.invalidate(suppliesForTaskProvider(widget.task.id));
+      container.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.tasksSupplyUpdateError)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksSupplyUpdateError),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy.remove(supply.id));
@@ -429,11 +437,11 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
             isMissing: _missing,
           );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.tasksSupplyAddError;
+          _error = friendlyErrorMessage(t, e, fallback: t.tasksSupplyAddError);
         });
       }
     }
@@ -515,17 +523,20 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
   var _busy = false;
 
   Future<void> _run(Future<void> Function() action, String error) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
+    final t = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       await action();
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
-    } catch (_) {
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorMessage(t, e, fallback: error))),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -608,6 +619,7 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
   bool _busy = false;
 
   Future<void> _confirmCancel() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -630,10 +642,10 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref.read(tasksRepositoryProvider).cancelTask(widget.task.id);
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.read(tasksRepositoryProvider).cancelTask(widget.task.id);
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -650,14 +662,15 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
   }
 
   Future<void> _setStatus(Future<void> Function() action) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
       await action();
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -739,14 +752,15 @@ class _CancelledActionsState extends ConsumerState<_CancelledActions> {
   bool _busy = false;
 
   Future<void> _reopen() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await ref.read(tasksRepositoryProvider).reopen(widget.task.id);
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.read(tasksRepositoryProvider).reopen(widget.task.id);
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -886,6 +900,7 @@ class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
   bool _busy = false;
 
   Future<void> _confirmDelete() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
@@ -913,12 +928,12 @@ class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref.read(tasksRepositoryProvider).deleteTask(widget.task.id);
-      ref.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(suppliesForTaskProvider(widget.task.id));
-      ref.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
-      ref.invalidate(myDashboardProvider(widget.task.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.read(tasksRepositoryProvider).deleteTask(widget.task.id);
+      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
+      container.invalidate(suppliesForTaskProvider(widget.task.id));
+      container.invalidate(shoppingForSpaceProvider(widget.task.spaceId));
+      container.invalidate(myDashboardProvider(widget.task.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
