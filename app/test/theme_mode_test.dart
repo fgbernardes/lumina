@@ -116,6 +116,41 @@ void main() {
   });
 
   group('entrada: botões de tema e logótipo', () {
+    // Largura mínima do ecrã largo, portátil baixo e a janela do pedido.
+    for (final size in const [
+      Size(900, 800),
+      Size(1280, 600),
+      Size(1474, 714),
+    ]) {
+      testWidgets('logótipo grande cabe inteiro em $size', (tester) async {
+        _setViewport(tester, size);
+        await tester.pumpWidget(_themedApp(const AuthScreen()));
+        // A largura só é conhecida depois de ler a imagem.
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/brand/lumina_logo.png'),
+            tester.element(find.byType(LuminaLogo)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final logo = tester.getRect(find.byType(LuminaLogo));
+        expect(logo.height, 240);
+        // Largura natural da imagem (512x375): não foi espremida.
+        expect(logo.width, closeTo(240 * 512 / 375, 1));
+        expect(logo.left, greaterThanOrEqualTo(0));
+        expect(logo.top, greaterThanOrEqualTo(0));
+
+        final tagline = tester.getRect(
+          find.textContaining('Tarefas, compras e despesas'),
+        );
+        expect(tagline.top, greaterThanOrEqualTo(logo.bottom));
+        final form = tester.getRect(find.byType(Form));
+        expect(logo.right, lessThan(form.left));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final size in const [Size(360, 800), Size(1280, 800)]) {
       testWidgets('sol e lua mudam o tema e o logótipo em $size', (
         tester,
