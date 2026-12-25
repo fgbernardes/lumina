@@ -407,4 +407,173 @@ void main() {
       expect(find.text('Estás em dia.'), findsOneWidget);
     },
   );
+
+  // J1: acertos com ex-membros
+  Map<String, dynamic> spaceWithBalances(
+    List<Map<String, dynamic>>? balances,
+  ) => {
+    'zones': <Map<String, dynamic>>[],
+    'shopping_needed': 0,
+    'points_total': null,
+    'ranking': <Map<String, dynamic>>[],
+    'balances': balances,
+  };
+
+  Future<void> pumpWithRpc(
+    WidgetTester tester, {
+    required FakeExpenseStore expenses,
+    required FakeSpaceMembers members,
+    required FakeDashRpc rpc,
+  }) async {
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const ExpensesScreen()),
+        auth: FakeAuth(signedIn: true),
+        expenses: expenses,
+        members: members,
+        rpc: rpc,
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(ExpensesScreen)),
+    );
+    await c.read(currentSpaceProvider.notifier).select('s1');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Quem recebe acerta com um ex-membro com saldo', (tester) async {
+    final expenses = FakeExpenseStore(
+      items: [_expense(paidBy: 'u3', cents: 3000)],
+      balance: 1500,
+    );
+    final rpc = FakeDashRpc()
+      ..responses['space_dashboard'] = spaceWithBalances([
+        {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1500},
+        {'user_id': 'u2', 'display_name': 'Ana', 'balance_cents': 0},
+        {'user_id': 'u3', 'display_name': 'Rui', 'balance_cents': -1500},
+      ]);
+    await pumpWithRpc(
+      tester,
+      expenses: expenses,
+      members: FakeSpaceMembers(_members),
+      rpc: rpc,
+    );
+    // A lista mostra o nome do ex-membro, não «Membro».
+    expect(find.textContaining('Pago por Rui'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle-from')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rui').hitTestable(), findsWidgets);
+    await tester.tap(find.text('Rui').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('expenses-settle-to')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filipe (tu)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('expenses-settle-amount')),
+      '15,00',
+    );
+    await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+    await tester.pumpAndSettle();
+    expect(expenses.calls, contains('settle:u3:u1:1500'));
+  });
+
+  testWidgets('Sozinho no espaço, ainda acerta com quem saiu', (tester) async {
+    final expenses = FakeExpenseStore(
+      items: [_expense(paidBy: 'u3', cents: 3000)],
+      balance: 1500,
+    );
+    final rpc = FakeDashRpc()
+      ..responses['space_dashboard'] = spaceWithBalances([
+        {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1500},
+        {'user_id': 'u3', 'display_name': 'Rui', 'balance_cents': -1500},
+      ]);
+    await pumpWithRpc(
+      tester,
+      expenses: expenses,
+      members: FakeSpaceMembers([_members.first]),
+      rpc: rpc,
+    );
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    // Duas pessoas (eu e o ex-membro): pré-preenche quem pagou e o valor.
+    final from = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const Key('expenses-settle-from')),
+    );
+    expect(from.initialValue, 'u3');
+    final field = tester.widget<TextFormField>(
+      find.byKey(const Key('expenses-settle-amount')),
+    );
+    expect(field.controller?.text, '15,00');
+    await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('O acerto precisa de pelo menos duas pessoas no espaço.'),
+      findsNothing,
+    );
+    expect(expenses.calls, contains('settle:u3:u1:1500'));
+  });
+
+  testWidgets('Conta apagada aparece como Membro removido no acerto', (
+    tester,
+  ) async {
+    final expenses = FakeExpenseStore(
+      items: [_expense(paidBy: 'u9', cents: 2000)],
+      balance: 1000,
+    );
+    final rpc = FakeDashRpc()
+      ..responses['space_dashboard'] = spaceWithBalances([
+        {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1000},
+        {
+          'user_id': 'u9',
+          'display_name': 'Membro removido',
+          'balance_cents': -1000,
+        },
+      ]);
+    await pumpWithRpc(
+      tester,
+      expenses: expenses,
+      members: FakeSpaceMembers([_members.first]),
+      rpc: rpc,
+    );
+    expect(find.textContaining('Pago por Membro removido'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Membro removido'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+    await tester.pumpAndSettle();
+    expect(expenses.calls, contains('settle:u9:u1:1000'));
+  });
+
+  testWidgets(
+    'J1: sem saldos visíveis, o ex-membro das despesas visíveis entra no acerto',
+    (tester) async {
+      final expenses = FakeExpenseStore(
+        items: [_expense(paidBy: 'u3', cents: 3000)],
+        balance: 1500,
+      );
+      final rpc = FakeDashRpc()
+        ..responses['space_dashboard'] = spaceWithBalances(null);
+      await pumpWithRpc(
+        tester,
+        expenses: expenses,
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Filipe',
+          ),
+        ]),
+        rpc: rpc,
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+      await tester.pumpAndSettle();
+      expect(expenses.calls, contains('settle:u3:u1:1500'));
+    },
+  );
 }
