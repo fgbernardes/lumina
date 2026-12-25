@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lumina/core/i18n/formatters.dart';
+import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/luma.dart';
@@ -97,6 +102,99 @@ Future<void> _pump(
 }
 
 void main() {
+  group('navegação', () {
+    for (final role in [SpaceRole.member, SpaceRole.admin]) {
+      for (final (width, navKey) in [
+        (800.0, 'lumina-nav-rail'),
+        (400.0, 'lumina-nav-bar'),
+      ]) {
+        testWidgets('${role.name} vê $navKey e consegue sair', (tester) async {
+          tester.view.physicalSize = Size(width, 1200);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+          final router = GoRouter(
+            initialLocation: AppRoutes.luma,
+            routes: [
+              GoRoute(
+                path: AppRoutes.luma,
+                builder: (_, _) => const LumaScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.tasks,
+                builder: (_, _) => const Text('ecrã de tarefas'),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+          await tester.pumpWidget(
+            scoped(
+              MaterialApp.router(
+                locale: const Locale('pt', 'PT'),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                routerConfig: router,
+              ),
+              auth: FakeAuth(signedIn: true),
+              members: FakeSpaceMembers([
+                SpaceMember(userId: 'u1', role: role, displayName: 'Filipe'),
+              ]),
+              luma: FakeLumaStore(),
+            ),
+          );
+          final c = ProviderScope.containerOf(
+            tester.element(find.byType(LumaScreen)),
+          );
+          await c.read(currentSpaceProvider.notifier).select('s1');
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(Key(navKey)), findsOneWidget);
+          final member = role == SpaceRole.member;
+          expect(
+            find.byKey(const Key('luma-admin-only')),
+            member ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.byKey(const Key('luma-add-rule')),
+            member ? findsNothing : findsOneWidget,
+          );
+          expect(find.byType(TabBar), member ? findsNothing : findsOneWidget);
+
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(Key(navKey)),
+              matching: find.byIcon(Icons.task_alt_outlined),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('ecrã de tarefas'), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('sem espaço, a carregar e em erro também há navegação', (
+      tester,
+    ) async {
+      final nav = find.byKey(const Key('lumina-nav-rail'));
+      await _pump(tester, space: null);
+      expect(nav, findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      final members = FakeSpaceMembers(_members)..gate = Completer<void>();
+      await _pump(tester, members: members);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(nav, findsOneWidget);
+      members.gate!.complete();
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        members: FakeSpaceMembers(_members)..listError = Exception('rede'),
+      );
+      expect(find.text('Tentar outra vez'), findsOneWidget);
+      expect(nav, findsOneWidget);
+    });
+  });
+
   testWidgets('sem espaço pede para escolher um', (tester) async {
     await _pump(tester, space: null);
     expect(find.text('Ainda não escolheste um espaço.'), findsOneWidget);

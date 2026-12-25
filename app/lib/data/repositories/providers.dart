@@ -42,10 +42,30 @@ final mySpacesRepositoryProvider = Provider<MySpacesRepository>(
   (ref) => SupabaseMySpacesRepository(ref.watch(supabaseClientProvider)),
 );
 
-/// Lista de espaços do utilizador; invalida-se depois de criar um.
-final mySpacesProvider = FutureProvider<List<SpaceSummary>>(
-  (ref) => ref.watch(mySpacesRepositoryProvider).listMine(),
+/// Fica true depois de sair com [signOutAndClear].
+class _SignedOutNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void mark() => state = true;
+}
+
+final _signedOutProvider = NotifierProvider<_SignedOutNotifier, bool>(
+  _SignedOutNotifier.new,
 );
+
+/// Lista de espaços do utilizador; invalida-se depois de criar um e ao sair.
+/// Depois de sair fica vazia e volta a carregar assim que alguém entrar.
+final mySpacesProvider = FutureProvider<List<SpaceSummary>>((ref) {
+  final auth = ref.watch(authRepositoryProvider);
+  if (ref.read(_signedOutProvider) && !auth.isSignedIn) {
+    final sub = auth.authChanges().listen((_) {
+      if (auth.isSignedIn) ref.invalidateSelf(asReload: true);
+    });
+    ref.onDispose(sub.cancel);
+    return const [];
+  }
+  return ref.watch(mySpacesRepositoryProvider).listMine();
+});
 
 final currentSpaceStoreProvider = Provider<CurrentSpaceStore>(
   (ref) => PrefsCurrentSpaceStore(),
@@ -53,16 +73,42 @@ final currentSpaceStoreProvider = Provider<CurrentSpaceStore>(
 
 /// Espaço escolhido, persistido por utilizador em [CurrentSpaceStore].
 class CurrentSpaceNotifier extends Notifier<String?> {
+  /// Utilizador para quem o espaço já foi reposto ou escolhido nesta sessão.
+  String? _settledFor;
+
+  /// Sobe a cada escolha ou reposição: uma reposição atrasada não a desfaz.
+  int _revision = 0;
+
+  /// Na Web, F5 abre a rota diretamente, sem passar por `/start`: o primeiro
+  /// ecrã que precisa do espaço repõe-no aqui. `/invite` e `/reset-password`
+  /// não o leem, por isso não disparam nada.
   @override
-  String? build() => null;
+  String? build() {
+    Future.microtask(_restoreOnce);
+    return null;
+  }
 
   String? get _uid => ref.read(authRepositoryProvider).userId;
   CurrentSpaceStore get _store => ref.read(currentSpaceStoreProvider);
 
+  Future<void> _restoreOnce() async {
+    if (!ref.mounted) return;
+    final uid = _uid;
+    if (uid == null || uid == _settledFor || state != null) return;
+    if (ref.read(authRepositoryProvider).isPasswordRecovery) return;
+    try {
+      await restore();
+    } catch (_) {
+      // Sem rede: escolhe-se o espaço à mão, o gravado fica.
+    }
+  }
+
   /// Escolhe (ou limpa, com null) o espaço e grava-o para o utilizador atual.
   Future<void> select(String? id) async {
+    _revision++;
     state = id;
     final uid = _uid;
+    _settledFor = uid;
     if (uid == null) return;
     if (id == null) {
       await _store.clear(uid);
@@ -73,25 +119,33 @@ class CurrentSpaceNotifier extends Notifier<String?> {
 
   /// Repõe o espaço gravado só se o utilizador ainda for membro;
   /// caso contrário apaga-o. Devolve o espaço reposto (ou null).
+  /// Se entretanto houver uma escolha, ou a sessão mudar, não mexe em nada.
   Future<String?> restore() async {
+    final revision = ++_revision;
     final uid = _uid;
+    _settledFor = uid;
     if (uid == null) {
       state = null;
       return null;
     }
+    bool isStale() => !ref.mounted || revision != _revision || _uid != uid;
+    String? current() => ref.mounted && _uid == uid ? state : null;
+
     final saved = await _store.read(uid);
+    if (isStale()) return current();
     if (saved == null) {
       state = null;
       return null;
     }
     final mine = await ref.read(mySpacesRepositoryProvider).listMine();
+    if (isStale()) return current();
     if (mine.any((s) => s.id == saved)) {
       state = saved;
       return saved;
     }
-    await _store.clear(uid);
     state = null;
-    return null;
+    await _store.clear(uid);
+    return current();
   }
 }
 
@@ -99,10 +153,19 @@ final currentSpaceProvider = NotifierProvider<CurrentSpaceNotifier, String?>(
   CurrentSpaceNotifier.new,
 );
 
-/// Sair: limpa o espaço escolhido (memória e disco) antes de fechar a sessão.
+/// Sair: limpa o espaço escolhido (memória e disco), fecha a sessão e esquece
+/// a lista de espaços, para a conta seguinte não ver a anterior.
 Future<void> signOutAndClear(WidgetRef ref) async {
+  // O ecrã que chamou pode sair da árvore ao terminar a sessão e o `ref` deixa
+  // de servir; o contentor continua válido.
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   await ref.read(currentSpaceProvider.notifier).select(null);
-  await ref.read(authRepositoryProvider).signOut();
+  await container.read(authRepositoryProvider).signOut();
+  container.read(_signedOutProvider.notifier).mark();
+  container.invalidate(mySpacesProvider);
+  // Recalcula já sem sessão: senão a lista antiga ficava visível enquanto a
+  // da conta seguinte carrega.
+  container.read(mySpacesProvider);
 }
 
 final spacesRepositoryProvider = Provider(

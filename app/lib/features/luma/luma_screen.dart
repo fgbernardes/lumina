@@ -11,6 +11,7 @@ import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/luma.dart';
 import '../../domain/models/space_member.dart';
+import '../../shared/widgets/lumina_shell.dart';
 import 'luma_rule_form.dart';
 
 /// Propostas e regras da Luma. Só um admin pede, aprova e gere regras.
@@ -24,8 +25,10 @@ class LumaScreen extends ConsumerWidget {
     final myId = ref.watch(authRepositoryProvider).userId;
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(t.navLuma)),
+      return LuminaScaffold(
+        title: t.navLuma,
+        currentRoute: AppRoutes.luma,
+        showSpaceChip: false,
         body: _Message(
           text: t.dashNoSpace,
           action: t.dashChooseSpace,
@@ -35,12 +38,14 @@ class LumaScreen extends ConsumerWidget {
     }
     final membersValue = ref.watch(spaceMembersForSpaceProvider(spaceId));
     return membersValue.when(
-      loading: () => Scaffold(
-        appBar: AppBar(title: Text(t.navLuma)),
+      loading: () => LuminaScaffold(
+        title: t.navLuma,
+        currentRoute: AppRoutes.luma,
         body: const Center(child: CircularProgressIndicator()),
       ),
-      error: (_, _) => Scaffold(
-        appBar: AppBar(title: Text(t.navLuma)),
+      error: (_, _) => LuminaScaffold(
+        title: t.navLuma,
+        currentRoute: AppRoutes.luma,
         body: _Message(
           text: t.lumaLoadError,
           action: t.retry,
@@ -52,8 +57,9 @@ class LumaScreen extends ConsumerWidget {
           (m) => m.userId == myId && m.role == SpaceRole.admin,
         );
         if (!isAdmin) {
-          return Scaffold(
-            appBar: AppBar(title: Text(t.navLuma)),
+          return LuminaScaffold(
+            title: t.navLuma,
+            currentRoute: AppRoutes.luma,
             body: _Message(
               text: t.lumaAdminOnly,
               key: const Key('luma-admin-only'),
@@ -62,28 +68,27 @@ class LumaScreen extends ConsumerWidget {
         }
         return DefaultTabController(
           length: 2,
-          child: Scaffold(
-            appBar: AppBar(
-              title: Text(t.navLuma),
-              actions: [
-                IconButton(
-                  key: const Key('luma-add-rule'),
-                  tooltip: t.lumaAddRule,
-                  icon: const Icon(Icons.add),
-                  onPressed: () => showLumaRuleForm(
-                    context,
-                    ref,
-                    spaceId: spaceId,
-                    members: members,
-                  ),
+          child: LuminaScaffold(
+            title: t.navLuma,
+            currentRoute: AppRoutes.luma,
+            actions: [
+              IconButton(
+                key: const Key('luma-add-rule'),
+                tooltip: t.lumaAddRule,
+                icon: const Icon(Icons.add),
+                onPressed: () => showLumaRuleForm(
+                  context,
+                  ref,
+                  spaceId: spaceId,
+                  members: members,
                 ),
-              ],
-              bottom: TabBar(
-                tabs: [
-                  Tab(text: t.lumaTabProposals),
-                  Tab(text: t.lumaTabRules),
-                ],
               ),
+            ],
+            bottom: TabBar(
+              tabs: [
+                Tab(text: t.lumaTabProposals),
+                Tab(text: t.lumaTabRules),
+              ],
             ),
             body: TabBarView(
               children: [

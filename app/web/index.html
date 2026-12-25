@@ -38,6 +38,21 @@
   </style>
 </head>
 <body>
+  <script>
+    // Repõe o caminho que o 404.html guardou (alojamentos sem reescrita de URLs).
+    (function () {
+      try {
+        var target = sessionStorage.getItem('lumina_spa_redirect');
+        if (target === null) return;
+        sessionStorage.removeItem('lumina_spa_redirect');
+        // Só caminhos deste site: "//outro.pt" seria um URL externo.
+        if (target.charAt(0) !== '/' || target.charAt(1) === '/') return;
+        window.history.replaceState(null, '', target);
+      } catch (e) {
+        // Sem sessionStorage ou com um valor inválido, abre na página inicial.
+      }
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
