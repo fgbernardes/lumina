@@ -1,10 +1,17 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `1f8f66a` (24/12/2026), com as migrações `0001` a `0030`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
-- **Em PR:** `feat/fix-shopping-buyer` -> `main` (`0031`), com autorização do Filipe para fundir quando o CI passar. As migrações `0022` a `0031` continuam por aplicar no Lumina dev (não foi verificado no dev a 24/12; é o último estado registado).
+- **No `main`:** `943eff5` (25/12/2026, PR #30), com as migrações `0001` a `0032`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
+- **Em PR:** `fix/gemini-parte-a` -> `main` (`0033`), por fundir. As migrações `0022` a `0033` continuam por aplicar no Lumina dev (é o último estado registado, não verificado no dev).
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
+
+## Branch `fix/gemini-parte-a` (revisão do Gemini de 25/12: base de dados)
+- Branch a partir do `main` (`943eff5`) a 25/12/2026. Migração `0033_cross_space_guards.sql`, por aplicar no Lumina dev. Fecha GA-01 a GA-08; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
+- **Decisão do Filipe (25/12/2026, chat do projeto):** depois de confirmada, só o admin edita ou apaga uma tarefa. Altera o R-09. Na app, `canDeleteTask` deixa de mostrar o botão a quem criou.
+- **Antes de aplicar no dev:** o índice `space_members_one_owner_idx` falha se já houver um espaço com dois owners. Confirmar com `select space_id from space_members where relationship = 'owner' group by 1 having count(*) > 1;`.
+- **Diferenças para as correções do Gemini:** o trigger que gerava o código do convite falhava (`gen_random_bytes` fora do `search_path`) e ficou de fora; `conceived_by` não é validado, porque partia a aprovação da Luma.
+- **Testes:** `0033_cross_space_guards.test.sql` (25 asserções; 22 falhavam antes da `0033`). As corridas do GA-03 foram testadas à parte, com duas ligações.
 
 ## Branch `feat/fix-shopping-buyer` (revisão do Claude de 24/12: quem comprou é sempre do servidor)
 - Branch a partir do `main` (`1f8f66a`) a 24/12/2026. Migração `0031_shopping_buyer_guard.sql`, por aplicar no Lumina dev. Sem alterações na app, que só envia `status`.
