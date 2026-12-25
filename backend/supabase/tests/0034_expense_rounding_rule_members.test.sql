@@ -1,7 +1,7 @@
--- Parte B da revisão do Gemini (25/12/2026): GB-02 e GB-04.
+-- Parte B da revisão do Gemini (25/12/2026): GB-02, GB-04 e GB-06.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 create function pg_temp.sou(p text) returns void language plpgsql as $$
 begin
@@ -83,6 +83,33 @@ select throws_ok($$select replace_task_rule_members('00000000-0000-0000-0000-000
 reset role;
 select ok(not has_function_privilege('anon','public.replace_task_rule_members(uuid,uuid[])','execute'),
   'GB-04: sem sessão não se chama a função');
+
+-- ===== GB-06 =====
+insert into tasks (id,space_id,title,created_by) values
+ ('00000000-0000-0000-0000-000000340101','00000000-0000-0000-0000-00000034000a','T','00000000-0000-0000-0000-000000003402');
+select pg_temp.sou('02');
+insert into task_supplies (task_id,space_id,name,is_missing)
+select '00000000-0000-0000-0000-000000340101','00000000-0000-0000-0000-00000034000a',n,true
+  from unnest(array['Cancelado','Apagado','Por comprar']) n;
+create function pg_temp.falta(p_nome text) returns boolean language sql as $$
+  select is_missing from public.task_supplies where name = p_nome $$;
+
+update shopping_items set status='cancelled' where name='Cancelado';
+select is(pg_temp.falta('Cancelado'), false, 'GB-06: cancelar a compra tira o «Em falta»');
+delete from shopping_items where name='Apagado';
+select is(pg_temp.falta('Apagado'), false, 'GB-06: apagar a compra tira o «Em falta»');
+select is(pg_temp.falta('Por comprar'), true, 'GB-06: os outros materiais não mudam');
+
+update task_supplies set is_missing=true where name in ('Cancelado','Apagado');
+select is((select count(*)::int from shopping_items
+            where status='needed' and name in ('Cancelado','Apagado')), 2,
+  'GB-06: voltar a marcar «Em falta» volta a pedir a compra');
+select lives_ok($$delete from tasks where id='00000000-0000-0000-0000-000000340101'$$,
+  'GB-06: apagar a tarefa com materiais em falta continua a funcionar');
+select pg_temp.sou('01');
+select lives_ok($$delete from spaces where id='00000000-0000-0000-0000-00000034000a'$$,
+  'GB-06: apagar o espaço com compras pendentes continua a funcionar');
+reset role;
 
 select * from finish();
 rollback;

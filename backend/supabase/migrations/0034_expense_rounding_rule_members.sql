@@ -1,4 +1,4 @@
--- 0034: correções da Parte B da revisão do Gemini de 25/12/2026 (GB-02 e GB-04)
+-- 0034: correções da Parte B da revisão do Gemini de 25/12/2026 (GB-02, GB-04 e GB-06)
 --
 -- GB-02: no rateio igual e por partes, os cêntimos do arredondamento caíam todos
 --   em quem pagou. Passam a ser distribuídos pelos maiores restos, com um desvio
@@ -6,6 +6,9 @@
 -- GB-04: a app trocava os membros da rotação com dois pedidos (apagar, inserir).
 --   Se o segundo falhasse, a regra ficava ativa e sem ninguém. A troca passa a
 --   ser uma só chamada, que ou acontece toda ou não acontece.
+-- GB-06: decisão do Filipe de 25/12/2026, cancelar ou apagar uma compra que veio
+--   de um material tira o «Em falta» desse material. No sentido contrário já era
+--   assim (sync_supply_to_shopping).
 
 create or replace function public.create_expense(
   p_space uuid, p_title text, p_amount bigint, p_paid_by uuid,
@@ -124,3 +127,25 @@ end $$;
 
 revoke all on function public.replace_task_rule_members(uuid, uuid[]) from public, anon;
 grant execute on function public.replace_task_rule_members(uuid, uuid[]) to authenticated;
+
+-- «and is_missing» evita voltar a disparar sync_supply_to_shopping quando a
+-- alteração já veio do material.
+create or replace function public.shopping_bought_sync() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.status = 'needed' and old.source_supply_id is not null then
+      update task_supplies set is_missing = false
+       where id = old.source_supply_id and space_id = old.space_id and is_missing;
+    end if;
+  elsif new.status in ('bought', 'cancelled') and new.status <> old.status
+        and new.source_supply_id is not null then
+    update task_supplies set is_missing = false
+     where id = new.source_supply_id and space_id = new.space_id and is_missing;
+  end if;
+  return null;
+end $$;
+
+drop trigger shopping_bought_sync on public.shopping_items;
+create trigger shopping_bought_sync after update or delete on public.shopping_items
+  for each row execute function public.shopping_bought_sync();

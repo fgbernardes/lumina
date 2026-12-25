@@ -350,8 +350,8 @@ Reproduzida pelo Claude sobre o `main` `949d75c`, num Postgres local e com teste
 | GB-02: no rateio igual e por partes, os cêntimos do arredondamento caíam todos em quem pagou | média | fechado na `0034`; as despesas já gravadas não mudam |
 | GB-03: a app aceitava 32 dias na mudança para a hora de verão, e a base de dados recusava | baixa | fechado na app; o CI passa a correr em `Europe/Lisbon` |
 | GB-04: trocar a rotação de uma regra podia deixá-la ativa e sem ninguém; a previsão mostrava tarefas que a Luma não cria | média | fechado na `0034` e na app |
-| GB-05: apagar uma tarefa confirmada deixa os pontos | decisão | por decidir pelo Filipe; desde a `0033` só o admin o faz |
-| GB-06: cancelar ou apagar uma compra deixa o material em «Em falta» na tarefa | decisão | por decidir pelo Filipe |
+| GB-05: apagar uma tarefa confirmada deixa os pontos | decisão | decidido pelo Filipe a 25/12/2026: os pontos ficam, e a confirmação ao apagar avisa disso |
+| GB-06: cancelar ou apagar uma compra deixa o material em «Em falta» na tarefa | decisão | fechado na `0034`, por decisão do Filipe de 25/12/2026 |
 | GB-07: o saldo dava erro interno a quem já saiu do espaço | baixa | fechado na app; a `0005` testa que a função devolve nulo, por isso não muda |
 | GB-08: apagar uma zona sem permissão parecia ter resultado | baixa | fechado na app |
 | GB-09: o título da despesa ia com espaços nas pontas | baixa | fechado na app |

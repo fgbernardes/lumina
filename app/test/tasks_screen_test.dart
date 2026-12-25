@@ -841,6 +841,39 @@ void main() {
     },
   );
 
+  testWidgets('GB-05: apagar uma tarefa confirmada avisa que os pontos ficam', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task('t1', 'Confirmada', TaskStatus.done, verified: true),
+      _task('t2', 'Por fazer', TaskStatus.todo),
+    ]);
+    for (final (id, warns) in [('t1', true), ('t2', false)]) {
+      await _pump(
+        tester,
+        tasks,
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            displayName: 'Ana',
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('task-tile-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('task-delete')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Os pontos já dados'),
+        warns ? findsOneWidget : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets(
     'R-27: criar despesa a partir do detalhe da tarefa pré-preenche título e liga taskId',
     (tester) async {

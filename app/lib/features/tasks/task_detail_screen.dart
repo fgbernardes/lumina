@@ -892,7 +892,11 @@ class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.tasksDeleteConfirmTitle),
-        content: Text(t.tasksDeleteConfirmBody),
+        content: Text(
+          widget.task.isVerified && widget.task.points > 0
+              ? '${t.tasksDeleteConfirmBody}\n\n${t.tasksDeleteConfirmPointsStay}'
+              : t.tasksDeleteConfirmBody,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
