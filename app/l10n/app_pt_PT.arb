@@ -663,6 +663,7 @@
   "tasksDelete": "Apagar tarefa",
   "tasksDeleteConfirmTitle": "Apagar tarefa",
   "tasksDeleteConfirmBody": "Esta tarefa e os seus materiais vão ser apagados de forma permanente.",
+  "tasksDeleteConfirmPointsStay": "Os pontos já dados por esta tarefa ficam com quem a fez. Para os tirar, reabre a tarefa antes de a apagar.",
   "tasksDeleteConfirm": "Apagar",
   "tasksDeleteError": "Não deu para apagar a tarefa.",
   "shoppingEditQuantity": "Editar quantidade",

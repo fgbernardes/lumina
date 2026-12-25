@@ -40,7 +40,9 @@ class Expense {
   final String paidBy;
   final SplitMethod split;
   final DateTime spentAt;
-  final String createdBy;
+
+  /// Nulo se quem criou apagou a conta (0020).
+  final String? createdBy;
   final DateTime createdAt;
   final String? shoppingItemId;
   final String? taskId;

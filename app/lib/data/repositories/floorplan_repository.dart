@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors/friendly_error.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/floorplan.dart';
 import '../supabase_client.dart';
@@ -133,7 +134,8 @@ class SupabaseFloorplanRepository implements FloorplanRepository {
 
   @override
   Future<void> deleteZone(String id) async {
-    await _client.from('zones').delete().eq('id', id);
+    final rows = await _client.from('zones').delete().eq('id', id).select('id');
+    ensureRowUpdated(rows);
   }
 }
 

@@ -64,6 +64,7 @@ Future<void> _pump(
   bool signedIn = true,
   SpaceRole myRole = SpaceRole.admin,
   String? space = 's1',
+  DateTime Function()? clock,
 }) async {
   var list = members ?? FakeSpaceMembers(_members);
   if (myRole != SpaceRole.admin && members == null) {
@@ -89,6 +90,7 @@ Future<void> _pump(
       auth: FakeAuth(signedIn: signedIn),
       members: list,
       luma: luma ?? FakeLumaStore(),
+      clock: clock,
     ),
   );
   if (space != null) {
@@ -394,4 +396,16 @@ void main() {
       expect(find.textContaining('1. Cria uma regra'), findsOneWidget);
     },
   );
+
+  // Só apanha o erro num fuso com hora de verão: o CI corre em Europe/Lisbon.
+  testWidgets('o período proposto tem 7 dias na semana da mudança da hora', (
+    tester,
+  ) async {
+    await _pump(tester, clock: () => DateTime(2026, 10, 20, 9));
+    await tester.pumpAndSettle();
+    Finder day(String key, String text) =>
+        find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+    expect(day('luma-start', '20/10/2026'), findsOneWidget);
+    expect(day('luma-end', '26/10/2026'), findsOneWidget);
+  });
 }
