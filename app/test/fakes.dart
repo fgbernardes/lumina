@@ -102,8 +102,9 @@ class FakeAuth implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? from,
   }) async {
-    calls.add('signUp:$email:$displayName');
+    calls.add('signUp:$email:$displayName${from == null ? '' : ':$from'}');
     if (failWith != null) throw AuthError(failWith!);
     if (signUpOutcome == SignUpOutcome.signedIn) {
       signedIn = true;

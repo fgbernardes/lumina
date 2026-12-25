@@ -57,12 +57,13 @@ class TasksScreen extends ConsumerWidget {
     WidgetRef ref,
     String spaceId,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateTaskDialog(spaceId: spaceId),
     );
-    if (created == true) ref.invalidate(tasksForSpaceProvider(spaceId));
+    if (created == true) container.invalidate(tasksForSpaceProvider(spaceId));
   }
 
   @override
@@ -168,16 +169,22 @@ class _TaskListState extends ConsumerState<_TaskList> {
   };
 
   Future<void> _complete(Task task) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (!_busy.add(task.id)) return;
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
-      await ref.read(tasksRepositoryProvider).markDone(task.id);
-      ref.invalidate(tasksForSpaceProvider(widget.spaceId));
-    } catch (_) {
+      await container.read(tasksRepositoryProvider).markDone(task.id);
+      container.invalidate(tasksForSpaceProvider(widget.spaceId));
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.tasksCompleteError)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksCompleteError),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy.remove(task.id));

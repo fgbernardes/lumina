@@ -135,7 +135,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
       firstDate: DateTime(now.year - 1),
       lastDate: DateTime(now.year + 5),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (start) {
         _start = DateTime(picked.year, picked.month, picked.day);
@@ -146,6 +146,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
   }
 
   Future<void> _propose() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     if (!isProposalPeriodValid(_start, _end)) {
       ScaffoldMessenger.of(context)
@@ -154,14 +155,19 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     }
     setState(() => _busy = true);
     try {
-      await ref
+      await container
           .read(lumaStoreProvider)
           .propose(spaceId: widget.spaceId, start: _start, end: _end);
-      ref.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
-    } catch (_) {
+      container.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.lumaProposeError)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.lumaProposeError),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -171,6 +177,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     required LumaProposal proposal,
     required bool approve,
   }) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -196,24 +203,36 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      final store = ref.read(lumaStoreProvider);
+      final store = container.read(lumaStoreProvider);
       if (approve) {
         final created = await store.approve(proposal.id);
+        // Aprovar cria as tarefas e avança a rotação das regras.
+        container.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
+        container.invalidate(lumaRulesForSpaceProvider(widget.spaceId));
+        container.invalidate(tasksForSpaceProvider(widget.spaceId));
+        container.invalidate(myDashboardProvider(widget.spaceId));
+        container.invalidate(spaceDashboardProvider(widget.spaceId));
         if (!mounted) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.lumaApproved(created))));
       } else {
         await store.reject(proposal.id);
+        container.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
         if (!mounted) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.lumaRejected)));
       }
-      ref.invalidate(lumaProposalsForSpaceProvider(widget.spaceId));
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(approve ? t.lumaApproveError : t.lumaRejectError),
+          content: Text(
+            friendlyErrorMessage(
+              t,
+              e,
+              fallback: approve ? t.lumaApproveError : t.lumaRejectError,
+            ),
+          ),
         ),
       );
     } finally {
@@ -419,6 +438,7 @@ class _RulesTab extends ConsumerWidget {
     WidgetRef ref,
     TaskRule rule,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -440,8 +460,9 @@ class _RulesTab extends ConsumerWidget {
     );
     if (ok != true || !context.mounted) return;
     try {
-      await ref.read(lumaStoreProvider).deleteRule(rule.id);
-      ref.invalidate(lumaRulesForSpaceProvider(spaceId));
+      await container.read(lumaStoreProvider).deleteRule(rule.id);
+      container.invalidate(lumaRulesForSpaceProvider(spaceId));
+      container.invalidate(lumaProposalsForSpaceProvider(spaceId));
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.lumaRuleDeleted)));

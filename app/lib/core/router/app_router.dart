@@ -24,6 +24,9 @@ import '../../features/tasks/tasks_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
+
+  /// Endereço do site e regresso dos links de email: não tem ecrã próprio.
+  static const root = '/';
   static const start = '/start';
   static const auth = '/auth';
   static const resetPassword = '/reset-password';
@@ -68,15 +71,14 @@ String? authRedirect({
     if (currentPath != resolved) return resolved;
     return null;
   }
-  if (AppRoutes.removedV1.contains(location)) {
+  if (location == AppRoutes.root || AppRoutes.removedV1.contains(location)) {
     return loggedIn ? AppRoutes.start : AppRoutes.auth;
   }
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
   if (loggedIn && location == AppRoutes.auth) {
-    final from = uri?.queryParameters['from'];
-    if (from != null && isInviteLocation(from)) return from;
-    return AppRoutes.start;
+    return inviteRouteFromLocation(uri?.queryParameters['from']) ??
+        AppRoutes.start;
   }
   return null;
 }
@@ -89,6 +91,8 @@ GoRouter buildRouter({
 }) => GoRouter(
   initialLocation: initial ?? AppRoutes.start,
   refreshListenable: refreshListenable,
+  // Um endereço que não existe volta ao arranque.
+  onException: (_, _, router) => router.go(AppRoutes.start),
   redirect: (_, state) => authRedirect(
     loggedIn: isLoggedIn(),
     location: state.matchedLocation,

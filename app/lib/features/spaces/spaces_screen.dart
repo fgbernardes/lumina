@@ -29,27 +29,41 @@ class SpacesScreen extends ConsumerWidget {
     GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
   }
 
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final t = AppLocalizations.of(context);
+    try {
+      await signOutAndClear(ref);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(t, e))));
+    }
+  }
+
   Future<void> _accept(BuildContext context, WidgetRef ref) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final id = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const _AcceptInviteDialog(),
     );
-    if (id == null || !context.mounted) return;
-    ref.invalidate(mySpacesProvider);
-    ref.read(currentSpaceProvider.notifier).select(id);
+    if (id == null) return;
+    container.invalidate(mySpacesProvider);
+    container.read(currentSpaceProvider.notifier).select(id);
+    if (!context.mounted) return;
     GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
   }
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final id = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const CreateSpaceDialog(),
     );
-    if (id == null || !context.mounted) return;
-    ref.invalidate(mySpacesProvider);
-    ref.read(currentSpaceProvider.notifier).select(id);
+    if (id == null) return;
+    container.invalidate(mySpacesProvider);
+    container.read(currentSpaceProvider.notifier).select(id);
   }
 
   Future<void> _rename(
@@ -57,14 +71,16 @@ class SpacesScreen extends ConsumerWidget {
     WidgetRef ref,
     SpaceSummary space,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _RenameSpaceDialog(space: space),
     );
-    if (ok == true && context.mounted) {
-      ref.invalidate(mySpacesProvider);
+    if (ok != true) return;
+    container.invalidate(mySpacesProvider);
+    if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.spaceRenamed)));
     }
@@ -76,21 +92,21 @@ class SpacesScreen extends ConsumerWidget {
     SpaceSummary space,
     String? current,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _DeleteSpaceDialog(space: space),
     );
-    if (ok == true && context.mounted) {
-      if (current == space.id) {
-        await ref.read(currentSpaceProvider.notifier).select(null);
-      }
-      ref.invalidate(mySpacesProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.spaceDeleted)));
-      }
+    if (ok != true) return;
+    if (current == space.id) {
+      await container.read(currentSpaceProvider.notifier).select(null);
+    }
+    container.invalidate(mySpacesProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.spaceDeleted)));
     }
   }
 
@@ -112,7 +128,7 @@ class SpacesScreen extends ConsumerWidget {
           IconButton(
             tooltip: t.signOut,
             icon: const Icon(Icons.logout),
-            onPressed: () => signOutAndClear(ref),
+            onPressed: () => _signOut(context, ref),
           ),
         ],
       ),
@@ -291,11 +307,11 @@ class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
           .read(mySpacesRepositoryProvider)
           .create(name: _name.text, kind: _kind);
       if (mounted) Navigator.of(context).pop(id);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.spaceCreateError;
+          _error = friendlyErrorMessage(t, e, fallback: t.spaceCreateError);
         });
       }
     }
@@ -394,11 +410,11 @@ class _AcceptInviteDialogState extends ConsumerState<_AcceptInviteDialog> {
           .read(spaceInvitesRepositoryProvider)
           .accept(normalizeInviteToken(_token.text));
       if (mounted) Navigator.of(context).pop(id);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.spacesAcceptInviteError;
+          _error = inviteErrorMessage(t, e);
         });
       }
     }
@@ -506,46 +522,49 @@ class _RenameSpaceDialogState extends ConsumerState<_RenameSpaceDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.spaceRenameTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              key: const Key('space-rename-field'),
-              controller: _name,
-              maxLength: 80,
-              decoration: InputDecoration(labelText: t.spaceName),
-              validator: (v) {
-                final len = (v ?? '').trim().length;
-                if (len < 1 || len > 80) return t.spaceNameLength;
-                return null;
-              },
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.spaceRenameTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const Key('space-rename-field'),
+                controller: _name,
+                maxLength: 80,
+                decoration: InputDecoration(labelText: t.spaceName),
+                validator: (v) {
+                  final len = (v ?? '').trim().length;
+                  if (len < 1 || len > 80) return t.spaceNameLength;
+                  return null;
+                },
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('space-rename-save'),
+            onPressed: _busy ? null : _save,
+            child: Text(t.spaceRename),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('space-rename-save'),
-          onPressed: _busy ? null : _save,
-          child: Text(t.spaceRename),
-        ),
-      ],
     );
   }
 }
@@ -597,45 +616,50 @@ class _DeleteSpaceDialogState extends ConsumerState<_DeleteSpaceDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.spaceDeleteTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(t.spaceDeleteBody(widget.space.name)),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('space-delete-confirm-field'),
-              controller: _confirm,
-              decoration: InputDecoration(labelText: t.spaceDeleteConfirmField),
-              validator: (v) => (v ?? '').trim() == widget.space.name
-                  ? null
-                  : t.spaceDeleteConfirmMismatch,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(t.spaceDeleteTitle),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.spaceDeleteBody(widget.space.name)),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('space-delete-confirm-field'),
+                controller: _confirm,
+                decoration: InputDecoration(
+                  labelText: t.spaceDeleteConfirmField,
+                ),
+                validator: (v) => (v ?? '').trim() == widget.space.name
+                    ? null
+                    : t.spaceDeleteConfirmMismatch,
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('space-delete-confirm'),
+            onPressed: _busy ? null : _delete,
+            child: Text(t.spaceDelete),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('space-delete-confirm'),
-          onPressed: _busy ? null : _delete,
-          child: Text(t.spaceDelete),
-        ),
-      ],
     );
   }
 }

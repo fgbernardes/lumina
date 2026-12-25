@@ -53,8 +53,8 @@ void main() {
       isNull,
     );
     expect(inviteRouteFromUri(Uri.parse('/tasks')), isNull);
-    expect(isInviteLocation('/invite/abc123'), isTrue);
-    expect(isInviteLocation('/members'), isFalse);
+    expect(inviteRouteFromLocation('/invite/abc123'), '/invite/abc123');
+    expect(inviteRouteFromLocation('/members'), isNull);
   });
 
   test(

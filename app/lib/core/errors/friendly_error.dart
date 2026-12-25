@@ -24,13 +24,16 @@ void ensureRowUpdated(List<dynamic> rows) {
 }
 
 bool _looksLikeNetworkError(Object error) {
-  if (error is TimeoutException) return true;
+  if (error is TimeoutException || error is AuthRetryableFetchException) {
+    return true;
+  }
   final name = error.runtimeType.toString().toLowerCase();
   if (name.contains('socketexception') || name.contains('clientexception')) {
     return true;
   }
   final msg = error.toString().toLowerCase();
   return msg.contains('failed host lookup') ||
+      msg.contains('failed to fetch') ||
       msg.contains('connection refused') ||
       msg.contains('network is unreachable') ||
       msg.contains('socketexception') ||
@@ -60,6 +63,8 @@ String friendlyErrorMessage(
   if (error is PostgrestException) {
     final code = (error.code ?? '').trim();
     switch (code) {
+      case '28000':
+        return t.errorSessionExpired;
       case '42501':
         return t.errorPermission;
       case '23505':
@@ -82,4 +87,13 @@ String friendlyErrorMessage(
     return fallback ?? t.errorGeneric;
   }
   return fallback ?? t.errorGeneric;
+}
+
+/// Erro ao aceitar um convite: só a falta de rede e a sessão expirada têm
+/// mensagem própria; o resto é o código não servir.
+String inviteErrorMessage(AppLocalizations t, Object error) {
+  final text = friendlyErrorMessage(t, error);
+  return text == t.errorNetwork || text == t.errorSessionExpired
+      ? text
+      : t.spacesAcceptInviteError;
 }
