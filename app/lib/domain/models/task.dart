@@ -116,6 +116,20 @@ bool canEditTask({
   return userId == task.createdBy || userId == task.assigneeId;
 }
 
+/// Concluir tarefa aberta (W3 / decisão 32 / W9): admin pode sempre;
+/// com responsável, só o responsável; sem responsável, quem a criou.
+bool canCompleteTask({
+  required Task task,
+  required String? userId,
+  required bool isAdmin,
+}) {
+  if (!task.isOpen) return false;
+  if (isAdmin) return true;
+  if (userId == null) return false;
+  if (task.assigneeId != null) return userId == task.assigneeId;
+  return userId == task.createdBy;
+}
+
 /// Reabrir tarefa concluída ou cancelada (R-04). Se já está confirmada, só o admin (W3).
 bool canReopenTask({
   required Task task,

@@ -303,6 +303,14 @@ final settlementsForSpaceProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// Pessoas elegíveis para acertar contas (`settlement_people`, 0036).
+final settlementPeopleForSpaceProvider = FutureProvider.autoDispose
+    .family<List<SettlementPerson>, String>(
+      (ref, spaceId) =>
+          ref.watch(expenseStoreProvider).listSettlementPeople(spaceId),
+      retry: (_, _) => null,
+    );
+
 /// Convites por aceitar do espaço. Só os admins os vêem (RLS).
 final pendingInvitesForSpaceProvider = FutureProvider.autoDispose
     .family<List<SpaceInvite>, String>(

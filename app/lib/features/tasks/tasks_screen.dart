@@ -62,7 +62,11 @@ class TasksScreen extends ConsumerWidget {
       barrierDismissible: false,
       builder: (_) => _CreateTaskDialog(spaceId: spaceId),
     );
-    if (created == true) ref.invalidate(tasksForSpaceProvider(spaceId));
+    if (created == true) {
+      ref.invalidate(tasksForSpaceProvider(spaceId));
+      ref.invalidate(myDashboardProvider(spaceId));
+      ref.invalidate(spaceDashboardProvider(spaceId));
+    }
   }
 
   @override
@@ -174,6 +178,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
     try {
       await ref.read(tasksRepositoryProvider).markDone(task.id);
       ref.invalidate(tasksForSpaceProvider(widget.spaceId));
+      ref.invalidate(myDashboardProvider(widget.spaceId));
+      ref.invalidate(spaceDashboardProvider(widget.spaceId));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -366,6 +372,18 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final busy = _busy.contains(task.id);
     final isDone = kind == _TileKind.done;
     final inProgress = task.status == TaskStatus.inProgress;
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
+    final isAdmin = members.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    final canComplete = canCompleteTask(
+      task: task,
+      userId: myId,
+      isAdmin: isAdmin,
+    );
     return LuminaCard(
       padding: EdgeInsets.zero,
       borderColor: isDone ? LuminaTokens.turquesa : null,
@@ -374,7 +392,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
         leading: Checkbox(
           key: Key('task-check-${task.id}'),
           value: isDone,
-          onChanged: isDone || busy ? null : (_) => _complete(task),
+          onChanged: isDone || busy || !canComplete
+              ? null
+              : (_) => _complete(task),
         ),
         title: Text(
           task.title,

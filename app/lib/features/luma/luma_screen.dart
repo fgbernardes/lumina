@@ -199,6 +199,9 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
       final store = ref.read(lumaStoreProvider);
       if (approve) {
         final created = await store.approve(proposal.id);
+        ref.invalidate(tasksForSpaceProvider(widget.spaceId));
+        ref.invalidate(myDashboardProvider(widget.spaceId));
+        ref.invalidate(spaceDashboardProvider(widget.spaceId));
         if (!mounted) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.lumaApproved(created))));
@@ -288,7 +291,26 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                 );
               }
               return RefreshIndicator(
-                onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+                onRefresh: () async {
+                  ref.invalidate(p);
+                  try {
+                    await ref.read(p.future);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            friendlyErrorMessage(
+                              t,
+                              e,
+                              fallback: t.lumaLoadError,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
                 child: ListView.builder(
                   itemCount: proposals.length,
                   itemBuilder: (context, i) {
@@ -490,7 +512,26 @@ class _RulesTab extends ConsumerWidget {
           start: ref.watch(clockProvider)(),
         );
         return RefreshIndicator(
-          onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+          onRefresh: () async {
+            ref.invalidate(p);
+            try {
+              await ref.read(p.future);
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      friendlyErrorMessage(
+                        t,
+                        e,
+                        fallback: t.lumaRulesLoadError,
+                      ),
+                    ),
+                  ),
+                );
+              }
+            }
+          },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [

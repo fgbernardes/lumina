@@ -131,8 +131,10 @@ void main() {
   });
 
   testWidgets('concluir chama markDone com o id', (tester) async {
-    final tasks = FakeTasks([_task('t1', 'Lavar a loiça', TaskStatus.todo)]);
-    await _pump(tester, tasks);
+    final tasks = FakeTasks([
+      _task('t1', 'Lavar a loiça', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    await _pump(tester, tasks, auth: FakeAuth(signedIn: true));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-check-t1')));
     await tester.pumpAndSettle();
@@ -965,4 +967,130 @@ void main() {
       expect(find.text('Loiça lavada'), findsOneWidget);
     },
   );
+
+  testWidgets('W6: criar e concluir tarefa invalidam os dois painéis', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task('t1', 'Lavar a loiça', TaskStatus.todo, createdBy: 'u1'),
+    ]);
+    final rpc = FakeDashRpc()
+      ..responses['my_dashboard'] = {
+        'open_tasks': 1,
+        'overdue': 0,
+        'my_shopping_needed': 0,
+        'points_month': 0,
+        'balance_cents': 0,
+      }
+      ..responses['space_dashboard'] = {
+        'open_tasks': 1,
+        'overdue': 0,
+        'shopping_needed': 0,
+        'by_zone': <dynamic>[],
+        'points_total': 0,
+        'ranking': <dynamic>[],
+        'balances': <dynamic>[],
+      };
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const TasksScreen()),
+        auth: FakeAuth(signedIn: true),
+        tasks: tasks,
+        floorplan: FakeFloorplan(),
+        rpc: rpc,
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(TasksScreen)),
+    );
+    await c.read(currentSpaceProvider.notifier).select('s1');
+    final mySub = c.listen(myDashboardProvider('s1'), (_, _) {});
+    final spaceSub = c.listen(spaceDashboardProvider('s1'), (_, _) {});
+    addTearDown(mySub.close);
+    addTearDown(spaceSub.close);
+    await c.read(myDashboardProvider('s1').future);
+    await c.read(spaceDashboardProvider('s1').future);
+    await tester.pumpAndSettle();
+
+    int count(String fn) => rpc.calls.where((x) => x == '$fn:s1').length;
+    expect(count('my_dashboard'), 1);
+    expect(count('space_dashboard'), 1);
+
+    // Criar tarefa invalida ambos os painéis
+    await tester.tap(find.byKey(const Key('tasks-create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-title')), 'Aspirar');
+    await tester.tap(find.byKey(const Key('task-create-submit')));
+    await tester.pumpAndSettle();
+    expect(count('my_dashboard'), 2);
+    expect(count('space_dashboard'), 2);
+
+    // Concluir tarefa invalida ambos os painéis
+    await tester.tap(find.byKey(const Key('task-check-t1')));
+    await tester.pumpAndSettle();
+    expect(count('my_dashboard'), 3);
+    expect(count('space_dashboard'), 3);
+  });
+
+  testWidgets('W9: quem não pode concluir vê a caixa desativada', (
+    tester,
+  ) async {
+    final tasks = FakeTasks([
+      _task(
+        't-other-assignee',
+        'Atribuída a Ana',
+        TaskStatus.todo,
+        createdBy: 'u1',
+        assigneeId: 'u2',
+      ),
+      _task(
+        't-other-created',
+        'Criada por Ana',
+        TaskStatus.todo,
+        createdBy: 'u2',
+      ),
+      _task(
+        't-mine-assigned',
+        'Atribuída a mim',
+        TaskStatus.todo,
+        createdBy: 'u2',
+        assigneeId: 'u1',
+      ),
+      _task(
+        't-mine-created',
+        'Criada por mim',
+        TaskStatus.todo,
+        createdBy: 'u1',
+      ),
+    ]);
+    final members = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.member,
+        displayName: 'Filipe',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Ana',
+      ),
+    ]);
+    await _pump(
+      tester,
+      tasks,
+      auth: FakeAuth(signedIn: true),
+      members: members,
+    );
+    await tester.pumpAndSettle();
+
+    Checkbox box(String id) =>
+        tester.widget<Checkbox>(find.byKey(Key('task-check-$id')));
+    expect(box('t-other-assignee').onChanged, isNull);
+    expect(box('t-other-created').onChanged, isNull);
+    expect(box('t-mine-assigned').onChanged, isNotNull);
+    expect(box('t-mine-created').onChanged, isNotNull);
+  });
 }

@@ -22,6 +22,15 @@ class Settlement {
   final String? createdBy;
 }
 
+/// Pessoa elegível para acertar contas no espaço (`settlement_people`, 0036).
+/// `displayName` é nulo quando a conta foi apagada.
+class SettlementPerson {
+  const SettlementPerson({required this.id, required this.displayName});
+
+  final String id;
+  final String? displayName;
+}
+
 /// Apagar acerto: só admin (W2 / decisão 31 / migração 0024).
 bool canDeleteSettlement({
   required Settlement settlement,

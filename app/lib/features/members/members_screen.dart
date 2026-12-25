@@ -16,32 +16,37 @@ import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
 
 /// Membros do espaço atual e, para um admin, convites pendentes.
-class MembersScreen extends ConsumerWidget {
+class MembersScreen extends ConsumerStatefulWidget {
   const MembersScreen({super.key});
 
-  Future<void> _invite(
-    BuildContext context,
-    WidgetRef ref,
-    String spaceId,
-  ) async {
+  @override
+  ConsumerState<MembersScreen> createState() => _MembersScreenState();
+}
+
+class _MembersScreenState extends ConsumerState<MembersScreen> {
+  bool _inviting = false;
+
+  Future<void> _invite(String spaceId) async {
+    if (_inviting) return;
+    setState(() => _inviting = true);
     final t = AppLocalizations.of(context);
-    final role = await showDialog<SpaceRole>(
-      context: context,
-      builder: (_) => const _CreateInviteRoleDialog(),
-    );
-    if (role == null || !context.mounted) return;
     try {
+      final role = await showDialog<SpaceRole>(
+        context: context,
+        builder: (_) => const _CreateInviteRoleDialog(),
+      );
+      if (role == null || !mounted) return;
       final invite = await ref
           .read(spaceInvitesRepositoryProvider)
           .create(spaceId: spaceId, role: role);
       ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
-      if (!context.mounted) return;
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => _InviteCreatedDialog(invite: invite),
       );
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -49,11 +54,13 @@ class MembersScreen extends ConsumerWidget {
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _inviting = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final spaceId = ref.watch(currentSpaceProvider);
     final myId = ref.watch(authRepositoryProvider).userId;
@@ -81,7 +88,7 @@ class MembersScreen extends ConsumerWidget {
               key: const Key('members-invite'),
               tooltip: t.membersInvite,
               icon: const Icon(Icons.person_add),
-              onPressed: () => _invite(context, ref, spaceId),
+              onPressed: _inviting ? null : () => _invite(spaceId),
             ),
         ],
       ),
@@ -108,10 +115,23 @@ class _MembersBody extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(spaceMembersForSpaceProvider(spaceId));
         ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
-        await Future.wait([
-          ref.read(spaceMembersForSpaceProvider(spaceId).future),
-          if (isAdmin) ref.read(pendingInvitesForSpaceProvider(spaceId).future),
-        ]);
+        try {
+          await Future.wait([
+            ref.read(spaceMembersForSpaceProvider(spaceId).future),
+            if (isAdmin)
+              ref.read(pendingInvitesForSpaceProvider(spaceId).future),
+          ]);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  friendlyErrorMessage(t, e, fallback: t.membersLoadError),
+                ),
+              ),
+            );
+          }
+        }
       },
       child: list.when(
         loading: () => const Center(child: CircularProgressIndicator()),

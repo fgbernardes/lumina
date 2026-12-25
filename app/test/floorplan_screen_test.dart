@@ -428,4 +428,110 @@ void main() {
       expect(find.text('Cozinha de fora'), findsWidgets);
     });
   });
+
+  group('K3 e W12', () {
+    testWidgets('Apagar uma zona pede confirmação', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      final tasks = FakeTasks();
+      final luma = FakeLumaStore();
+      final rpc = FakeDashRpc()
+        ..responses['my_dashboard'] = {
+          'open_tasks': 0,
+          'overdue': 0,
+          'my_shopping_needed': 0,
+          'points_month': 0,
+          'balance_cents': 0,
+        }
+        ..responses['space_dashboard'] = {
+          'open_tasks': 0,
+          'overdue': 0,
+          'shopping_needed': 0,
+          'by_zone': <dynamic>[],
+          'points_total': 0,
+          'ranking': <dynamic>[],
+          'balances': <dynamic>[],
+        };
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        scoped(
+          localized(child: const FloorplanScreen()),
+          auth: FakeAuth(signedIn: true),
+          members: FakeSpaceMembers(_members),
+          floorplan: fp,
+          tasks: tasks,
+          luma: luma,
+          rpc: rpc,
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(FloorplanScreen)),
+      );
+      await c.read(currentSpaceProvider.notifier).select('s1');
+      await c.read(tasksForSpaceProvider('s1').future);
+      await c.read(lumaRulesForSpaceProvider('s1').future);
+      await c.read(lumaProposalsForSpaceProvider('s1').future);
+      await c.read(myDashboardProvider('s1').future);
+      await c.read(spaceDashboardProvider('s1').future);
+      final mySub = c.listen(myDashboardProvider('s1'), (_, _) {});
+      final spaceSub = c.listen(spaceDashboardProvider('s1'), (_, _) {});
+      final rulesSub = c.listen(lumaRulesForSpaceProvider('s1'), (_, _) {});
+      addTearDown(mySub.close);
+      addTearDown(spaceSub.close);
+      addTearDown(rulesSub.close);
+      await tester.pumpAndSettle();
+      final dashBefore = rpc.calls.length;
+      final tasksBefore = tasks.calls.length;
+
+      await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('floorplan-zone-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text('Apagar esta zona?'), findsOneWidget);
+      expect(find.textContaining('ficam sem zona'), findsOneWidget);
+      expect(find.textContaining('regras da Luma'), findsOneWidget);
+      expect(fp.calls, isNot(contains('delete:z-k')));
+
+      await tester.tap(find.byKey(const Key('floorplan-zone-delete-confirm')));
+      await tester.pumpAndSettle();
+      expect(fp.calls, contains('delete:z-k'));
+      expect(tasks.calls.length, greaterThan(tasksBefore));
+      expect(rpc.calls.length, greaterThanOrEqualTo(dashBefore + 2));
+    });
+
+    testWidgets('Cancelar não apaga a zona', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('floorplan-zone-delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar').last);
+      await tester.pumpAndSettle();
+      expect(fp.calls, isNot(contains('delete:z-k')));
+      expect(fp.zones.any((z) => z.id == 'z-k'), isTrue);
+    });
+
+    testWidgets('W12: onRefresh com erro não deixa exceção por tratar', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan(plan: emptyPlan, zones: [livingZone]);
+      await _pump(tester, floorplan: fp);
+      fp.error = Exception('SocketException: sem rede');
+      final indicator = tester.widget<RefreshIndicator>(
+        find.byType(RefreshIndicator),
+      );
+      await indicator.onRefresh();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+  });
 }

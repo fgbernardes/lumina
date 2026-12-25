@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,14 +40,28 @@ Future<void> _pump(
   WidgetTester tester, {
   FakeExpenseStore? expenses,
   FakeSpaceMembers? members,
+  FakeDashRpc? rpc,
   String? space = 's1',
 }) async {
+  final dashRpc =
+      rpc ??
+      (FakeDashRpc()
+        ..responses['space_dashboard'] = {
+          'open_tasks': 0,
+          'overdue': 0,
+          'shopping_needed': 0,
+          'by_zone': <dynamic>[],
+          'points_total': 0,
+          'ranking': <dynamic>[],
+          'balances': <dynamic>[],
+        });
   await tester.pumpWidget(
     scoped(
       localized(child: const ExpensesScreen()),
       auth: FakeAuth(signedIn: true),
       expenses: expenses ?? FakeExpenseStore(),
       members: members ?? FakeSpaceMembers(_members),
+      rpc: dashRpc,
     ),
   );
   if (space != null) {
@@ -571,9 +587,150 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('expenses-settle')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle-from')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Membro').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle-to')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Filipe (tu)').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('expenses-settle-amount')),
+        '15,00',
+      );
       await tester.tap(find.byKey(const Key('expenses-settle-submit')));
       await tester.pumpAndSettle();
       expect(expenses.calls, contains('settle:u3:u1:1500'));
+    },
+  );
+
+  testWidgets(
+    'Sem saldos visíveis, quem pagou encontra o ex-membro que lhe deve',
+    (tester) async {
+      final expenses = FakeExpenseStore(
+        items: [_expense(paidBy: 'u1', cents: 3000)],
+        settlementPeople: const [
+          SettlementPerson(id: 'u3', displayName: 'Rui'),
+          SettlementPerson(id: 'u9', displayName: null),
+        ],
+        balance: 1500,
+      );
+      final rpc = FakeDashRpc()
+        ..responses['space_dashboard'] = spaceWithBalances(null);
+      await pumpWithRpc(
+        tester,
+        expenses: expenses,
+        members: FakeSpaceMembers([
+          const SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.member,
+            displayName: 'Filipe',
+          ),
+        ]),
+        rpc: rpc,
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle-from')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rui').hitTestable(), findsWidgets);
+      expect(find.text('Membro removido').hitTestable(), findsWidgets);
+      await tester.tap(find.text('Rui').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('expenses-settle-to')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Filipe (tu)').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('expenses-settle-amount')),
+        '15,00',
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+      await tester.pumpAndSettle();
+      expect(expenses.calls, contains('settlementPeople:s1'));
+      expect(expenses.calls, contains('settle:u3:u1:1500'));
+    },
+  );
+
+  testWidgets('Sem saldos visíveis, o acerto não vem pré-preenchido', (
+    tester,
+  ) async {
+    final expenses = FakeExpenseStore(
+      items: [_expense(paidBy: 'u1', cents: 3000)],
+      settlementPeople: const [SettlementPerson(id: 'u3', displayName: 'Rui')],
+      balance: 1500,
+    );
+    final rpc = FakeDashRpc()
+      ..responses['space_dashboard'] = spaceWithBalances(null);
+    await pumpWithRpc(
+      tester,
+      expenses: expenses,
+      members: FakeSpaceMembers([
+        const SpaceMember(
+          userId: 'u1',
+          role: SpaceRole.member,
+          displayName: 'Filipe',
+        ),
+      ]),
+      rpc: rpc,
+    );
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pumpAndSettle();
+    final from = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const Key('expenses-settle-from')),
+    );
+    final to = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const Key('expenses-settle-to')),
+    );
+    final amount = tester.widget<TextFormField>(
+      find.byKey(const Key('expenses-settle-amount')),
+    );
+    expect(from.initialValue, isNull);
+    expect(to.initialValue, isNull);
+    expect(amount.controller?.text, '');
+  });
+
+  testWidgets('W10: não pré-preenche saldo antigo enquanto recarrega', (
+    tester,
+  ) async {
+    final expenses = FakeExpenseStore(balance: 3000);
+    await _pump(tester, expenses: expenses);
+    await tester.pumpAndSettle();
+    final gate = Completer<void>();
+    expenses.gate = gate;
+    expenses.balance = 1200;
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(ExpensesScreen)),
+    );
+    c.invalidate(myBalanceProvider('s1'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('expenses-settle')));
+    await tester.pump();
+    await tester.pump();
+    final amount = tester.widget<TextFormField>(
+      find.byKey(const Key('expenses-settle-amount')),
+    );
+    expect(amount.controller?.text, '');
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(amount.controller?.text, '12,00');
+  });
+
+  testWidgets(
+    'W12: puxar para atualizar sem rede não deixa exceção por tratar',
+    (tester) async {
+      final expenses = FakeExpenseStore(items: [_expense()]);
+      await _pump(tester, expenses: expenses);
+      await tester.pumpAndSettle();
+      expenses.listError = Exception('SocketException: sem rede');
+      final indicator = tester.widget<RefreshIndicator>(
+        find.byType(RefreshIndicator),
+      );
+      await indicator.onRefresh();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsOneWidget);
     },
   );
 }

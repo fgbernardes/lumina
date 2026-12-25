@@ -23,6 +23,7 @@ abstract class ExpenseStore {
   });
   Future<int> myBalance(String spaceId);
   Future<List<Settlement>> listSettlements(String spaceId);
+  Future<List<SettlementPerson>> listSettlementPeople(String spaceId);
   Future<Settlement> createSettlement({
     required String spaceId,
     required String fromUser,
@@ -85,6 +86,10 @@ class SupabaseExpenseStore implements ExpenseStore {
 
   @override
   Future<int> myBalance(String spaceId) => _rpc.myBalance(spaceId);
+
+  @override
+  Future<List<SettlementPerson>> listSettlementPeople(String spaceId) =>
+      _rpc.listSettlementPeople(spaceId);
 
   static const _settlementColumns =
       'id, space_id, from_user, to_user, amount_cents, settled_at, created_by';
@@ -189,6 +194,15 @@ class ExpensesRepository {
     }
     return (cents as num).toInt();
   }
+
+  /// Pessoas elegíveis para acertar contas no espaço (`settlement_people`, 0036).
+  Future<List<SettlementPerson>> listSettlementPeople(String spaceId) async {
+    final rows = await _rpc.rpc(
+      'settlement_people',
+      params: {'p_space': spaceId},
+    );
+    return settlementPeopleFromRows(rows as List<dynamic>);
+  }
 }
 
 /// Parâmetros de `create_expense` (testável sem rede).
@@ -282,3 +296,14 @@ List<Settlement> sortSettlements(List<Settlement> items) {
   items.sort((a, b) => b.settledAt.compareTo(a.settledAt));
   return items;
 }
+
+List<SettlementPerson> settlementPeopleFromRows(List<dynamic> rows) => [
+  for (final raw in rows)
+    settlementPersonFromRow((raw as Map).cast<String, dynamic>()),
+];
+
+SettlementPerson settlementPersonFromRow(Map<String, dynamic> row) =>
+    SettlementPerson(
+      id: (row['id'] ?? row['user_id']) as String,
+      displayName: row['display_name'] as String?,
+    );

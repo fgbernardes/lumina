@@ -1,6 +1,9 @@
 import 'package:lumina/domain/models/settlement.dart';
 import 'package:lumina/domain/models/expense.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
 
@@ -173,4 +176,23 @@ void main() {
     );
     expect(canDeleteSettlement(settlement: settlement, isAdmin: true), isTrue);
   });
+
+  test(
+    'K1: listSettlementPeople chama settlement_people com p_space',
+    () async {
+      final rpc = FakeDashRpc()
+        ..responses['settlement_people'] = [
+          {'id': 'u3', 'display_name': 'Rui'},
+          {'id': 'u9', 'display_name': null},
+        ];
+      final repo = ExpensesRepository(rpc);
+      final people = await repo.listSettlementPeople('s1');
+      expect(rpc.calls, ['settlement_people:s1']);
+      expect(people.length, 2);
+      expect(people[0].id, 'u3');
+      expect(people[0].displayName, 'Rui');
+      expect(people[1].id, 'u9');
+      expect(people[1].displayName, isNull);
+    },
+  );
 }
