@@ -162,6 +162,94 @@ void main() {
     });
   });
 
+  group('a sessão muda sem passar por «Terminar sessão»', () {
+    testWidgets('sessão expirada esquece o espaço, mas o gravado fica', (
+      tester,
+    ) async {
+      final auth = FakeAuth(signedIn: true);
+      final store = MemoryCurrentSpaceStore()..values['u1'] = 's1';
+      final c = await _open(
+        tester,
+        AppRoutes.tasks,
+        auth: auth,
+        spaces: FakeSpaces([casa]),
+        store: store,
+      );
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), 's1');
+
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), isNull);
+      expect(store.values, {'u1': 's1'});
+
+      // A mesma conta volta a entrar e recupera o espaço.
+      await auth.signIn(email: 'ana@exemplo.pt', password: 'x');
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), 's1');
+    });
+
+    testWidgets('outra conta sem rede não herda o espaço da anterior', (
+      tester,
+    ) async {
+      final auth = FakeAuth(signedIn: true);
+      final spaces = FakeSpaces([casa]);
+      final store = MemoryCurrentSpaceStore()
+        ..values.addAll({'u1': 's1', 'u2': 's2'});
+      final c = await _open(
+        tester,
+        AppRoutes.tasks,
+        auth: auth,
+        spaces: spaces,
+        store: store,
+      );
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), 's1');
+
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      auth.uid = 'u2';
+      spaces.listError = Exception('rede');
+      await auth.signIn(email: 'rui@exemplo.pt', password: 'x');
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), isNull);
+      expect(store.values, {'u1': 's1', 'u2': 's2'});
+    });
+
+    testWidgets('troca direta de conta passa para o espaço da nova', (
+      tester,
+    ) async {
+      final auth = FakeAuth(signedIn: true);
+      final spaces = FakeSpaces([casa]);
+      final store = MemoryCurrentSpaceStore()
+        ..values.addAll({'u1': 's1', 'u2': 's2'});
+      final c = await _open(
+        tester,
+        AppRoutes.tasks,
+        auth: auth,
+        spaces: spaces,
+        store: store,
+      );
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), 's1');
+
+      // A resposta da rede para a conta nova ainda está por chegar.
+      spaces
+        ..spaces = [garagem]
+        ..gate = Completer<void>();
+      auth.switchTo('u2');
+      await tester.pump();
+      await tester.pump();
+      expect(c.read(currentSpaceProvider), isNull);
+      expect(find.text(_noSpace), findsOneWidget);
+
+      spaces.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(c.read(currentSpaceProvider), 's2');
+      expect(store.values, {'u1': 's1', 'u2': 's2'});
+    });
+  });
+
   testWidgets('/start só consulta os espaços uma vez para repor', (
     tester,
   ) async {
