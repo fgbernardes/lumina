@@ -13,15 +13,17 @@ import '../../data/repositories/providers.dart';
 String authFailureText(
   AppLocalizations t,
   AuthFailure f, {
+  bool signUp = false,
   bool showTechnicalDiagnostics = kDebugMode,
 }) => switch (f) {
   AuthFailure.invalidCredentials => t.authErrInvalidCredentials,
   AuthFailure.emailNotConfirmed => t.authErrEmailNotConfirmed,
   AuthFailure.userExists => t.authErrUserExists,
   AuthFailure.weakPassword => t.authErrWeakPassword,
+  AuthFailure.emailNotSent => t.authErrEmailNotSent,
   AuthFailure.notConfigured =>
     showTechnicalDiagnostics ? t.configMissing : t.authServiceUnavailable,
-  AuthFailure.unknown => t.authErrUnknown,
+  AuthFailure.unknown => signUp ? t.authErrSignUpFailed : t.authErrUnknown,
 };
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -72,8 +74,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _info = null;
     });
     final repo = ref.read(authRepositoryProvider);
+    final signUp = _signUp;
     try {
-      if (_signUp) {
+      if (signUp) {
         final out = await repo.signUp(
           email: _email.text.trim(),
           password: _password.text,
@@ -94,12 +97,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           () => _error = authFailureText(
             t,
             e.failure,
+            signUp: signUp,
             showTechnicalDiagnostics: _showTechnical,
           ),
         );
       }
     } catch (_) {
-      if (mounted) setState(() => _error = t.authErrUnknown);
+      if (mounted) {
+        setState(
+          () =>
+              _error = authFailureText(t, AuthFailure.unknown, signUp: signUp),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
