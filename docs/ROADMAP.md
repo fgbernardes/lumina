@@ -121,7 +121,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 - [x] **R-06** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; responsável pelo admin na criação e detalhe)** · `feat/task-assignee` · Responsável da tarefa. O admin escolhe ou limpa o responsável ao criar e no detalhe; o membro comum só vê. Aceitação: a lista mostra o nome; um membro comum não vê o seletor; teste com o erro da RPC/RLS traduzido.
 - [x] **R-07** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; pontos 0..100 pelo admin na criação e detalhe)** · `feat/task-points` · Pontos da tarefa definidos pelo admin (0 a 100) ao criar e no detalhe. Aceitação: campo só para admin, validado antes da rede; membro comum não o vê; a confirmação continua a usar os pontos da tarefa.
 - [x] **R-08** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; CPE no detalhe com nomes, Luma e fallback)** · `feat/task-cpe` · O detalhe da tarefa mostra o CPE: quem concebeu, quem planeou e quem executou. Aceitação: nomes dos membros (ou «Luma» quando veio de uma regra), sem pedir dados que a RLS esconda; testes.
-- [x] **R-09** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; apagar tarefa por admin ou criador)** · `feat/task-delete` · Apagar tarefa (admin ou quem a criou), com confirmação. Aceitação: some da lista e dos materiais; erro tratado; teste.
+- [x] **R-09** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; apagar tarefa por admin ou criador)** · `feat/task-delete` · Apagar tarefa (admin ou quem a criou), com confirmação. **Alterado a 25/12/2026 (Filipe, GA-04): depois de confirmada, só o admin edita ou apaga a tarefa (`0033`).** Aceitação: some da lista e dos materiais; erro tratado; teste.
 - [x] **R-10** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; editar quantidade 1..999, cancelar, apagar e subtítulo decisão 22)** · `feat/shopping-edit` · Compras: editar quantidade, cancelar e apagar (admin ou quem adicionou). Aceitação: quantidade entre 1 e 999 validada; cancelado vai para Canceladas; apagar com confirmação; testes. Nota da decisão 22: o ramo apagado `feat/shopping` mostrava a quantidade e a unidade como subtítulo do item (`shoppingQuantityLabel`); a cadeia guarda `quantity` e `unit` mas não as mostra. Se fizer sentido, mostrar aqui a quantidade e a unidade quando não são 1 sem unidade.
 - [x] **R-11** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; apagar despesa e acerto conforme W2 / decisão 31 da 0024)** · `feat/expense-delete` · Apagar uma despesa (admin ou quem a criou) e um acerto (admin ou quem o criou). Aceitação: confirmação, saldo (`my_balance`) atualiza-se a seguir, testes.
 - [x] **R-12** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; coberto pelo LuminaScaffold do PR #16, i18n navHome e teste 360 dp)** · `feat/nav-menu` · Navegação principal. O painel tem hoje nove ícones na barra, demasiados num telemóvel. Passa a ter uma gaveta (ou menu) com todas as secções e, na barra, no máximo três ações. Aceitação: todas as rotas continuam acessíveis a partir do painel; testes de ecrã e do router; sem overflow a 360 dp de largura.
@@ -324,3 +324,18 @@ Achados anteriores ainda abertos: M1, M3, B8 e V1 (R-01 h), M6 (R-01 j), M5 (R-0
 | :---- | :---- | :---- |
 | `bought_by` e `bought_at` de um item de compras escritos à mão num update, por qualquer membro; e um item que volta a por comprar guardava o comprador antigo | baixa | fechado na `0031` (`feat/fix-shopping-buyer`) |
 | Quando um admin sai, caducam os convites pendentes de todos os admins (`0025`) | sem falha | é intencional (S1): os admins leem os tokens uns dos outros; caducar só os do próprio deixava-o voltar com o convite de outro admin (verificado com pgTAP). Fica como está, com teste de regressão no `0031` |
+
+## Revisão do Gemini de 25/12/2026, Parte A (base de dados)
+
+Reproduzida pelo Claude num Postgres local sobre o `main` `943eff5`. A gravidade é a do Claude. Correções na `0033` (`fix/gemini-parte-a`).
+
+| Achado | Gravidade | Estado |
+| :---- | :---- | :---- |
+| GA-01: um material mudado de espaço deixava um ex-membro alterar as compras do espaço antigo | alta | fechado na `0033` |
+| GA-02: um admin levava zonas, plantas e regras para outro espaço e mexia nelas depois de sair | alta | fechado na `0033` |
+| GA-03: apagar a conta em simultâneo com uma saída ou passagem de posse deixava 0 ou 2 owners | média | fechado na `0033`; o cenário de alguém entrar enquanto o dono sozinho apaga a conta não se reproduz |
+| GA-04: quem criou a tarefa editava-a e apagava-a depois de confirmada | média | fechado na `0033`, por decisão do Filipe (altera o R-09) |
+| GA-05: email do convite nunca verificado e convite alterável por update | baixa | fechado na `0033`; um admin ainda pode escolher um código fraco pela API |
+| GA-06: o email ficava nos convites depois de apagar a conta | baixa | fechado na `0033` |
+| GA-07: `export_my_data` mostrava a um ex-membro alterações feitas depois de sair | média | fechado na `0033` |
+| GA-08: modelo de planta, regra e quem planeou de outro espaço | baixa | fechado na `0033`; `conceived_by` fica sem validação de propósito |

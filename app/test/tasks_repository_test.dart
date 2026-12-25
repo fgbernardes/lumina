@@ -476,4 +476,19 @@ void main() {
     expect(canDeleteTask(task: task, userId: 'u3', isAdmin: true), isTrue);
     expect(canDeleteTask(task: task, userId: null, isAdmin: false), isFalse);
   });
+
+  test('GA-04: uma tarefa confirmada só o admin apaga', () {
+    final task = Task(
+      id: 't1',
+      spaceId: 's1',
+      title: 'A',
+      status: TaskStatus.done,
+      createdAt: DateTime(2026, 12, 1),
+      createdBy: 'u1',
+      executedBy: 'u2',
+      verifiedAt: DateTime(2026, 12, 2),
+    );
+    expect(canDeleteTask(task: task, userId: 'u1', isAdmin: false), isFalse);
+    expect(canDeleteTask(task: task, userId: 'u3', isAdmin: true), isTrue);
+  });
 }
