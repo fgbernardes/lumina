@@ -38,6 +38,12 @@ final authRepositoryProvider = Provider<AuthRepository>(
       ? SupabaseAuthRepository(ref.watch(supabaseClientProvider))
       : UnconfiguredAuthRepository(),
 );
+
+/// Contas externas a mostrar na entrada. Vêm do Supabase, para um botão só
+/// aparecer quando o fornecedor está mesmo ligado.
+final socialProvidersProvider = FutureProvider<Set<SocialProvider>>(
+  (ref) => ref.watch(authRepositoryProvider).enabledSocialProviders(),
+);
 final mySpacesRepositoryProvider = Provider<MySpacesRepository>(
   (ref) => SupabaseMySpacesRepository(ref.watch(supabaseClientProvider)),
 );

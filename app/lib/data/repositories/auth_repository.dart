@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/auth_redirect.dart';
+import '../../core/config/env.dart';
 
 /// Erros de autenticação que a UI sabe traduzir.
 enum AuthFailure {
@@ -14,8 +17,15 @@ enum AuthFailure {
   /// O servidor não conseguiu enviar o email (confirmação ou recuperação).
   emailNotSent,
   notConfigured,
+  socialFailed,
+  socialCancelled,
+  socialConfirmEmail,
+  socialEmailInUse,
   unknown,
 }
+
+/// Contas externas com que se pode entrar.
+enum SocialProvider { google, spotify }
 
 class AuthError implements Exception {
   const AuthError(this.failure);
@@ -33,6 +43,16 @@ abstract class AuthRepository {
   String? get userId;
   String? get userEmail => null;
   Stream<void> authChanges();
+
+  /// Contas externas ligadas no Supabase. Vazio se não der para saber.
+  Future<Set<SocialProvider>> enabledSocialProviders();
+
+  /// Abre a página da conta externa. A sessão chega depois por [authChanges].
+  /// [from] é o convite a que se volta depois de entrar, se houver.
+  Future<void> signInWithProvider(SocialProvider provider, {String? from});
+
+  /// Erro do último regresso de uma conta externa. Só se lê uma vez.
+  AuthFailure? takeCallbackFailure();
   Future<void> signIn({required String email, required String password});
   Future<SignUpOutcome> signUp({
     required String email,
@@ -57,6 +77,13 @@ class UnconfiguredAuthRepository implements AuthRepository {
   @override
   Stream<void> authChanges() => const Stream.empty();
   @override
+  Future<Set<SocialProvider>> enabledSocialProviders() async => const {};
+  @override
+  Future<void> signInWithProvider(SocialProvider provider, {String? from}) =>
+      Future.error(const AuthError(AuthFailure.notConfigured));
+  @override
+  AuthFailure? takeCallbackFailure() => null;
+  @override
   Future<void> signIn({required String email, required String password}) =>
       Future.error(const AuthError(AuthFailure.notConfigured));
   @override
@@ -76,7 +103,8 @@ class UnconfiguredAuthRepository implements AuthRepository {
 }
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client) {
+  SupabaseAuthRepository(this._client, {http.Client? httpClient})
+    : _http = httpClient ?? http.Client() {
     _sub = _auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.passwordRecovery) {
         _passwordRecovery = true;
@@ -84,13 +112,15 @@ class SupabaseAuthRepository implements AuthRepository {
         _passwordRecovery = false;
       }
       _changes.add(null);
-    });
+    }, onError: _onAuthStreamError);
   }
 
   final SupabaseClient _client;
+  final http.Client _http;
   final _changes = StreamController<void>.broadcast();
   StreamSubscription<AuthState>? _sub;
   bool _passwordRecovery = false;
+  AuthFailure? _callbackFailure;
 
   GoTrueClient get _auth => _client.auth;
 
@@ -108,7 +138,53 @@ class SupabaseAuthRepository implements AuthRepository {
   void dispose() {
     _sub?.cancel();
     _changes.close();
+    _http.close();
   }
+
+  /// O Supabase entrega aqui os erros que vêm no endereço de regresso. No
+  /// arranque da Web isto acontece antes de haver ecrã, por isso fica guardado.
+  void _onAuthStreamError(Object error, StackTrace _) {
+    if (error is! AuthException) return;
+    final failure = mapCallbackError(error);
+    if (failure == null) return;
+    _callbackFailure = failure;
+    _changes.add(null);
+  }
+
+  @override
+  AuthFailure? takeCallbackFailure() {
+    final failure = _callbackFailure;
+    _callbackFailure = null;
+    return failure;
+  }
+
+  @override
+  Future<Set<SocialProvider>> enabledSocialProviders() async {
+    try {
+      final res = await _http
+          .get(
+            Uri.parse('${Env.supabaseUrl}/auth/v1/settings'),
+            headers: {'apikey': Env.supabaseAnonKey},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return const {};
+      return socialProvidersFromSettings(jsonDecode(res.body));
+    } catch (_) {
+      // Sem resposta fica só a entrada por email.
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> signInWithProvider(SocialProvider provider, {String? from}) =>
+      _guard(() async {
+        _callbackFailure = null;
+        final opened = await _auth.signInWithOAuth(switch (provider) {
+          SocialProvider.google => OAuthProvider.google,
+          SocialProvider.spotify => OAuthProvider.spotify,
+        }, redirectTo: authSocialRedirectTo(from: from));
+        if (!opened) throw const AuthError(AuthFailure.socialFailed);
+      });
 
   @override
   Future<void> signIn({required String email, required String password}) =>
@@ -159,6 +235,42 @@ class SupabaseAuthRepository implements AuthRepository {
       throw AuthError(mapAuthCode(e.code, e.message));
     }
   }
+}
+
+/// Lê de `/auth/v1/settings` as contas externas ligadas (testável sem rede).
+Set<SocialProvider> socialProvidersFromSettings(Object? json) {
+  final external = json is Map ? json['external'] : null;
+  if (external is! Map) return const {};
+  return {
+    for (final p in SocialProvider.values)
+      if (external[p.name] == true) p,
+  };
+}
+
+/// Traduz os erros do endereço de regresso. O `gotrue` põe o `error` em
+/// [AuthException.code] e o `error_code` em [AuthException.statusCode].
+/// Devolve null para erros que não são de contas externas, como um link de
+/// email expirado ou uma falha a renovar a sessão.
+AuthFailure? mapCallbackError(AuthException e) {
+  switch (e.statusCode) {
+    case 'provider_email_needs_verification':
+      // Se o email já é de outra conta, o Supabase não envia a confirmação.
+      return e.message.contains('confirmation email has been sent')
+          ? AuthFailure.socialConfirmEmail
+          : AuthFailure.socialEmailInUse;
+    case 'email_exists':
+      return AuthFailure.socialEmailInUse;
+    case 'otp_expired':
+      return null;
+  }
+  return switch (e.code) {
+    'access_denied' when e.statusCode == null => AuthFailure.socialCancelled,
+    'access_denied' ||
+    'server_error' ||
+    'invalid_request' ||
+    'temporarily_unavailable' => AuthFailure.socialFailed,
+    _ => null,
+  };
 }
 
 /// Converte códigos do GoTrue em [AuthFailure] (testável sem rede).

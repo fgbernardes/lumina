@@ -14,7 +14,7 @@
 
 ## 2. Inventário de dados pessoais e técnicos tratados
 Na versão 1.0, a Lumina trata apenas os dados necessários para autenticar a conta e operar os espaços partilhados em que participas:
-1. **Dados de conta e perfil:** endereço de email, identificador único de utilizador (UUID), nome de apresentação (`display_name`) e preferências de visibilidade no espaço.
+1. **Dados de conta e perfil:** endereço de email, identificador único de utilizador (UUID), nome de apresentação (`display_name`) e preferências de visibilidade no espaço. Se entrares com o Google, a Lumina recebe também o teu nome, o endereço da tua fotografia de perfil e o identificador da tua conta Google; não recebe a tua palavra-passe nem acede a outros dados dessa conta.
 2. **Dados dos espaços e organização:** espaços criados ou integrados, relação no espaço (`owner`, `admin` ou `member`), registo de quem convidou (`added_by`), convites e respetivos tokens, divisões da planta simbólica (`zones`).
 3. **Dados operacionais:** tarefas (título, descrição, estado, divisão, datas, criador, responsável atribuído, executor, verificação), lista de compras (artigos, estado, ligação a tarefas), despesas (título, valor, pagador, método de rateio, participantes, data), acertos de contas (`settlements`), regras e propostas da assistente Luma.
 4. **Dados de pontos e classificação:** registos de pontos atribuídos por tarefas concluídas/verificadas (`points_events`) e preferência individual de participação na classificação (`show_in_ranking`).
