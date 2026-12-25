@@ -17,7 +17,9 @@ class Settlement {
   final String toUser;
   final int amountCents;
   final DateTime settledAt;
-  final String createdBy;
+
+  /// Nulo se quem registou apagou a conta (0020).
+  final String? createdBy;
 }
 
 /// Apagar acerto: só admin (W2 / decisão 31 / migração 0024).

@@ -339,3 +339,20 @@ Reproduzida pelo Claude num Postgres local sobre o `main` `943eff5`. A gravidade
 | GA-06: o email ficava nos convites depois de apagar a conta | baixa | fechado na `0033` |
 | GA-07: `export_my_data` mostrava a um ex-membro alterações feitas depois de sair | média | fechado na `0033` |
 | GA-08: modelo de planta, regra e quem planeou de outro espaço | baixa | fechado na `0033`; `conceived_by` fica sem validação de propósito |
+
+## Revisão do Gemini de 25/12/2026, Parte B (lógica de negócio)
+
+Reproduzida pelo Claude sobre o `main` `949d75c`, num Postgres local e com testes Flutter. A gravidade é a do Claude. Correções na `0034` e na app (`fix/gemini-parte-b`).
+
+| Achado | Gravidade | Estado |
+| :---- | :---- | :---- |
+| GB-01: despesas, acertos, propostas da Luma e convites deixavam de abrir depois de alguém ligado a eles apagar a conta | alta | fechado na app |
+| GB-02: no rateio igual e por partes, os cêntimos do arredondamento caíam todos em quem pagou | média | fechado na `0034`; as despesas já gravadas não mudam |
+| GB-03: a app aceitava 32 dias na mudança para a hora de verão, e a base de dados recusava | baixa | fechado na app; o CI passa a correr em `Europe/Lisbon` |
+| GB-04: trocar a rotação de uma regra podia deixá-la ativa e sem ninguém; a previsão mostrava tarefas que a Luma não cria | média | fechado na `0034` e na app |
+| GB-05: apagar uma tarefa confirmada deixa os pontos | decisão | decidido pelo Filipe a 25/12/2026: os pontos ficam, e a confirmação ao apagar avisa disso |
+| GB-06: cancelar ou apagar uma compra deixa o material em «Em falta» na tarefa | decisão | fechado na `0034`, por decisão do Filipe de 25/12/2026 |
+| GB-07: o saldo dava erro interno a quem já saiu do espaço | baixa | fechado na app; a `0005` testa que a função devolve nulo, por isso não muda |
+| GB-08: apagar uma zona sem permissão parecia ter resultado | baixa | fechado na app |
+| GB-09: o título da despesa ia com espaços nas pontas | baixa | fechado na app |
+| Extra: na semana da mudança para a hora de inverno, o período proposto pela Luma tinha 6 dias em vez de 7 | baixa | fechado na app |

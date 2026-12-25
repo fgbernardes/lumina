@@ -80,6 +80,16 @@ void main() {
     expect(isProposalPeriodValid(s, DateTime(2026, 10, 31)), isFalse);
   });
 
+  // Só apanha o erro num fuso com hora de verão: o CI corre em Europe/Lisbon.
+  test(
+    'isProposalPeriodValid recusa 32 dias na mudança para a hora de verão',
+    () {
+      final s = DateTime(2026, 3, 1);
+      expect(isProposalPeriodValid(s, DateTime(2026, 3, 31)), isTrue);
+      expect(isProposalPeriodValid(s, DateTime(2026, 4, 1)), isFalse);
+    },
+  );
+
   test('taskRuleIssue valida título, pontos, dia, fixo e rotação', () {
     expect(
       taskRuleIssue(
@@ -184,10 +194,10 @@ void main() {
       expect(update['weekday'], isNull);
       expect(update['zone_id'], isNull);
       expect(update['fixed_user_id'], 'u2');
-      expect(taskRuleMembersPayload('r1', ['u2', 'u1']), [
-        {'rule_id': 'r1', 'user_id': 'u2', 'position': 0},
-        {'rule_id': 'r1', 'user_id': 'u1', 'position': 1},
-      ]);
+      expect(replaceRuleMembersParams('r1', ['u2', 'u1']), {
+        'p_rule': 'r1',
+        'p_user_ids': ['u2', 'u1'],
+      });
     },
   );
 

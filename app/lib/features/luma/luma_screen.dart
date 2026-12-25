@@ -122,7 +122,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     super.initState();
     final today = ref.read(clockProvider)();
     _start = DateTime(today.year, today.month, today.day);
-    _end = _start.add(const Duration(days: 6));
+    _end = DateTime(today.year, today.month, today.day + 6);
   }
 
   Future<void> _pick({required bool start}) async {
@@ -221,7 +221,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     }
   }
 
-  String _nameOf(String userId) {
+  String _nameOf(String? userId) {
     for (final m in widget.members) {
       if (m.userId == userId) return m.displayName;
     }
@@ -324,7 +324,7 @@ class _ProposalCard extends StatelessWidget {
 
   final LumaProposal proposal;
   final bool busy;
-  final String Function(String userId) nameOf;
+  final String Function(String? userId) nameOf;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 

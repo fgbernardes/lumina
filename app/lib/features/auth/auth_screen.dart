@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/config/env.dart';
 import '../../core/i18n/gen/app_localizations.dart';
@@ -9,19 +12,26 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
+import '../../data/repositories/space_invites_repository.dart';
 
 String authFailureText(
   AppLocalizations t,
   AuthFailure f, {
+  bool signUp = false,
   bool showTechnicalDiagnostics = kDebugMode,
 }) => switch (f) {
   AuthFailure.invalidCredentials => t.authErrInvalidCredentials,
   AuthFailure.emailNotConfirmed => t.authErrEmailNotConfirmed,
   AuthFailure.userExists => t.authErrUserExists,
   AuthFailure.weakPassword => t.authErrWeakPassword,
+  AuthFailure.emailNotSent => t.authErrEmailNotSent,
   AuthFailure.notConfigured =>
     showTechnicalDiagnostics ? t.configMissing : t.authServiceUnavailable,
-  AuthFailure.unknown => t.authErrUnknown,
+  AuthFailure.socialFailed => t.authErrSocialFailed,
+  AuthFailure.socialCancelled => t.authErrSocialCancelled,
+  AuthFailure.socialConfirmEmail => t.authSocialConfirmEmail,
+  AuthFailure.socialEmailInUse => t.authErrSocialEmailInUse,
+  AuthFailure.unknown => signUp ? t.authErrSignUpFailed : t.authErrUnknown,
 };
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -48,12 +58,68 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _busy = false;
   String? _error;
   String? _info;
+  StreamSubscription<void>? _authSub;
 
   bool get _isConfigured => widget.isConfiguredOverride ?? Env.isConfigured;
   bool get _showTechnical => widget.showTechnicalDiagnostics ?? kDebugMode;
 
   @override
+  void initState() {
+    super.initState();
+    final repo = ref.read(authRepositoryProvider);
+    _authSub = repo.authChanges().listen((_) => _showCallbackFailure());
+    // Na Web o erro chega antes de este ecrã existir.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showCallbackFailure());
+  }
+
+  /// Mostra o erro com que se voltou de uma conta externa, se houver.
+  void _showCallbackFailure() {
+    if (!mounted) return;
+    final failure = ref.read(authRepositoryProvider).takeCallbackFailure();
+    if (failure == null) return;
+    final text = authFailureText(AppLocalizations.of(context), failure);
+    final isInfo = failure == AuthFailure.socialConfirmEmail;
+    setState(() {
+      _error = isInfo ? null : text;
+      _info = isInfo ? text : null;
+    });
+  }
+
+  Future<void> _signInWith(SocialProvider provider) async {
+    final t = AppLocalizations.of(context);
+    final from = GoRouter.maybeOf(context)?.state.uri.queryParameters['from'];
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .signInWithProvider(
+            provider,
+            from: from != null && isInviteLocation(from) ? from : null,
+          );
+    } on AuthError catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = authFailureText(
+            t,
+            e.failure,
+            showTechnicalDiagnostics: _showTechnical,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = t.authErrSocialFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   void dispose() {
+    _authSub?.cancel();
     _email.dispose();
     _password.dispose();
     _name.dispose();
@@ -72,8 +138,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _info = null;
     });
     final repo = ref.read(authRepositoryProvider);
+    final signUp = _signUp;
     try {
-      if (_signUp) {
+      if (signUp) {
         final out = await repo.signUp(
           email: _email.text.trim(),
           password: _password.text,
@@ -94,12 +161,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           () => _error = authFailureText(
             t,
             e.failure,
+            signUp: signUp,
             showTechnicalDiagnostics: _showTechnical,
           ),
         );
       }
     } catch (_) {
-      if (mounted) setState(() => _error = t.authErrUnknown);
+      if (mounted) {
+        setState(
+          () =>
+              _error = authFailureText(t, AuthFailure.unknown, signUp: signUp),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -163,7 +236,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 Expanded(
                                   flex: 5,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(right: 40),
+                                    padding: EdgeInsets.only(
+                                      right: 40,
+                                      bottom:
+                                          constraints.maxHeight >=
+                                              _brandBottomSpaceMinHeight
+                                          ? _brandBottomSpace
+                                          : 0,
+                                    ),
                                     child: _DesktopBrandColumn(t: t),
                                   ),
                                 ),
@@ -227,6 +307,42 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildSocialButtons(AppLocalizations t, ThemeData theme) {
+    final providers = ref.watch(socialProvidersProvider).value ?? const {};
+    if (providers.isEmpty) return const [];
+    return [
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(t.authSocialOr, style: theme.textTheme.bodyMedium),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+      if (providers.contains(SocialProvider.google)) ...[
+        const SizedBox(height: 16),
+        _SocialButton(
+          key: const Key('auth-google'),
+          asset: 'assets/brand/google_g.png',
+          label: t.authContinueGoogle,
+          onPressed: _busy ? null : () => _signInWith(SocialProvider.google),
+        ),
+      ],
+      if (providers.contains(SocialProvider.spotify)) ...[
+        const SizedBox(height: 12),
+        _SocialButton(
+          key: const Key('auth-spotify'),
+          asset: 'assets/brand/spotify_icon.png',
+          label: t.authContinueSpotify,
+          onPressed: _busy ? null : () => _signInWith(SocialProvider.spotify),
+        ),
+      ],
+    ];
   }
 
   Widget _buildFormCard(
@@ -371,6 +487,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     )
                   : Text(_signUp ? t.authSignUpButton : t.authSignInButton),
             ),
+            ..._buildSocialButtons(t, theme),
           ],
         ),
       ),
@@ -378,14 +495,42 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 }
 
+class _SocialButton extends StatelessWidget {
+  const _SocialButton({
+    super.key,
+    required this.asset,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String asset;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: Image.asset(asset, width: 20, height: 20, excludeFromSemantics: true),
+    label: Text(label),
+  );
+}
+
 /// Altura do logótipo na entrada em ecrãs largos (antes: 96).
-const authLogoDesktopHeight = 132.0;
+/// Depois 132, até 25/12/2026.
+const authLogoDesktopHeight = 240.0;
 
 /// Altura do logótipo na entrada em ecrãs estreitos (antes: 74).
 const authLogoNarrowHeight = 88.0;
 
 /// Espaço reservado no topo para os botões de tema (8 + 48 + 8).
 const _themeToggleClearance = 64.0;
+
+/// Folga por baixo da marca, para o logótipo crescer para cima e a frase e a
+/// lista ficarem à altura do meio do formulário.
+const _brandBottomSpace = 96.0;
+
+/// Altura a partir da qual a folga cabe sem obrigar a deslocar o ecrã.
+const _brandBottomSpaceMinHeight = 640.0;
 
 /// Botões do sol e da lua no canto superior direito da entrada.
 class _AuthThemeToggle extends ConsumerWidget {
@@ -497,7 +642,7 @@ class _DesktopBrandColumn extends StatelessWidget {
           variant: LuminaLogoVariant.full,
           height: authLogoDesktopHeight,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
         Text(
           t.authTagline,
           style: theme.textTheme.titleMedium?.copyWith(

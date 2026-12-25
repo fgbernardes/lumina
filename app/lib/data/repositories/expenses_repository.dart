@@ -178,9 +178,17 @@ class ExpensesRepository {
     ),
   ) as String;
 
-  Future<int> myBalance(String spaceId) async =>
-      ((await _rpc.rpc('my_balance', params: {'p_space': spaceId})) as num)
-          .toInt();
+  /// `my_balance` devolve nulo a quem já não é membro do espaço.
+  Future<int> myBalance(String spaceId) async {
+    final cents = await _rpc.rpc('my_balance', params: {'p_space': spaceId});
+    if (cents == null) {
+      throw const PostgrestException(
+        message: 'Não és membro deste espaço',
+        code: '42501',
+      );
+    }
+    return (cents as num).toInt();
+  }
 }
 
 /// Parâmetros de `create_expense` (testável sem rede).
@@ -196,7 +204,7 @@ Map<String, dynamic> createExpenseParams({
   String? taskId,
 }) => {
   'p_space': spaceId,
-  'p_title': title,
+  'p_title': title.trim(),
   'p_amount': amountCents,
   'p_paid_by': paidBy,
   'p_split': toDbEnum(split),
@@ -226,7 +234,7 @@ Expense expenseFromRow(Map<String, dynamic> row) => Expense(
   paidBy: row['paid_by'] as String,
   split: fromDbEnum(SplitMethod.values, row['split'] as String),
   spentAt: parseIsoDate(row['spent_at'] as String),
-  createdBy: row['created_by'] as String,
+  createdBy: row['created_by'] as String?,
   createdAt: DateTime.parse(row['created_at'] as String),
   shoppingItemId: row['shopping_item_id'] as String?,
   taskId: row['task_id'] as String?,
@@ -267,7 +275,7 @@ Settlement settlementFromRow(Map<String, dynamic> row) => Settlement(
   toUser: row['to_user'] as String,
   amountCents: expenseAmountFrom(row['amount_cents']),
   settledAt: DateTime.parse(row['settled_at'] as String).toLocal(),
-  createdBy: row['created_by'] as String,
+  createdBy: row['created_by'] as String?,
 );
 
 List<Settlement> sortSettlements(List<Settlement> items) {

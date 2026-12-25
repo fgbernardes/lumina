@@ -61,6 +61,34 @@ class FakeAuth implements AuthRepository {
   @override
   Stream<void> authChanges() => _ctrl.stream;
 
+  Set<SocialProvider> socialProviders = const {};
+  AuthFailure? callbackFailure;
+
+  @override
+  Future<Set<SocialProvider>> enabledSocialProviders() async => socialProviders;
+
+  @override
+  Future<void> signInWithProvider(
+    SocialProvider provider, {
+    String? from,
+  }) async {
+    calls.add('signInWithProvider:${provider.name}:$from');
+    if (failWith != null) throw AuthError(failWith!);
+  }
+
+  @override
+  AuthFailure? takeCallbackFailure() {
+    final failure = callbackFailure;
+    callbackFailure = null;
+    return failure;
+  }
+
+  /// Regresso de uma conta externa com erro, com a app aberta.
+  void failCallback(AuthFailure failure) {
+    callbackFailure = failure;
+    _ctrl.add(null);
+  }
+
   @override
   Future<void> signIn({required String email, required String password}) async {
     calls.add('signIn:$email');

@@ -64,6 +64,29 @@ void main() {
     expect(find.text('Email ou palavra-passe errados.'), findsOneWidget);
   });
 
+  for (final (failure, text) in [
+    (
+      AuthFailure.emailNotSent,
+      'Não conseguimos enviar-te o email. O problema é do nosso lado, '
+          'tenta mais tarde.',
+    ),
+    (AuthFailure.unknown, 'Não deu para criar a conta. Tenta outra vez.'),
+  ]) {
+    testWidgets('registo falhado ($failure) não diz que falhou a entrada', (
+      tester,
+    ) async {
+      final auth = FakeAuth()..failWith = failure;
+      await tester.pumpWidget(_authApp(const AuthScreen(), auth: auth));
+      await tester.tap(find.text('Criar conta').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('auth-name')), 'Ana');
+      await _fill(tester, 'ana@exemplo.pt', 'segredo1');
+      expect(auth.calls, ['signUp:ana@exemplo.pt:Ana']);
+      expect(find.text(text), findsOneWidget);
+      expect(find.textContaining('Não deu para entrar'), findsNothing);
+    });
+  }
+
   testWidgets('registo pede nome e avisa para confirmar o email', (
     tester,
   ) async {
@@ -210,6 +233,10 @@ void main() {
     expect(
       mapAuthCode(null, 'Email not confirmed'),
       AuthFailure.emailNotConfirmed,
+    );
+    expect(
+      mapAuthCode('unexpected_failure', 'Error sending confirmation email'),
+      AuthFailure.emailNotSent,
     );
     expect(mapAuthCode(null, 'boom'), AuthFailure.unknown);
   });

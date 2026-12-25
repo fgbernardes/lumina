@@ -43,7 +43,9 @@ class LumaProposalItem {
   final String proposalId;
   final String ruleId;
   final String? ruleTitle;
-  final String assigneeId;
+
+  /// Nulo se essa pessoa apagou a conta (0020).
+  final String? assigneeId;
   final DateTime dueAt;
   final String? reason;
 }
