@@ -79,7 +79,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(auth.calls, ['signUp:ana@exemplo.pt:Ana']);
     expect(
-      find.text('Conta criada. Confirma o email e depois entra.'),
+      find.text(
+        'Se este email ainda não tiver conta, enviámos um link para o confirmares. Se já tiveres conta, entra ou recupera a palavra-passe.',
+      ),
       findsOneWidget,
     );
   });
