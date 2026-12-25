@@ -96,8 +96,15 @@ class CurrentSpaceNotifier extends Notifier<String?> {
   /// Na Web, F5 abre a rota diretamente, sem passar por `/start`: o primeiro
   /// ecrã que precisa do espaço repõe-no aqui. `/invite` e `/reset-password`
   /// não o leem, por isso não disparam nada.
+  ///
+  /// Ligado ao utilizador atual: se a sessão expirar ou mudar de conta, o
+  /// espaço da conta anterior sai da memória. O gravado em disco fica, porque
+  /// é por utilizador.
   @override
   String? build() {
+    ref.watch(currentUserIdProvider);
+    _revision++;
+    _settledFor = null;
     Future.microtask(_restoreOnce);
     return null;
   }

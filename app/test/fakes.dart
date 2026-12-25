@@ -40,6 +40,9 @@ class FakeAuth implements AuthRepository {
     this.email = 'ana@exemplo.pt',
   });
   bool signedIn;
+
+  /// Conta com sessão iniciada; muda-se para simular outra conta.
+  String uid = 'u1';
   bool passwordRecovery;
   String? email;
   AuthFailure? failWith;
@@ -52,7 +55,7 @@ class FakeAuth implements AuthRepository {
   @override
   bool get isPasswordRecovery => passwordRecovery;
   @override
-  String? get userId => signedIn ? 'u1' : null;
+  String? get userId => signedIn ? uid : null;
   @override
   String? get userEmail => signedIn ? email : null;
   @override
@@ -92,6 +95,12 @@ class FakeAuth implements AuthRepository {
     calls.add('updatePassword');
     if (failWith != null) throw AuthError(failWith!);
     passwordRecovery = false;
+    _ctrl.add(null);
+  }
+
+  /// A sessão passa para outra conta sem passar por sair (ex.: link do email).
+  void switchTo(String id) {
+    uid = id;
     _ctrl.add(null);
   }
 
