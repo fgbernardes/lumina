@@ -1,6 +1,7 @@
 # Runbook de Aplicação das Migrações 0022 e 0023 em Lumina Dev
 
-- **Estado:** Preparado para execução (ainda NÃO aplicado em dev; aguarda autorização explícita do Filipe).
+- **Estado:** Concluído. A `0022` e a `0023` estão aplicadas no Lumina dev desde 24/12/2026. Este documento fica só como histórico.
+- **Atualização de 25/12/2026:** o Lumina dev (`oilmnibrvcvppqzpfnyl`) está pausado (`INACTIVE`) desde 25/12/2026. O projeto ativo da Lumina passou a ser o Lumina prod (`eyksbutypmiavtmfodsf`), com as migrações `0001` a `0034_expense_rounding_rule_members`. A `0035_social_login_profile_name.sql` está no `main` e ainda por aplicar no Lumina prod, à espera do OK do Filipe.
 - **Projeto alvo:** Lumina dev (`oilmnibrvcvppqzpfnyl`, região `eu-west-1`, Irlanda, UE).
 - **Projetos proibidos:** NUNCA tocar em «Cultura Grátis Lisboa» nem em «CGL Ensaio SQL».
 - **Data de preparação:** 23/12/2026 (Lote 5, após merge do PR #17 em `main` no commit `f820cfb`).
