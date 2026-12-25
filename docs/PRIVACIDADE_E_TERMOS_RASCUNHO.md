@@ -5,6 +5,8 @@
 - **Estado:** Rascunho sujeito a revisão jurídica e aprovação explícita do Filipe antes da publicação.
 - **Referências técnicas verificadas:** migrações `0001` a `0023` (em especial `0016`, `0018`, `0019`, `0020`, `0022` e `0023`), ADR-030, ADR-031, ADR-046 e ADR-051.
 
+> **25/12/2026:** o Filipe aprovou uma versão curta da política de privacidade, que é a que vale: `app/web/privacidade.html` (`https://lumina.indole.pt/privacidade`). Este documento fica como inventário técnico. Os termos de utilização (secção 9) continuam por aprovar.
+
 ---
 
 ## 1. Responsável pelo tratamento
@@ -63,7 +65,8 @@ Na versão 1.0, a Lumina não mantém ligações permanentes em tempo real (Real
 5. **Direitos RGPD:** tens direito de acesso, retificação, apagamento, limitação e portabilidade dos teus dados, bem como de apresentar reclamação junto da CNPD (Comissão Nacional de Proteção de Dados).
 
 ## 10. Itens pendentes antes da publicação final
-- [ ] Definir e inserir o endereço oficial de email de privacidade.
+- [x] Endereço oficial de email de privacidade: lumina@indole.pt (Filipe, 25/12/2026).
 - [ ] Confirmar no painel Supabase do projeto de produção (R-53) a política real de retenção de backups e logs.
 - [ ] Confirmar o alojamento definitivo da versão Web (`lumina.indole.pt`).
-- [ ] Aprovação final do texto pelo Filipe e preenchimento da data de entrada em vigor.
+- [x] Política de privacidade aprovada pelo Filipe a 25/12/2026 (sem revisão jurídica).
+- [ ] Aprovação dos termos de utilização pelo Filipe.

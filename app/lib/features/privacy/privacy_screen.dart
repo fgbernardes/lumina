@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../data/repositories/providers.dart';
+import 'privacy_policy_link.dart';
 
 /// Ecrã «Os teus dados»: texto honesto sobre os dados e exportação em JSON (R-49).
 class PrivacyScreen extends ConsumerStatefulWidget {
@@ -70,6 +71,11 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
           Text(t.privacyEncryption, style: style),
           const SizedBox(height: 16),
           Text(t.privacyExport, style: style),
+          const SizedBox(height: 8),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: PrivacyPolicyLink(),
+          ),
           const SizedBox(height: 24),
           Wrap(
             spacing: 12,

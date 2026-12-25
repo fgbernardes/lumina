@@ -13,6 +13,7 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../privacy/privacy_policy_link.dart';
 
 String authFailureText(
   AppLocalizations t,
@@ -264,6 +265,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         ),
                                         const SizedBox(height: 16),
                                         formCard,
+                                        const SizedBox(height: 8),
+                                        const PrivacyPolicyLink(),
                                       ],
                                     ),
                                   ),
@@ -291,6 +294,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 formCard,
+                                const SizedBox(height: 8),
+                                const PrivacyPolicyLink(),
                               ],
                             ),
                           ),
