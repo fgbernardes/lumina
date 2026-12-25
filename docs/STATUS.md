@@ -1,13 +1,13 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `943eff5` (25/12/2026, PR #30), com as migrações `0001` a `0032`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
-- **Em PR:** `fix/gemini-parte-a` -> `main` (`0033`), por fundir. As migrações `0022` a `0033` continuam por aplicar no Lumina dev (é o último estado registado, não verificado no dev).
+- **No `main`:** `949d75c` (25/12/2026, PR #32), com as migrações `0001` a `0033`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
+- **Lumina dev:** com as migrações `0001` a `0033` desde 25/12/2026, verificado com o `list_migrations`. Funções, políticas, triggers, restrições, índices e privilégios de tabela comparados com uma base local criada a partir do `main`, sem diferenças. O que as secções abaixo dizem sobre `0022` a `0032` estarem por aplicar ficou ultrapassado.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
 ## Branch `fix/gemini-parte-a` (revisão do Gemini de 25/12: base de dados)
-- Branch a partir do `main` (`943eff5`) a 25/12/2026. Migração `0033_cross_space_guards.sql`, por aplicar no Lumina dev. Fecha GA-01 a GA-08; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
+- Branch a partir do `main` (`943eff5`) a 25/12/2026. Fundido pelo PR #32. Migração `0033_cross_space_guards.sql`, aplicada no Lumina dev a 25/12/2026, com autorização do Filipe. Fecha GA-01 a GA-08; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
 - **Decisão do Filipe (25/12/2026, chat do projeto):** depois de confirmada, só o admin edita ou apaga uma tarefa. Altera o R-09. Na app, `canDeleteTask` deixa de mostrar o botão a quem criou.
 - **Antes de aplicar no dev:** o índice `space_members_one_owner_idx` falha se já houver um espaço com dois owners. Confirmar com `select space_id from space_members where relationship = 'owner' group by 1 having count(*) > 1;`.
 - **Diferenças para as correções do Gemini:** o trigger que gerava o código do convite falhava (`gen_random_bytes` fora do `search_path`) e ficou de fora; `conceived_by` não é validado, porque partia a aprovação da Luma.

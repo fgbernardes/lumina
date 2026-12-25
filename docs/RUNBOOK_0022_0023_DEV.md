@@ -1,6 +1,6 @@
 # Runbook de Aplicação das Migrações 0022 e 0023 em Lumina Dev
 
-- **Estado:** Preparado para execução (ainda NÃO aplicado em dev; aguarda autorização explícita do Filipe).
+- **Estado:** Concluído. A `0022` e a `0023` estão aplicadas no Lumina dev desde 24/12/2026. Este documento fica só como histórico.
 - **Projeto alvo:** Lumina dev (`oilmnibrvcvppqzpfnyl`, região `eu-west-1`, Irlanda, UE).
 - **Projetos proibidos:** NUNCA tocar em «Cultura Grátis Lisboa» nem em «CGL Ensaio SQL».
 - **Data de preparação:** 23/12/2026 (Lote 5, após merge do PR #17 em `main` no commit `f820cfb`).
