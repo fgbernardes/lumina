@@ -12,6 +12,27 @@ import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
 
+/// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
+/// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
+class _ActionLock extends ChangeNotifier {
+  bool _busy = false;
+  bool get busy => _busy;
+
+  /// Devolve true se conseguiu começar; false se já havia uma ação em curso.
+  bool tryStart() {
+    if (_busy) return false;
+    _busy = true;
+    notifyListeners();
+    return true;
+  }
+
+  void finish() {
+    if (!_busy) return;
+    _busy = false;
+    notifyListeners();
+  }
+}
+
 /// Planta simbólica do espaço: grelha de zonas, modelos e edição mínima.
 class FloorplanScreen extends ConsumerStatefulWidget {
   const FloorplanScreen({super.key});
@@ -22,6 +43,24 @@ class FloorplanScreen extends ConsumerStatefulWidget {
 
 class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
   bool _listOnly = false;
+  final _lock = _ActionLock();
+
+  @override
+  void initState() {
+    super.initState();
+    _lock.addListener(_onLock);
+  }
+
+  void _onLock() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _lock.removeListener(_onLock);
+    _lock.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +99,17 @@ class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
               key: const Key('floorplan-templates'),
               tooltip: t.floorplanApply,
               icon: const Icon(Icons.dashboard_customize),
-              onPressed: () => _pickTemplate(context, ref, spaceId),
+              onPressed: _lock.busy
+                  ? null
+                  : () => _pickTemplate(context, ref, spaceId, _lock),
             ),
             IconButton(
               key: const Key('floorplan-add'),
               tooltip: t.floorplanAdd,
               icon: const Icon(Icons.add),
-              onPressed: () => _addZone(context, ref, spaceId),
+              onPressed: _lock.busy
+                  ? null
+                  : () => _addZone(context, ref, spaceId, _lock),
             ),
           ],
         ],
@@ -75,6 +118,7 @@ class _FloorplanScreenState extends ConsumerState<FloorplanScreen> {
         spaceId: spaceId,
         isAdmin: isAdmin,
         listOnly: _listOnly,
+        lock: _lock,
       ),
     );
   }
@@ -85,10 +129,12 @@ class _FloorplanBody extends ConsumerWidget {
     required this.spaceId,
     required this.isAdmin,
     required this.listOnly,
+    required this.lock,
   });
   final String spaceId;
   final bool isAdmin;
   final bool listOnly;
+  final _ActionLock lock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -154,13 +200,17 @@ class _FloorplanBody extends ConsumerWidget {
                   const SizedBox(height: 16),
                   FilledButton(
                     key: const Key('floorplan-apply'),
-                    onPressed: () => _pickTemplate(context, ref, spaceId),
+                    onPressed: lock.busy
+                        ? null
+                        : () => _pickTemplate(context, ref, spaceId, lock),
                     child: Text(t.floorplanApply),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     key: const Key('floorplan-blank'),
-                    onPressed: () => _startBlank(context, ref, spaceId),
+                    onPressed: lock.busy
+                        ? null
+                        : () => _startBlank(context, ref, spaceId, lock),
                     child: Text(t.floorplanBlank),
                   ),
                 ],
@@ -319,7 +369,9 @@ Future<void> _startBlank(
   BuildContext context,
   WidgetRef ref,
   String spaceId,
+  _ActionLock lock,
 ) async {
+  if (!lock.tryStart()) return;
   final t = AppLocalizations.of(context);
   try {
     await ref.read(floorplanRepositoryProvider).createEmpty(spaceId);
@@ -329,10 +381,26 @@ Future<void> _startBlank(
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.floorplanBlankError)));
     }
+  } finally {
+    lock.finish();
   }
 }
 
 Future<void> _pickTemplate(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+  _ActionLock lock,
+) async {
+  if (!lock.tryStart()) return;
+  try {
+    await _pickTemplateLocked(context, ref, spaceId);
+  } finally {
+    lock.finish();
+  }
+}
+
+Future<void> _pickTemplateLocked(
   BuildContext context,
   WidgetRef ref,
   String spaceId,
@@ -391,10 +459,52 @@ Future<void> _pickTemplate(
     ),
   );
   if (chosen == null || !context.mounted) return;
+  // S17: se já há planta com zonas, avisar e pedir confirmação, porque o
+  // modelo apaga as zonas atuais e as tarefas e regras da Luma ligadas a
+  // elas ficam sem zona (zone_id passa a null na base de dados).
+  bool replacesZones;
+  try {
+    final plan = await ref.read(floorplanForSpaceProvider(spaceId).future);
+    final zones = await ref.read(zonesForSpaceProvider(spaceId).future);
+    replacesZones = plan != null && zones.isNotEmpty;
+  } catch (_) {
+    // Sem saber o estado atual, é mais seguro pedir confirmação.
+    replacesZones = true;
+  }
+  if (!context.mounted) return;
+  if (replacesZones) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('floorplan-apply-confirm'),
+        title: Text(t.floorplanApplyConfirmTitle),
+        content: Text(t.floorplanApplyConfirmBody),
+        actions: [
+          TextButton(
+            key: const Key('floorplan-apply-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('floorplan-apply-confirm-ok'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.floorplanApplyConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+  }
   try {
     await ref
         .read(floorplanRepositoryProvider)
         .applyTemplate(spaceId, chosen.id);
+    // As tarefas e as regras da Luma perderam a zona: recarregar essas listas.
+    ref.invalidate(tasksForSpaceProvider(spaceId));
+    ref.invalidate(lumaRulesForSpaceProvider(spaceId));
+    ref.invalidate(lumaProposalsForSpaceProvider(spaceId));
+    ref.invalidate(myDashboardProvider(spaceId));
+    ref.invalidate(spaceDashboardProvider(spaceId));
     await _reload(ref, spaceId);
   } catch (_) {
     if (context.mounted) {
@@ -405,6 +515,20 @@ Future<void> _pickTemplate(
 }
 
 Future<void> _addZone(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+  _ActionLock lock,
+) async {
+  if (!lock.tryStart()) return;
+  try {
+    await _addZoneLocked(context, ref, spaceId);
+  } finally {
+    lock.finish();
+  }
+}
+
+Future<void> _addZoneLocked(
   BuildContext context,
   WidgetRef ref,
   String spaceId,
@@ -560,17 +684,29 @@ class _ZoneDialogState extends State<_ZoneDialog> {
   String? _error;
   bool _busy = false;
 
+  /// S20: texto mostrado no campo do nome quando o diálogo abriu.
+  String? _shownName;
+
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(
-      text: widget.isNew ? '' : widget.initial.name,
-    );
+    _name = TextEditingController();
     _x = TextEditingController(text: '${widget.initial.x}');
     _y = TextEditingController(text: '${widget.initial.y}');
     _width = TextEditingController(text: '${widget.initial.width}');
     _height = TextEditingController(text: '${widget.initial.height}');
     _kind = widget.initial.kind;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_shownName != null) return;
+    // S20: uma chave de modelo (ex.: zone.kitchen) aparece traduzida.
+    _shownName = widget.isNew
+        ? ''
+        : zoneLabel(AppLocalizations.of(context), widget.initial.name);
+    _name.text = _shownName!;
   }
 
   @override
@@ -583,11 +719,21 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     super.dispose();
   }
 
+  /// S20: se o nome mostrado não mudou, mantém o valor guardado (a chave
+  /// original); se mudou, guarda o texto novo escrito pelo utilizador.
+  String _nameToSave() {
+    final typed = _name.text.trim();
+    if (!widget.isNew && _shownName != null && typed == _shownName!.trim()) {
+      return widget.initial.name;
+    }
+    return typed;
+  }
+
   Zone _draft() => Zone(
     id: widget.initial.id,
     floorplanId: widget.initial.floorplanId,
     spaceId: widget.initial.spaceId,
-    name: _name.text.trim(),
+    name: _nameToSave(),
     kind: _kind,
     x: int.tryParse(_x.text.trim()) ?? -1,
     y: int.tryParse(_y.text.trim()) ?? -1,

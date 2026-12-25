@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ Future<void> _pump(
   WidgetTester tester, {
   FakeFloorplan? floorplan,
   FakeSpaceMembers? members,
+  FakeTasks? tasks,
   bool signedIn = true,
   SpaceRole myRole = SpaceRole.admin,
   String? space = 's1',
@@ -45,6 +48,7 @@ Future<void> _pump(
       auth: FakeAuth(signedIn: signedIn),
       members: list,
       floorplan: floorplan ?? FakeFloorplan(),
+      tasks: tasks,
     ),
   );
   if (space != null) {
@@ -184,5 +188,244 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('floorplan-zone-save')), findsNothing);
     expect(find.byKey(const Key('floorplan-zone-delete')), findsNothing);
+  });
+
+  Future<void> applyT2(WidgetTester tester) async {
+    await tester.tap(find.byKey(Key('floorplan-template-${t2Template.id}')));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  group('S17: aplicar modelo quando já há planta', () {
+    testWidgets('com zonas, pede confirmação e cancelar não aplica nada', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-templates')));
+      await tester.pump();
+      await tester.pump();
+      await applyT2(tester);
+      expect(find.byKey(const Key('floorplan-apply-confirm')), findsOneWidget);
+      expect(
+        find.textContaining('tarefas e as regras da Luma'),
+        findsOneWidget,
+      );
+      expect(fp.calls.where((c) => c.startsWith('apply:')), isEmpty);
+      await tester.tap(find.byKey(const Key('floorplan-apply-cancel')));
+      await tester.pump();
+      await tester.pump();
+      expect(fp.calls.where((c) => c.startsWith('apply:')), isEmpty);
+      expect(find.byKey(const Key('floorplan-apply-confirm')), findsNothing);
+    });
+
+    testWidgets('com zonas, confirmar aplica o modelo uma vez', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-templates')));
+      await tester.pump();
+      await tester.pump();
+      await applyT2(tester);
+      await tester.tap(find.byKey(const Key('floorplan-apply-confirm-ok')));
+      await tester.pump();
+      await tester.pump();
+      expect(fp.calls.where((c) => c.startsWith('apply:')).length, 1);
+    });
+
+    testWidgets('sem planta, aplica sem pedir confirmação', (tester) async {
+      final fp = FakeFloorplan();
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-apply')));
+      await tester.pump();
+      await tester.pump();
+      await applyT2(tester);
+      expect(find.byKey(const Key('floorplan-apply-confirm')), findsNothing);
+      expect(fp.calls, contains('apply:s1:${t2Template.id}'));
+    });
+
+    testWidgets('depois de aplicar, recarrega a lista de tarefas', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      final tasks = FakeTasks();
+      await _pump(tester, floorplan: fp, tasks: tasks);
+      final before = tasks.calls.where((c) => c == 'list:s1').length;
+      expect(before, greaterThan(0));
+      await tester.tap(find.byKey(const Key('floorplan-templates')));
+      await tester.pump();
+      await tester.pump();
+      await applyT2(tester);
+      await tester.tap(find.byKey(const Key('floorplan-apply-confirm-ok')));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      final after = tasks.calls.where((c) => c == 'list:s1').length;
+      expect(after, greaterThan(before));
+    });
+  });
+
+  group('S18: toques duplos', () {
+    testWidgets('dois toques em «Começar em branco» criam a planta uma vez', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan();
+      await _pump(tester, floorplan: fp);
+      // Segura a operação a meio para os dois toques acontecerem em curso.
+      fp.gate = Completer<void>();
+      await tester.tap(find.byKey(const Key('floorplan-blank')));
+      await tester.tap(
+        find.byKey(const Key('floorplan-blank')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      fp.gate!.complete();
+      await tester.pump();
+      expect(fp.calls.where((c) => c == 'blank:s1').length, 1);
+    });
+
+    testWidgets('dois toques em «Adicionar divisão» sem planta criam uma vez', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan();
+      await _pump(tester, floorplan: fp);
+      fp.gate = Completer<void>();
+      await tester.tap(find.byKey(const Key('floorplan-add')));
+      await tester.tap(
+        find.byKey(const Key('floorplan-add')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      fp.gate!.complete();
+      await tester.pump();
+      expect(fp.calls.where((c) => c == 'blank:s1').length, 1);
+      expect(find.byKey(const Key('floorplan-zone-name')), findsOneWidget);
+    });
+
+    testWidgets('dois toques em «Adicionar divisão» abrem um só diálogo', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-add')));
+      await tester.tap(
+        find.byKey(const Key('floorplan-add')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('floorplan-zone-name')), findsOneWidget);
+    });
+
+    testWidgets('dois toques num modelo aplicam o modelo uma vez', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan();
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-apply')));
+      await tester.pump();
+      await tester.pump();
+      final tile = find.byKey(Key('floorplan-template-${t2Template.id}'));
+      await tester.tap(tile);
+      await tester.tap(tile, warnIfMissed: false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(fp.calls.where((c) => c.startsWith('apply:')).length, 1);
+    });
+
+    testWidgets('dois toques em «Aplicar um modelo» abrem um só diálogo', (
+      tester,
+    ) async {
+      final fp = FakeFloorplan();
+      await _pump(tester, floorplan: fp);
+      fp.gate = Completer<void>();
+      await tester.tap(find.byKey(const Key('floorplan-apply')));
+      await tester.tap(
+        find.byKey(const Key('floorplan-apply')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      fp.gate!.complete();
+      await tester.pump();
+      expect(find.text('Escolher um modelo'), findsOneWidget);
+      expect(fp.calls.where((c) => c == 'templates').length, 1);
+    });
+  });
+
+  group('S20: editar zona com chave de modelo', () {
+    String nameFieldText(WidgetTester tester) => tester
+        .widget<TextField>(find.byKey(const Key('floorplan-zone-name')))
+        .controller!
+        .text;
+
+    testWidgets('mostra o rótulo traduzido em vez da chave', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+      await tester.pump();
+      await tester.pump();
+      expect(nameFieldText(tester), 'Cozinha');
+      expect(find.text('zone.kitchen'), findsNothing);
+    });
+
+    testWidgets('sem alterar o nome, guarda a chave original', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('floorplan-zone-save')));
+      await tester.pump();
+      await tester.pump();
+      expect(fp.calls, contains('update:z-k'));
+      expect(fp.zones.firstWhere((z) => z.id == 'z-k').name, 'zone.kitchen');
+      expect(find.text('Cozinha'), findsWidgets);
+    });
+
+    testWidgets('ao alterar o nome, guarda o texto novo', (tester) async {
+      final fp = FakeFloorplan(
+        plan: emptyPlan,
+        zones: [livingZone, kitchenZone],
+      );
+      await _pump(tester, floorplan: fp);
+      await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+      await tester.pump();
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('floorplan-zone-name')),
+        'Cozinha de fora',
+      );
+      await tester.tap(find.byKey(const Key('floorplan-zone-save')));
+      await tester.pump();
+      await tester.pump();
+      expect(fp.zones.firstWhere((z) => z.id == 'z-k').name, 'Cozinha de fora');
+      expect(find.text('Cozinha de fora'), findsWidgets);
+    });
   });
 }
