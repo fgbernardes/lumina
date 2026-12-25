@@ -7,6 +7,7 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/providers.dart';
 
@@ -168,9 +169,150 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 icon: const Icon(Icons.logout),
                 label: Text(t.accountSignOut),
               ),
+              const SizedBox(height: 16),
+              const _AppearanceCard(),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Cartão «Aparência»: claro, escuro ou predefinição do sistema.
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final mode = ref.watch(themeModeProvider);
+    final notifier = ref.read(themeModeProvider.notifier);
+    final options = [
+      (
+        mode: ThemeMode.light,
+        key: const Key('account-theme-light'),
+        label: t.themeLight,
+        icon: Icons.light_mode_outlined,
+        activeIcon: Icons.light_mode,
+      ),
+      (
+        mode: ThemeMode.dark,
+        key: const Key('account-theme-dark'),
+        label: t.themeDark,
+        icon: Icons.dark_mode_outlined,
+        activeIcon: Icons.dark_mode,
+      ),
+      (
+        mode: ThemeMode.system,
+        key: const Key('account-theme-system'),
+        label: t.themeSystem,
+        icon: Icons.brightness_auto_outlined,
+        activeIcon: Icons.brightness_auto,
+      ),
+    ];
+    return LuminaCard(
+      key: const Key('account-appearance'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              t.themeAppearance,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final option in options)
+            _AppearanceOption(
+              optionKey: option.key,
+              label: option.label,
+              icon: mode == option.mode ? option.activeIcon : option.icon,
+              selected: mode == option.mode,
+              onTap: () => notifier.setMode(option.mode),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppearanceOption extends StatelessWidget {
+  const _AppearanceOption({
+    required this.optionKey,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key optionKey;
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: Material(
+          color: selected ? scheme.primaryContainer : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LuminaRadius.sm),
+            side: selected
+                ? BorderSide(color: scheme.primary, width: 2)
+                : BorderSide(
+                    color: isDark
+                        ? LuminaTokens.escuroBordaSuave
+                        : LuminaTokens.bordaSuave,
+                  ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: optionKey,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: LuminaTokens.touchMin,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, color: fg),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: fg,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    // Visto além da cor, para o estado ativo não depender só da cor.
+                    if (selected) Icon(Icons.check_rounded, color: fg),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

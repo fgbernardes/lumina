@@ -6,6 +6,7 @@ import '../../core/config/env.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
 
@@ -134,80 +135,95 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return Scaffold(
       backgroundColor: isDark ? LuminaTokens.escuroFundo : LuminaTokens.marfim,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: LuminaSpacing.lg,
-              vertical: LuminaSpacing.md,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - LuminaSpacing.lg,
-              ),
-              child: Center(
-                child: isDesktop
-                    ? ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 940),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              flex: 5,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 40),
-                                child: _DesktopBrandColumn(t: t),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 5,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 440,
+        child: Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  LuminaSpacing.lg,
+                  // Espaço para os botões de tema no canto superior direito.
+                  _themeToggleClearance,
+                  LuminaSpacing.lg,
+                  LuminaSpacing.md,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight:
+                        constraints.maxHeight -
+                        _themeToggleClearance -
+                        LuminaSpacing.md,
+                  ),
+                  child: Center(
+                    child: isDesktop
+                        ? ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 940),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  flex: 5,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 40),
+                                    child: _DesktopBrandColumn(t: t),
+                                  ),
                                 ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      t.signInTitle,
-                                      style: theme.textTheme.headlineMedium,
+                                Expanded(
+                                  flex: 5,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 440,
                                     ),
-                                    const SizedBox(height: 16),
-                                    formCard,
-                                  ],
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Text(
+                                          t.signInTitle,
+                                          style: theme.textTheme.headlineMedium,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        formCard,
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
-                      )
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Center(
-                              child: LuminaLogo(
-                                variant: LuminaLogoVariant.full,
-                                height: 74,
-                              ),
+                          )
+                        : ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Center(
+                                  child: LuminaLogo(
+                                    variant: LuminaLogoVariant.full,
+                                    height: authLogoNarrowHeight,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  t.signInTitle,
+                                  style: theme.textTheme.headlineSmall,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                formCard,
+                              ],
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              t.signInTitle,
-                              style: theme.textTheme.headlineSmall,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            formCard,
-                          ],
-                        ),
-                      ),
+                          ),
+                  ),
+                ),
               ),
             ),
-          ),
+            const Positioned(
+              top: LuminaSpacing.sm,
+              right: LuminaSpacing.sm,
+              child: _AuthThemeToggle(),
+            ),
+          ],
         ),
       ),
     );
@@ -362,6 +378,110 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 }
 
+/// Altura do logótipo na entrada em ecrãs largos (antes: 96).
+const authLogoDesktopHeight = 132.0;
+
+/// Altura do logótipo na entrada em ecrãs estreitos (antes: 74).
+const authLogoNarrowHeight = 88.0;
+
+/// Espaço reservado no topo para os botões de tema (8 + 48 + 8).
+const _themeToggleClearance = 64.0;
+
+/// Botões do sol e da lua no canto superior direito da entrada.
+class _AuthThemeToggle extends ConsumerWidget {
+  const _AuthThemeToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final mode = ref.watch(themeModeProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Com a predefinição do sistema, fica ativo o botão do aspeto atual.
+    final lightActive =
+        mode == ThemeMode.light || (mode == ThemeMode.system && !isDark);
+    final darkActive =
+        mode == ThemeMode.dark || (mode == ThemeMode.system && isDark);
+    final notifier = ref.read(themeModeProvider.notifier);
+
+    return Material(
+      key: const Key('auth-theme-toggle'),
+      color: isDark ? LuminaTokens.escuroCartao : LuminaTokens.superficie,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: isDark ? LuminaTokens.escuroBorda : LuminaTokens.borda,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ThemeToggleButton(
+              buttonKey: const Key('auth-theme-light'),
+              label: t.themeLightOption,
+              active: lightActive,
+              icon: lightActive ? Icons.light_mode : Icons.light_mode_outlined,
+              onPressed: () => notifier.setMode(ThemeMode.light),
+            ),
+            const SizedBox(width: 4),
+            _ThemeToggleButton(
+              buttonKey: const Key('auth-theme-dark'),
+              label: t.themeDarkOption,
+              active: darkActive,
+              icon: darkActive ? Icons.dark_mode : Icons.dark_mode_outlined,
+              onPressed: () => notifier.setMode(ThemeMode.dark),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeToggleButton extends StatelessWidget {
+  const _ThemeToggleButton({
+    required this.buttonKey,
+    required this.label,
+    required this.active,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final bool active;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: active,
+      child: IconButton(
+        key: buttonKey,
+        tooltip: label,
+        isSelected: active,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        style: IconButton.styleFrom(
+          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          fixedSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
+          backgroundColor: active
+              ? scheme.primaryContainer
+              : Colors.transparent,
+          foregroundColor: active
+              ? scheme.onPrimaryContainer
+              : scheme.onSurface,
+          side: active
+              ? BorderSide(color: scheme.primary, width: 2)
+              : BorderSide.none,
+        ),
+      ),
+    );
+  }
+}
+
 class _DesktopBrandColumn extends StatelessWidget {
   const _DesktopBrandColumn({required this.t});
   final AppLocalizations t;
@@ -373,7 +493,10 @@ class _DesktopBrandColumn extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const LuminaLogo(variant: LuminaLogoVariant.full, height: 96),
+        const LuminaLogo(
+          variant: LuminaLogoVariant.full,
+          height: authLogoDesktopHeight,
+        ),
         const SizedBox(height: 20),
         Text(
           t.authTagline,
