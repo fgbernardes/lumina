@@ -31,7 +31,10 @@ jobs:
       - run: flutter gen-l10n
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
+      # Fuso dos utilizadores: apanha erros na mudança da hora.
       - run: flutter test
+        env:
+          TZ: Europe/Lisbon
 
   supabase:
     name: Supabase migrações + pgTAP

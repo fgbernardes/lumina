@@ -170,7 +170,7 @@ SpaceInvite inviteFromRow(Map<String, dynamic> row) => SpaceInvite(
   spaceId: row['space_id'] as String,
   token: row['token'] as String,
   role: fromDbEnum(SpaceRole.values, row['role'] as String),
-  invitedBy: row['invited_by'] as String,
+  invitedBy: row['invited_by'] as String?,
   expiresAt: DateTime.parse(row['expires_at'] as String).toLocal(),
   email: row['email'] as String?,
   acceptedAt: row['accepted_at'] == null

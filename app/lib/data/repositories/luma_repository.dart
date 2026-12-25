@@ -187,28 +187,10 @@ class SupabaseLumaStore implements LumaStore {
   }
 
   Future<TaskRule> _replaceMembers(TaskRule rule, List<String> userIds) async {
-    await _client.from('task_rule_members').delete().eq('rule_id', rule.id);
-    if (userIds.isEmpty) {
-      return TaskRule(
-        id: rule.id,
-        spaceId: rule.spaceId,
-        zoneId: rule.zoneId,
-        title: rule.title,
-        points: rule.points,
-        recurrence: rule.recurrence,
-        weekday: rule.weekday,
-        mode: rule.mode,
-        fixedUserId: rule.fixedUserId,
-        rotationIndex: rule.rotationIndex,
-        active: rule.active,
-        conceivedBy: rule.conceivedBy,
-        createdAt: rule.createdAt,
-      );
-    }
-    final rows = await _client
-        .from('task_rule_members')
-        .insert(taskRuleMembersPayload(rule.id, userIds))
-        .select('user_id, position');
+    await _client.rpc(
+      'replace_task_rule_members',
+      params: replaceRuleMembersParams(rule.id, userIds),
+    );
     return TaskRule(
       id: rule.id,
       spaceId: rule.spaceId,
@@ -224,8 +206,8 @@ class SupabaseLumaStore implements LumaStore {
       conceivedBy: rule.conceivedBy,
       createdAt: rule.createdAt,
       members: [
-        for (final row in rows)
-          taskRuleMemberFromRow(Map<String, dynamic>.from(row)),
+        for (var i = 0; i < userIds.length; i++)
+          TaskRuleMember(userId: userIds[i], position: i),
       ],
     );
   }
@@ -258,8 +240,9 @@ class LumaRepository {
 
 /// Período com fim no mesmo dia ou depois do início, no máximo 31 dias.
 bool isProposalPeriodValid(DateTime start, DateTime end) {
-  final s = DateTime(start.year, start.month, start.day);
-  final e = DateTime(end.year, end.month, end.day);
+  // Em UTC: na mudança da hora um dia local tem 23 ou 25 horas.
+  final s = DateTime.utc(start.year, start.month, start.day);
+  final e = DateTime.utc(end.year, end.month, end.day);
   if (e.isBefore(s)) return false;
   return e.difference(s).inDays <= 30;
 }
@@ -342,13 +325,11 @@ Map<String, dynamic> updateTaskRulePayload({
   'active': active,
 };
 
-List<Map<String, dynamic>> taskRuleMembersPayload(
+/// Parâmetros de `replace_task_rule_members` (0034): a ordem da lista é a da rotação.
+Map<String, dynamic> replaceRuleMembersParams(
   String ruleId,
   List<String> userIds,
-) => [
-  for (var i = 0; i < userIds.length; i++)
-    {'rule_id': ruleId, 'user_id': userIds[i], 'position': i},
-];
+) => {'p_rule': ruleId, 'p_user_ids': userIds};
 
 int lumaIntFrom(Object? value) {
   if (value is num) return value.toInt();
@@ -388,7 +369,7 @@ LumaProposalItem proposalItemFromRow(Map<String, dynamic> row) =>
       proposalId: row['proposal_id'] as String,
       ruleId: row['rule_id'] as String,
       ruleTitle: ruleTitleFromNested(row['task_rules']),
-      assigneeId: row['assignee_id'] as String,
+      assigneeId: row['assignee_id'] as String?,
       dueAt: DateTime.parse(row['due_at'] as String).toLocal(),
       reason: row['reason'] as String?,
     );
@@ -483,6 +464,8 @@ List<LumaPreviewItem> previewNextProposal(
   for (final rule in rules) {
     if (!rule.active) continue;
     final ordered = rule.membersInOrder;
+    // Como em luma_propose: uma rotação sem ninguém não gera tarefas.
+    if (rule.mode == AssignmentMode.rotation && ordered.isEmpty) continue;
     var rot = rule.rotationIndex;
     for (var offset = 0; offset < days; offset++) {
       final day = DateTime(base.year, base.month, base.day + offset);

@@ -72,4 +72,19 @@ void main() {
       ]);
     }
   });
+
+  test('rotação sem ninguém não aparece na previsão (GB-04)', () {
+    final rule = TaskRule(
+      id: 'r2',
+      spaceId: 's1',
+      title: 'Lixo',
+      points: 5,
+      recurrence: Recurrence.daily,
+      mode: AssignmentMode.rotation,
+      rotationIndex: 0,
+      active: true,
+      createdAt: DateTime(2026, 11, 1),
+    );
+    expect(previewNextProposal([rule], start: thursday), isEmpty);
+  });
 }

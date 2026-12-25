@@ -17,7 +17,9 @@ class SpaceInvite {
   final String spaceId;
   final String token;
   final SpaceRole role;
-  final String invitedBy;
+
+  /// Nulo se quem convidou apagou a conta (0020).
+  final String? invitedBy;
   final DateTime expiresAt;
   final String? email;
   final DateTime? acceptedAt;
