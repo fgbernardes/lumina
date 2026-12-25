@@ -39,6 +39,8 @@
   "authErrUserExists": "Já existe uma conta com este email.",
   "authErrWeakPassword": "Essa palavra-passe é demasiado fraca.",
   "authErrUnknown": "Não deu para entrar. Tenta outra vez.",
+  "authErrSignUpFailed": "Não deu para criar a conta. Tenta outra vez.",
+  "authErrEmailNotSent": "Não conseguimos enviar-te o email. O problema é do nosso lado, tenta mais tarde.",
   "authSocialOr": "ou",
   "authContinueGoogle": "Continuar com o Google",
   "authContinueSpotify": "Continuar com o Spotify",

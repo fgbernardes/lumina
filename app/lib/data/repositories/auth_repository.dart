@@ -13,6 +13,9 @@ enum AuthFailure {
   emailNotConfirmed,
   userExists,
   weakPassword,
+
+  /// O servidor não conseguiu enviar o email (confirmação ou recuperação).
+  emailNotSent,
   notConfigured,
   socialFailed,
   socialCancelled,
@@ -287,5 +290,8 @@ AuthFailure mapAuthCode(String? code, String message) {
   if (m.contains('invalid login')) return AuthFailure.invalidCredentials;
   if (m.contains('not confirmed')) return AuthFailure.emailNotConfirmed;
   if (m.contains('already registered')) return AuthFailure.userExists;
+  // O GoTrue responde 500 `unexpected_failure` quando o SMTP falha; só a
+  // mensagem («Error sending confirmation email») o distingue.
+  if (m.contains('error sending')) return AuthFailure.emailNotSent;
   return AuthFailure.unknown;
 }
