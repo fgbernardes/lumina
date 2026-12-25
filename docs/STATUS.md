@@ -6,6 +6,15 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/social-login` (entrar com o Google; Spotify preparado)
+- Branch a partir do `main` (`c83e3e4`) a 25/12/2026. Migração `0035_social_login_profile_name.sql`, por aplicar no Lumina prod.
+- **Decisão do Filipe (25/12/2026, chat do projeto):** só o Google, por agora. O Spotify fica escondido: o nível Personal só deixa entrar 5 pessoas e o Supabase não recebe do Spotify um email verificado.
+- **Botões:** a app lê `/auth/v1/settings` e só mostra as contas externas ligadas no Supabase. Ligar ou desligar um fornecedor não pede uma versão nova. Sem resposta, fica só o email.
+- **Contas:** um email já confirmado com palavra-passe junta-se à mesma conta ao entrar com o Google. Com o Spotify não se junta: a pessoa vê o aviso para entrar com o email.
+- **Perfil (`0035`):** `handle_new_user` passa a usar `full_name` ou `name` quando não há `display_name`.
+- **Convites na Web:** o convite vai no endereço de regresso, porque a página recarrega.
+- **Testes:** `social_login_test.dart` (9) e `0035_social_login_profile_name.test.sql` (7 asserções). A entrada real com o Google está por testar até haver credenciais.
+
 ## Branch `fix/gemini-parte-a` (revisão do Gemini de 25/12: base de dados)
 - Branch a partir do `main` (`943eff5`) a 25/12/2026. Migração `0033_cross_space_guards.sql`, por aplicar no Lumina dev. Fecha GA-01 a GA-08; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
 - **Decisão do Filipe (25/12/2026, chat do projeto):** depois de confirmada, só o admin edita ou apaga uma tarefa. Altera o R-09. Na app, `canDeleteTask` deixa de mostrar o botão a quem criou.
