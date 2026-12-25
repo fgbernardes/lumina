@@ -227,4 +227,40 @@ void main() {
     expect(replace, greaterThan(remove));
     expect(boot, greaterThan(replace));
   });
+
+  testWidgets(
+    'Sessão expirada: a conta seguinte não vê os espaços da anterior',
+    (tester) async {
+      final auth = FakeAuth(signedIn: true);
+      final spaces = FakeSpaces([casa]);
+      final c = await _open(
+        tester,
+        AppRoutes.spaces,
+        auth: auth,
+        spaces: spaces,
+        store: MemoryCurrentSpaceStore(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Casa da Graça'), findsOneWidget);
+
+      // A sessão expira ou é revogada sem passar por «Terminar sessão».
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      expect(c.read(mySpacesProvider).value ?? const [], isEmpty);
+
+      // Entra outra conta, com a resposta da rede ainda por chegar.
+      spaces
+        ..spaces = [garagem]
+        ..gate = Completer<void>();
+      await auth.signIn(email: 'rui@exemplo.pt', password: 'x');
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Casa da Graça'), findsNothing);
+      spaces.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Casa da Graça'), findsNothing);
+      expect(find.text('Arrumos'), findsOneWidget);
+    },
+  );
 }

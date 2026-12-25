@@ -160,7 +160,16 @@ class _MembersBody extends ConsumerWidget {
                 key: const Key('members-leave-space'),
                 icon: const Icon(Icons.exit_to_app),
                 label: Text(t.membersLeaveSpace),
-                onPressed: () => _leaveSpace(context, ref, spaceId),
+                onPressed: () => _leaveSpace(
+                  context,
+                  ref,
+                  spaceId,
+                  isOwner: items.any((m) => m.userId == myId && m.isOwner),
+                  others: [
+                    for (final m in items)
+                      if (m.userId != myId) m,
+                  ],
+                ),
               ),
             ],
           );
@@ -335,55 +344,9 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   }
 
   Future<void> _transferOwnership(SpaceMember member) async {
-    final t = AppLocalizations.of(context);
-    final name = memberDisplayName(member, t.dashUnknownMember);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.membersTransferTitle),
-        content: Text(
-          t.membersTransferBody(name),
-          key: const Key('members-transfer-body'),
-        ),
-        actions: [
-          TextButton(
-            key: const Key('members-transfer-cancel'),
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('members-transfer-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.membersTransfer),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(spaceMembersRepositoryProvider)
-          .transferOwnership(
-            spaceId: widget.spaceId,
-            newOwnerUserId: member.userId,
-          );
-      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
-      ref.invalidate(mySpacesProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.membersTransferSuccess)));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              friendlyErrorMessage(t, e, fallback: t.membersTransferError),
-            ),
-          ),
-        );
-      }
+      await _confirmTransferOwnership(context, ref, widget.spaceId, member);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -815,12 +778,132 @@ bool _isLastAdminError(Object e) {
   return s.contains('pelo menos um admin') || s.contains('último admin');
 }
 
-Future<void> _leaveSpace(
+/// Passa a posse a [member], com confirmação (R-56). Usado pelo menu do
+/// membro e pelo aviso ao dono que tenta sair (J3).
+Future<void> _confirmTransferOwnership(
   BuildContext context,
   WidgetRef ref,
   String spaceId,
+  SpaceMember member,
 ) async {
   final t = AppLocalizations.of(context);
+  final name = memberDisplayName(member, t.dashUnknownMember);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t.membersTransferTitle),
+      content: Text(
+        t.membersTransferBody(name),
+        key: const Key('members-transfer-body'),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('members-transfer-cancel'),
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-transfer-confirm'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(t.membersTransfer),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await ref
+        .read(spaceMembersRepositoryProvider)
+        .transferOwnership(spaceId: spaceId, newOwnerUserId: member.userId);
+    ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+    ref.invalidate(mySpacesProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.membersTransferSuccess)));
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.membersTransferError),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+/// O dono não pode sair antes de passar a posse (decisão 29, R-56).
+/// Mostra a explicação e, se houver outros membros, leva à passagem de posse.
+Future<void> _showOwnerMustTransfer(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId,
+  List<SpaceMember> others,
+) async {
+  final t = AppLocalizations.of(context);
+  final transfer = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(t.membersLeaveOwnerTitle),
+      content: Text(
+        t.membersLeaveOwnerBody,
+        key: const Key('members-leave-owner-body'),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('members-leave-owner-close'),
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(t.close),
+        ),
+        if (others.isNotEmpty)
+          FilledButton(
+            key: const Key('members-leave-owner-transfer'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.membersTransfer),
+          ),
+      ],
+    ),
+  );
+  if (transfer != true || !context.mounted) return;
+  SpaceMember? target;
+  if (others.length == 1) {
+    target = others.single;
+  } else {
+    target = await showDialog<SpaceMember>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        key: const Key('members-leave-owner-pick'),
+        title: Text(t.membersLeaveOwnerPick),
+        children: [
+          for (final m in others)
+            SimpleDialogOption(
+              key: Key('members-leave-owner-pick-${m.userId}'),
+              onPressed: () => Navigator.of(ctx).pop(m),
+              child: Text(memberDisplayName(m, t.dashUnknownMember)),
+            ),
+        ],
+      ),
+    );
+  }
+  if (target == null || !context.mounted) return;
+  await _confirmTransferOwnership(context, ref, spaceId, target);
+}
+
+Future<void> _leaveSpace(
+  BuildContext context,
+  WidgetRef ref,
+  String spaceId, {
+  required bool isOwner,
+  required List<SpaceMember> others,
+}) async {
+  final t = AppLocalizations.of(context);
+  if (isOwner) {
+    // Não chama a saída: o dono tem de passar a posse primeiro.
+    await _showOwnerMustTransfer(context, ref, spaceId, others);
+    return;
+  }
   int balanceCents = 0;
   try {
     final dash = await ref.read(myDashboardProvider(spaceId).future);

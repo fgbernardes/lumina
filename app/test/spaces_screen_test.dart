@@ -13,7 +13,7 @@ import 'fakes.dart';
 Widget _screen(FakeSpaces spaces, {FakeAuth? auth}) => scoped(
   localized(child: const SpacesScreen()),
   spaces: spaces,
-  auth: auth,
+  auth: auth ?? FakeAuth(signedIn: true),
 );
 
 void main() {

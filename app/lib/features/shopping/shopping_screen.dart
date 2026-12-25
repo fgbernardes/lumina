@@ -23,9 +23,16 @@ ShoppingFilter? shoppingFilterFromQuery(String? raw) =>
 
 /// Lista de compras do espaço atual: criar com nome e marcar como comprado.
 class ShoppingScreen extends ConsumerWidget {
-  const ShoppingScreen({super.key, this.initialFilter});
+  const ShoppingScreen({
+    super.key,
+    this.initialFilter,
+    this.initialMine = false,
+  });
 
   final ShoppingFilter? initialFilter;
+
+  /// Só os itens que o utilizador atual pôs na lista (atalho do painel pessoal).
+  final bool initialMine;
 
   Future<void> _create(
     BuildContext context,
@@ -82,6 +89,7 @@ class ShoppingScreen extends ConsumerWidget {
       body: _ShoppingList(
         spaceId: spaceId,
         initialFilter: initialFilter,
+        initialMine: initialMine,
         onCreate: () => _create(context, ref, spaceId),
       ),
     );
@@ -93,10 +101,12 @@ class _ShoppingList extends ConsumerStatefulWidget {
     required this.spaceId,
     required this.onCreate,
     this.initialFilter,
+    this.initialMine = false,
   });
   final String spaceId;
   final VoidCallback onCreate;
   final ShoppingFilter? initialFilter;
+  final bool initialMine;
 
   @override
   ConsumerState<_ShoppingList> createState() => _ShoppingListState();
@@ -105,20 +115,29 @@ class _ShoppingList extends ConsumerStatefulWidget {
 class _ShoppingListState extends ConsumerState<_ShoppingList> {
   final _busy = <String>{};
   ShoppingFilter? _filter;
+  bool _mine = false;
 
   @override
   void initState() {
     super.initState();
     _filter = widget.initialFilter;
+    _mine = widget.initialMine;
   }
 
   @override
   void didUpdateWidget(covariant _ShoppingList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialFilter != widget.initialFilter) {
+    if (oldWidget.initialFilter != widget.initialFilter ||
+        oldWidget.initialMine != widget.initialMine) {
       _filter = widget.initialFilter;
+      _mine = widget.initialMine;
     }
   }
+
+  void _clearFilter() => setState(() {
+    _filter = null;
+    _mine = false;
+  });
 
   void _invalidateAll() {
     ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
@@ -236,17 +255,22 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           );
         }
         final activeFilter = _filter;
+        final mine = _mine;
+        final myId = ref.watch(authRepositoryProvider).userId;
+        final filterActive = activeFilter != null || mine;
         final needed = [
           for (final item in items)
-            if (item.status == ShoppingStatus.needed) item,
+            if (item.status == ShoppingStatus.needed &&
+                (!mine || (myId != null && item.addedBy == myId)))
+              item,
         ];
-        final bought = activeFilter == ShoppingFilter.needed
+        final bought = filterActive
             ? const <ShoppingItem>[]
             : [
                 for (final item in items)
                   if (item.status == ShoppingStatus.bought) item,
               ];
-        final cancelled = activeFilter == ShoppingFilter.needed
+        final cancelled = filterActive
             ? const <ShoppingItem>[]
             : [
                 for (final item in items)
@@ -265,7 +289,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              if (activeFilter != null)
+              if (filterActive)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Wrap(
@@ -275,19 +299,21 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                     children: [
                       InputChip(
                         key: const Key('shopping-active-filter'),
-                        label: Text(t.shoppingFilterNeeded),
+                        label: Text(
+                          mine ? t.shoppingFilterMine : t.shoppingFilterNeeded,
+                        ),
                         deleteButtonTooltipMessage: t.filterClear,
-                        onDeleted: () => setState(() => _filter = null),
+                        onDeleted: _clearFilter,
                       ),
                       TextButton(
                         key: const Key('shopping-clear-filter'),
-                        onPressed: () => setState(() => _filter = null),
+                        onPressed: _clearFilter,
                         child: Text(t.filterClear),
                       ),
                     ],
                   ),
                 ),
-              if (activeFilter != null && needed.isEmpty)
+              if (filterActive && needed.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(

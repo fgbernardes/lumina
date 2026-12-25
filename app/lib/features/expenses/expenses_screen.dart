@@ -15,7 +15,70 @@ import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/settlement.dart';
+import '../../domain/models/dashboard.dart';
 import '../../domain/models/space_member.dart';
+
+/// Pessoa com quem se pode acertar contas: membro atual ou ex-membro.
+class _SettlePerson {
+  const _SettlePerson(this.userId, this.name);
+  final String userId;
+  final String name;
+}
+
+/// Nomes dos ex-membros que aparecem nos saldos de `space_dashboard`.
+/// A RPC devolve «Membro removido» quando a conta foi apagada.
+Map<String, String> _formerNamesFromBalances(
+  List<UserAmount>? balances,
+  Set<String> currentIds,
+  String unknown,
+) => {
+  if (balances != null)
+    for (final b in balances)
+      if (!currentIds.contains(b.userId)) b.userId: b.displayName ?? unknown,
+};
+
+/// Pessoas para o diálogo de acerto (J1): os membros atuais e quem já saiu
+/// mas ainda tem contas por acertar. Com saldos visíveis (`can_see_expenses`),
+/// entram os ex-membros com saldo diferente de zero e o nome vem da RPC.
+/// Sem saldos visíveis, entram os ex-membros que aparecem nas despesas e nos
+/// acertos que o utilizador consegue ver, sem nome conhecido.
+List<_SettlePerson> _settlementPeople({
+  required List<SpaceMember> members,
+  required SpaceDashboard? dashboard,
+  required List<Expense> expenses,
+  required List<Settlement> settlements,
+  required String unknown,
+}) {
+  final currentIds = {for (final m in members) m.userId};
+  final people = [
+    for (final m in members)
+      _SettlePerson(m.userId, memberDisplayName(m, unknown)),
+  ];
+  final balances = dashboard?.balances;
+  if (balances != null) {
+    final former = _formerNamesFromBalances(balances, currentIds, unknown);
+    for (final b in balances) {
+      if (!currentIds.contains(b.userId) && b.value != 0) {
+        people.add(_SettlePerson(b.userId, former[b.userId]!));
+      }
+    }
+    return people;
+  }
+  final seen = <String>{};
+  void add(String id) {
+    if (currentIds.contains(id) || !seen.add(id)) return;
+    people.add(_SettlePerson(id, unknown));
+  }
+
+  for (final e in expenses) {
+    add(e.paidBy);
+  }
+  for (final st in settlements) {
+    add(st.fromUser);
+    add(st.toUser);
+  }
+  return people;
+}
 
 /// Despesas do espaço atual: saldo, lista e criação com rateio.
 class ExpensesScreen extends ConsumerWidget {
@@ -127,10 +190,17 @@ class _ExpensesBody extends ConsumerWidget {
     final isAdmin = memberList.any(
       (m) => m.userId == myId && m.role == SpaceRole.admin,
     );
+    final dashboard = ref.watch(spaceDashboardProvider(spaceId)).value;
     final names = {
       for (final m in memberList)
         m.userId: memberDisplayName(m, t.dashUnknownMember),
     };
+    // Ex-membros: usa o nome dos saldos do painel do espaço, quando visíveis.
+    _formerNamesFromBalances(
+      dashboard?.balances,
+      {for (final m in memberList) m.userId},
+      t.dashUnknownMember,
+    ).forEach((id, name) => names.putIfAbsent(id, () => name));
 
     Future<void> confirmDeleteExpense(Expense expense) async {
       final ok = await showDialog<bool>(
@@ -997,23 +1067,23 @@ class _CreateSettlementDialogState
   }
 
   void _ensureDefaults(
-    List<SpaceMember> members,
+    List<_SettlePerson> people,
     String? myId,
     int? balance,
     bool isAdmin,
   ) {
-    if (_inited || members.length < 2) return;
+    if (_inited || people.length < 2) return;
     _inited = true;
-    final me = (myId != null && members.any((m) => m.userId == myId))
+    final me = (myId != null && people.any((p) => p.userId == myId))
         ? myId
-        : members.first.userId;
-    if (members.length != 2) {
+        : people.first.userId;
+    if (people.length != 2) {
       _from = null;
       _to = isAdmin ? null : me;
       return;
     }
-    final other = members
-        .firstWhere((m) => m.userId != me, orElse: () => members.last)
+    final other = people
+        .firstWhere((p) => p.userId != me, orElse: () => people.last)
         .userId;
     if (!isAdmin) {
       _from = other;
@@ -1044,11 +1114,13 @@ class _CreateSettlementDialogState
     return '$euros,${rem.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _submit(List<SpaceMember> members) async {
+  Future<void> _submit(List<_SettlePerson> people, String? myId) async {
     final t = AppLocalizations.of(context);
     setState(() => _error = null);
-    if (members.length < 2) {
-      setState(() => _error = t.expensesSettleNeedTwo);
+    // J1: basta haver outra pessoa, mesmo que já tenha saído do espaço.
+    final hasOther = people.any((p) => p.userId != myId);
+    if (!hasOther) {
+      setState(() => _error = t.expensesSettleNeedOther);
       return;
     }
     if (!_form.currentState!.validate()) return;
@@ -1084,17 +1156,13 @@ class _CreateSettlementDialogState
 
   List<DropdownMenuItem<String>> _items(
     AppLocalizations t,
-    List<SpaceMember> members,
+    List<_SettlePerson> people,
     String? myId,
   ) => [
-    for (final m in members)
+    for (final p in people)
       DropdownMenuItem(
-        value: m.userId,
-        child: Text(
-          m.userId == myId
-              ? t.dashMemberYou(memberDisplayName(m, t.dashUnknownMember))
-              : memberDisplayName(m, t.dashUnknownMember),
-        ),
+        value: p.userId,
+        child: Text(p.userId == myId ? t.dashMemberYou(p.name) : p.name),
       ),
   ];
 
@@ -1102,100 +1170,129 @@ class _CreateSettlementDialogState
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final myId = ref.watch(authRepositoryProvider).userId;
-    final membersAsync = ref.watch(
-      spaceMembersForSpaceProvider(widget.spaceId),
-    );
-    final balance = ref.watch(myBalanceProvider(widget.spaceId)).value;
+    final spaceId = widget.spaceId;
+    final membersAsync = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    final dashboardAsync = ref.watch(spaceDashboardProvider(spaceId));
+    final expensesAsync = ref.watch(expensesForSpaceProvider(spaceId));
+    final settlementsAsync = ref.watch(settlementsForSpaceProvider(spaceId));
+    final balance = ref.watch(myBalanceProvider(spaceId)).value;
+
+    // Espera pelo painel do espaço (nomes e saldos dos ex-membros). Se falhar,
+    // segue com as despesas e os acertos visíveis.
+    final dashboardReady = dashboardAsync.hasValue || dashboardAsync.hasError;
+    final dashboard = dashboardAsync.value;
+    final balancesHidden =
+        dashboardReady && (dashboard == null || dashboard.balances == null);
+    final listsReady =
+        !balancesHidden ||
+        ((expensesAsync.hasValue || expensesAsync.hasError) &&
+            (settlementsAsync.hasValue || settlementsAsync.hasError));
+    final ready = membersAsync.hasValue && dashboardReady && listsReady;
+    final people = ready
+        ? _settlementPeople(
+            members: membersAsync.value ?? const <SpaceMember>[],
+            dashboard: dashboard,
+            expenses: expensesAsync.value ?? const <Expense>[],
+            settlements: settlementsAsync.value ?? const <Settlement>[],
+            unknown: t.dashUnknownMember,
+          )
+        : const <_SettlePerson>[];
+
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
         title: Text(t.expensesSettleTitle),
         content: SizedBox(
           width: 420,
-          child: membersAsync.when(
-            loading: () => const SizedBox(
-              height: 80,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (_, _) => _Message(
-              text: t.expensesMembersError,
-              action: t.retry,
-              onAction: () =>
-                  ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
-            ),
-            data: (members) {
-              final isAdmin =
-                  myId != null &&
-                  members.any(
-                    (m) => m.userId == myId && m.role == SpaceRole.admin,
-                  );
-              _ensureDefaults(members, myId, balance, isAdmin);
-              final fromMembers = isAdmin
-                  ? members
-                  : members.where((m) => m.userId != myId).toList();
-              final toMembers = isAdmin
-                  ? members
-                  : members.where((m) => m.userId == myId).toList();
-              return Form(
-                key: _form,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        key: const Key('expenses-settle-from'),
-                        // ignore: deprecated_member_use
-                        value: _from,
-                        decoration: InputDecoration(
-                          labelText: t.expensesSettleFrom,
-                        ),
-                        items: _items(t, fromMembers, myId),
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() => _from = v),
-                      ),
-                      DropdownButtonFormField<String>(
-                        key: const Key('expenses-settle-to'),
-                        // ignore: deprecated_member_use
-                        value: isAdmin ? _to : myId,
-                        decoration: InputDecoration(
-                          labelText: t.expensesSettleTo,
-                        ),
-                        items: _items(t, toMembers, myId),
-                        onChanged: (!isAdmin || _busy)
-                            ? null
-                            : (v) => setState(() => _to = v),
-                      ),
-                      TextFormField(
-                        key: const Key('expenses-settle-amount'),
-                        controller: _amount,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: t.expensesAmount,
-                        ),
-                        validator: (v) => parseEurosToCents(v ?? '') != null
-                            ? null
-                            : t.expensesAmountInvalid,
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            _error!,
-                            key: const Key('expenses-settle-error'),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+          child: membersAsync.hasError
+              ? _Message(
+                  text: t.expensesMembersError,
+                  action: t.retry,
+                  onAction: () =>
+                      ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
+                )
+              : !ready
+              ? const SizedBox(
+                  height: 80,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : Builder(
+                  builder: (context) {
+                    final members = membersAsync.value ?? const <SpaceMember>[];
+                    final isAdmin =
+                        myId != null &&
+                        members.any(
+                          (m) => m.userId == myId && m.role == SpaceRole.admin,
+                        );
+                    _ensureDefaults(people, myId, balance, isAdmin);
+                    final fromPeople = isAdmin
+                        ? people
+                        : people.where((p) => p.userId != myId).toList();
+                    final toPeople = isAdmin
+                        ? people
+                        : people.where((p) => p.userId == myId).toList();
+                    return Form(
+                      key: _form,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DropdownButtonFormField<String>(
+                              key: const Key('expenses-settle-from'),
+                              // ignore: deprecated_member_use
+                              value: _from,
+                              decoration: InputDecoration(
+                                labelText: t.expensesSettleFrom,
+                              ),
+                              items: _items(t, fromPeople, myId),
+                              onChanged: _busy
+                                  ? null
+                                  : (v) => setState(() => _from = v),
                             ),
-                          ),
+                            DropdownButtonFormField<String>(
+                              key: const Key('expenses-settle-to'),
+                              // ignore: deprecated_member_use
+                              value: isAdmin ? _to : myId,
+                              decoration: InputDecoration(
+                                labelText: t.expensesSettleTo,
+                              ),
+                              items: _items(t, toPeople, myId),
+                              onChanged: (!isAdmin || _busy)
+                                  ? null
+                                  : (v) => setState(() => _to = v),
+                            ),
+                            TextFormField(
+                              key: const Key('expenses-settle-amount'),
+                              controller: _amount,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: t.expensesAmount,
+                              ),
+                              validator: (v) =>
+                                  parseEurosToCents(v ?? '') != null
+                                  ? null
+                                  : t.expensesAmountInvalid,
+                            ),
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(
+                                  _error!,
+                                  key: const Key('expenses-settle-error'),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
         actions: [
           TextButton(
@@ -1204,9 +1301,7 @@ class _CreateSettlementDialogState
           ),
           FilledButton(
             key: const Key('expenses-settle-submit'),
-            onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
-                ? null
-                : () => _submit(membersAsync.value ?? const <SpaceMember>[]),
+            onPressed: _busy || !ready ? null : () => _submit(people, myId),
             child: Text(t.expensesSettle),
           ),
         ],

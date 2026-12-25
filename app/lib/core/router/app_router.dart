@@ -119,6 +119,7 @@ GoRouter buildRouter({
         initialFilter: tasksFilterFromQuery(
           state.uri.queryParameters['filter'],
         ),
+        initialMine: mineFromQuery(state.uri.queryParameters['mine']),
       ),
     ),
     GoRoute(
@@ -127,6 +128,7 @@ GoRouter buildRouter({
         initialFilter: shoppingFilterFromQuery(
           state.uri.queryParameters['filter'],
         ),
+        initialMine: mineFromQuery(state.uri.queryParameters['mine']),
       ),
     ),
     GoRoute(

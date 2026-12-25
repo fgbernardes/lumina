@@ -42,28 +42,42 @@ final mySpacesRepositoryProvider = Provider<MySpacesRepository>(
   (ref) => SupabaseMySpacesRepository(ref.watch(supabaseClientProvider)),
 );
 
-/// Fica true depois de sair com [signOutAndClear].
-class _SignedOutNotifier extends Notifier<bool> {
+/// Utilizador com sessão iniciada, atualizado a cada mudança de autenticação
+/// (entrar, sair, sessão expirada ou revogada). Null sem sessão.
+class CurrentUserIdNotifier extends Notifier<String?> {
   @override
-  bool build() => false;
-  void mark() => state = true;
+  String? build() {
+    final auth = ref.watch(authRepositoryProvider);
+    final sub = auth.authChanges().listen((_) {
+      if (!ref.mounted) return;
+      final next = _read(auth);
+      if (next != state) state = next;
+    });
+    ref.onDispose(sub.cancel);
+    return _read(auth);
+  }
+
+  static String? _read(AuthRepository auth) =>
+      auth.isSignedIn ? auth.userId : null;
+
+  /// Relê já a sessão, sem esperar pelo evento de autenticação.
+  void sync() {
+    final next = _read(ref.read(authRepositoryProvider));
+    if (next != state) state = next;
+  }
 }
 
-final _signedOutProvider = NotifierProvider<_SignedOutNotifier, bool>(
-  _SignedOutNotifier.new,
+final currentUserIdProvider = NotifierProvider<CurrentUserIdNotifier, String?>(
+  CurrentUserIdNotifier.new,
 );
 
 /// Lista de espaços do utilizador; invalida-se depois de criar um e ao sair.
-/// Depois de sair fica vazia e volta a carregar assim que alguém entrar.
+/// Ligada ao utilizador atual (J4): sem sessão fica vazia, e ao mudar de
+/// conta volta a carregar, tanto ao terminar sessão como quando a sessão
+/// expira ou é revogada.
 final mySpacesProvider = FutureProvider<List<SpaceSummary>>((ref) {
-  final auth = ref.watch(authRepositoryProvider);
-  if (ref.read(_signedOutProvider) && !auth.isSignedIn) {
-    final sub = auth.authChanges().listen((_) {
-      if (auth.isSignedIn) ref.invalidateSelf(asReload: true);
-    });
-    ref.onDispose(sub.cancel);
-    return const [];
-  }
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return const [];
   return ref.watch(mySpacesRepositoryProvider).listMine();
 });
 
@@ -161,7 +175,8 @@ Future<void> signOutAndClear(WidgetRef ref) async {
   final container = ProviderScope.containerOf(ref.context, listen: false);
   await ref.read(currentSpaceProvider.notifier).select(null);
   await container.read(authRepositoryProvider).signOut();
-  container.read(_signedOutProvider.notifier).mark();
+  // A lista segue o utilizador atual; relê já para ficar vazia sem sessão.
+  container.read(currentUserIdProvider.notifier).sync();
   container.invalidate(mySpacesProvider);
   // Recalcula já sem sessão: senão a lista antiga ficava visível enquanto a
   // da conta seguinte carrega.

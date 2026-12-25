@@ -579,4 +579,60 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.textContaining('Exception'), findsNothing);
   });
+
+  // J3: o dono que tenta sair
+  Future<void> pumpOwnerLeave(
+    WidgetTester tester,
+    FakeSpaceMembers members,
+  ) async {
+    await _pump(tester, members: members);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('members-leave-space')));
+    await tester.tap(find.byKey(const Key('members-leave-space')));
+    await tester.pumpAndSettle();
+  }
+
+  const ownerLeaveMessage =
+      'És o dono deste espaço. Passa a posse a outro membro antes de saíres, ou apaga o espaço.';
+
+  testWidgets('Dono com outro admin: a mensagem fala em passar a posse', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers(ownerMembers);
+    await pumpOwnerLeave(tester, members);
+    expect(find.text(ownerLeaveMessage), findsOneWidget);
+    expect(find.byKey(const Key('members-leave-confirm')), findsNothing);
+    expect(find.textContaining('Promove'), findsNothing);
+    expect(members.leaveCalls, isEmpty);
+
+    // O botão leva à passagem de posse: escolhe-se a pessoa e confirma-se.
+    await tester.tap(find.byKey(const Key('members-leave-owner-transfer')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-leave-owner-pick-u3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('members-transfer-confirm')));
+    await tester.pumpAndSettle();
+    expect(members.transferCalls.single.newOwnerUserId, 'u3');
+    expect(members.leaveCalls, isEmpty);
+  });
+
+  testWidgets('Dono único admin: a mensagem fala em passar a posse', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers([ownerMembers[0], ownerMembers[1]]);
+    await pumpOwnerLeave(tester, members);
+    expect(find.text(ownerLeaveMessage), findsOneWidget);
+    expect(find.byKey(const Key('members-leave-confirm')), findsNothing);
+    expect(find.textContaining('último administrador'), findsNothing);
+    expect(members.leaveCalls, isEmpty);
+
+    // Só há outro membro: vai direto à confirmação da passagem de posse.
+    await tester.tap(find.byKey(const Key('members-leave-owner-transfer')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('members-transfer-body')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('members-transfer-confirm')));
+    await tester.pumpAndSettle();
+    expect(members.transferCalls.single.newOwnerUserId, 'u2');
+    expect(members.leaveCalls, isEmpty);
+  });
 }

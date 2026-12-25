@@ -28,6 +28,9 @@ TasksFilter? tasksFilterFromQuery(String? raw) => switch (raw) {
   _ => null,
 };
 
+/// `mine=1` vem dos atalhos do painel pessoal (J2, R-28).
+bool mineFromQuery(String? raw) => raw == '1' || raw == 'true';
+
 bool matchesTasksFilter(Task task, TasksFilter filter, DateTime now) {
   if (!task.isOpen) return false;
   return switch (filter) {
@@ -42,9 +45,12 @@ bool matchesTasksFilter(Task task, TasksFilter filter, DateTime now) {
 
 /// Lista do espaço atual: criar com título e passar de todo a done.
 class TasksScreen extends ConsumerWidget {
-  const TasksScreen({super.key, this.initialFilter});
+  const TasksScreen({super.key, this.initialFilter, this.initialMine = false});
 
   final TasksFilter? initialFilter;
+
+  /// Só as tarefas atribuídas ao utilizador atual (atalhos do painel pessoal).
+  final bool initialMine;
 
   Future<void> _create(
     BuildContext context,
@@ -93,6 +99,7 @@ class TasksScreen extends ConsumerWidget {
       body: _TaskList(
         spaceId: spaceId,
         initialFilter: initialFilter,
+        initialMine: initialMine,
         onCreate: () => _create(context, ref, spaceId),
       ),
     );
@@ -104,10 +111,12 @@ class _TaskList extends ConsumerStatefulWidget {
     required this.spaceId,
     required this.onCreate,
     this.initialFilter,
+    this.initialMine = false,
   });
   final String spaceId;
   final VoidCallback onCreate;
   final TasksFilter? initialFilter;
+  final bool initialMine;
 
   @override
   ConsumerState<_TaskList> createState() => _TaskListState();
@@ -116,19 +125,40 @@ class _TaskList extends ConsumerStatefulWidget {
 class _TaskListState extends ConsumerState<_TaskList> {
   final _busy = <String>{};
   TasksFilter? _filter;
+  bool _mine = false;
 
   @override
   void initState() {
     super.initState();
     _filter = widget.initialFilter;
+    _mine = widget.initialMine;
   }
 
   @override
   void didUpdateWidget(covariant _TaskList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialFilter != widget.initialFilter) {
+    if (oldWidget.initialFilter != widget.initialFilter ||
+        oldWidget.initialMine != widget.initialMine) {
       _filter = widget.initialFilter;
+      _mine = widget.initialMine;
     }
+  }
+
+  void _clearFilter() => setState(() {
+    _filter = null;
+    _mine = false;
+  });
+
+  /// Com `mine`, o chip diz que são só as minhas (J2).
+  String _activeFilterLabel(AppLocalizations t) {
+    final f = _filter;
+    if (!_mine) return _filterLabel(t, f!);
+    return switch (f) {
+      null => t.tasksFilterMine,
+      TasksFilter.open => t.tasksFilterMineOpen,
+      TasksFilter.dueSoon => t.tasksFilterMineDueSoon,
+      TasksFilter.overdue => t.tasksFilterMineOverdue,
+    };
   }
 
   String _filterLabel(AppLocalizations t, TasksFilter f) => switch (f) {
@@ -185,11 +215,17 @@ class _TaskListState extends ConsumerState<_TaskList> {
         }
         final now = ref.watch(clockProvider)();
         final activeFilter = _filter;
-        final visible = activeFilter == null
+        final mine = _mine;
+        final myId = ref.watch(authRepositoryProvider).userId;
+        final filterActive = activeFilter != null || mine;
+        final visible = !filterActive
             ? tasks
             : [
                 for (final task in tasks)
-                  if (matchesTasksFilter(task, activeFilter, now)) task,
+                  if ((activeFilter == null ||
+                          matchesTasksFilter(task, activeFilter, now)) &&
+                      (!mine || (myId != null && task.assigneeId == myId)))
+                    task,
               ];
         final todo = [
           for (final task in visible)
@@ -218,7 +254,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              if (activeFilter != null)
+              if (filterActive)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Wrap(
@@ -228,19 +264,19 @@ class _TaskListState extends ConsumerState<_TaskList> {
                     children: [
                       InputChip(
                         key: const Key('tasks-active-filter'),
-                        label: Text(_filterLabel(t, activeFilter)),
+                        label: Text(_activeFilterLabel(t)),
                         deleteButtonTooltipMessage: t.filterClear,
-                        onDeleted: () => setState(() => _filter = null),
+                        onDeleted: _clearFilter,
                       ),
                       TextButton(
                         key: const Key('tasks-clear-filter'),
-                        onPressed: () => setState(() => _filter = null),
+                        onPressed: _clearFilter,
                         child: Text(t.filterClear),
                       ),
                     ],
                   ),
                 ),
-              if (activeFilter != null && visible.isEmpty)
+              if (filterActive && visible.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
