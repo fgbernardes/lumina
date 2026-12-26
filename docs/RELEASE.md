@@ -51,6 +51,12 @@ O ficheiro final fica em `app/build/app/outputs/flutter-apk/app-release.apk`.
 - A keystore é gerada **localmente** (fora do Git e fora do Google Drive). `key.properties`, `*.jks` e `*.keystore` estão no `app/android/.gitignore`. Perder a keystore ou a palavra-passe obriga toda a gente a desinstalar a app para receber versões novas.
 - Para confirmar quem assinou um APK: `apksigner verify --print-certs app-release.apk`.
 
+### APK definitivo pelo GitHub
+- Decisão do Filipe de 26/12/2026: a chave fica no GitHub, com uma cópia dele. Substitui a parte do ADR-027 que a deixava só no computador.
+- O workflow `APK Android assinado` (`.github/workflows/android-release.yml`) corre à mão em Actions, só a partir do `main`, e só arranca depois de o Filipe aprovar no ambiente `android-release`.
+- Segredos desse ambiente, postos pelo Filipe: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` e `SUPABASE_ANON_KEY` (a chave pública). O alias da keystore é `lumina`.
+- O `versionCode` é o número da execução do workflow, por isso sobe sempre. O APK fica 30 dias nos artefactos da execução. O repositório é público: quem tiver conta no GitHub pode descarregá-lo.
+
 ### Mudança do identificador para `pt.indole.lumina` (26/12/2026)
 1. No Supabase (Authentication > URL Configuration), acrescentar `pt.indole.lumina://login-callback` aos Redirect URLs, sem tirar o antigo.
 2. Só depois distribuir o APK novo. Sem o passo 1, a entrada com o Google e os emails não voltam à app Android. A Web não é afetada.
