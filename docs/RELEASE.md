@@ -55,6 +55,7 @@ O ficheiro final fica em `app/build/app/outputs/flutter-apk/app-release.apk`.
 - Decisão do Filipe de 26/12/2026: a chave fica no GitHub, com uma cópia dele. Substitui a parte do ADR-027 que a deixava só no computador.
 - O workflow `APK Android assinado` (`.github/workflows/android-release.yml`) corre à mão em Actions, só a partir do `main`, e só arranca depois de o Filipe aprovar no ambiente `android-release`.
 - Segredos desse ambiente, postos pelo Filipe: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` e `SUPABASE_ANON_KEY` (a chave pública). O alias da keystore é `lumina`.
+- O primeiro passo do workflow recusa qualquer chave do Supabase que não seja a `publishable`, ou a `anon` antiga deste projeto, sem mostrar o valor.
 - O `versionCode` é o número da execução do workflow, por isso sobe sempre. O APK fica 30 dias nos artefactos da execução. O repositório é público: quem tiver conta no GitHub pode descarregá-lo.
 
 ### Mudança do identificador para `pt.indole.lumina` (26/12/2026)

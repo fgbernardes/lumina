@@ -23,6 +23,41 @@ jobs:
       run:
         working-directory: app
     steps:
+      # Antes de tudo, porque o APK é público: só passa a chave publishable, ou a
+      # anon antiga deste projeto. Nunca mostra o valor.
+      - name: Confirmar que a chave do Supabase é a pública
+        working-directory: ${{ github.workspace }}
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_REF: eyksbutypmiavtmfodsf
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, re, sys
+
+          key = os.environ["SUPABASE_ANON_KEY"]
+
+          def fail(message):
+              sys.exit(f"::error::{message}")
+
+          if not key:
+              fail("Falta o segredo SUPABASE_ANON_KEY no ambiente android-release.")
+          if "sb_secret_" in key:
+              fail("A chave do Supabase é secreta. Põe a publishable.")
+          if re.fullmatch(r"sb_publishable_[\w-]{10,}", key, re.ASCII):
+              print("Chave publishable: certo.")
+              sys.exit()
+          try:
+              _, body, _ = key.split(".")
+              claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+              role, ref = claims.get("role"), claims.get("ref")
+          except Exception:
+              fail("O segredo SUPABASE_ANON_KEY não parece uma chave pública do Supabase.")
+          if role != "anon":
+              fail("A chave do Supabase não é a pública. Põe a publishable.")
+          if ref != os.environ["SUPABASE_REF"]:
+              fail("A chave do Supabase é de outro projeto.")
+          print("Chave anon deste projeto: certo.")
+          PY
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -54,10 +89,6 @@ jobs:
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          case "$SUPABASE_ANON_KEY" in
-            "") echo "::error::Falta a chave pública do Supabase no ambiente."; exit 1 ;;
-            sb_secret_*) echo "::error::Essa é a chave secreta. Usa a pública."; exit 1 ;;
-          esac
           flutter build apk --release --target-platform android-arm64 \
             --build-number="$GITHUB_RUN_NUMBER" \
             --dart-define=SUPABASE_URL=https://eyksbutypmiavtmfodsf.supabase.co \
