@@ -51,6 +51,21 @@ Future<ProviderContainer> _open(
   return ProviderScope.containerOf(tester.element(find.byType(Navigator)));
 }
 
+/// Regras do ficheiro `_headers`: caminho e linhas indentadas que lhe seguem.
+Map<String, List<String>> _headerRules(List<String> lines) {
+  final rules = <String, List<String>>{};
+  var path = '';
+  for (final line in lines.where((l) => l.trim().isNotEmpty)) {
+    if (line.startsWith(' ')) {
+      rules[path]!.add(line.trim());
+    } else {
+      path = line.trim();
+      rules[path] = [];
+    }
+  }
+  return rules;
+}
+
 void main() {
   group('F5: abrir uma rota diretamente', () {
     for (final route in [AppRoutes.tasks, AppRoutes.luma, AppRoutes.members]) {
@@ -314,6 +329,46 @@ void main() {
     expect(remove, greaterThan(read));
     expect(replace, greaterThan(remove));
     expect(boot, greaterThan(replace));
+  });
+
+  test('404.html segue para a app mesmo com o sessionStorage bloqueado', () {
+    final html = File('web/404.html').readAsStringSync();
+    expect(
+      html,
+      matches(
+        RegExp(
+          r"try \{[^}]*sessionStorage\.setItem\('lumina_spa_redirect', target\);"
+          r'\s*\} catch \(e\) \{[^}]*\}'
+          r"\s*window\.location\.replace\('/'\);",
+        ),
+      ),
+    );
+  });
+
+  group('_headers', () {
+    final rules = _headerRules(File('web/_headers').readAsLinesSync());
+
+    test('define os cabeçalhos de segurança em todas as rotas', () {
+      expect(
+        rules['/*'],
+        containsAll([
+          'X-Content-Type-Options: nosniff',
+          'X-Frame-Options: DENY',
+          'Referrer-Policy: strict-origin-when-cross-origin',
+          'Permissions-Policy: camera=(), microphone=(), geolocation=()',
+          "Content-Security-Policy: frame-ancestors 'none'",
+        ]),
+      );
+    });
+
+    test('os convites não enviam o código no Referer', () {
+      // O Cloudflare junta os valores das regras que coincidem: sem o «!»
+      // a resposta levava também a política geral.
+      expect(rules['/invite/*'], [
+        '! Referrer-Policy',
+        'Referrer-Policy: no-referrer',
+      ]);
+    });
   });
 
   testWidgets(

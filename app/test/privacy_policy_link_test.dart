@@ -60,4 +60,46 @@ void main() {
       contains('href="/$name"'),
     );
   });
+
+  test('_redirects serve a política antes do fallback da app', () {
+    final rules = File('web/_redirects').readAsLinesSync();
+    final path = Uri.parse(kPrivacyPolicyUrl).path;
+    final fallback = rules.indexWhere((r) => r.startsWith('/* '));
+    expect(fallback, greaterThan(0));
+    for (final from in [path, '$path/']) {
+      // O destino não leva .html: o Cloudflare redireciona /privacidade.html
+      // para /privacidade e a regra entrava em ciclo.
+      final rule = rules.indexOf('$from $path 200');
+      expect(rule, isNonNegative, reason: from);
+      expect(rule, lessThan(fallback), reason: from);
+    }
+  });
+
+  group('AndroidManifest', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+
+    test('deixa abrir ligações https no Android 11 ou superior', () {
+      final queries = manifest.substring(
+        manifest.indexOf('<queries>'),
+        manifest.indexOf('</queries>'),
+      );
+      expect(
+        queries,
+        matches(
+          RegExp(
+            r'<intent>\s*<action android:name="android\.intent\.action\.VIEW"\s*/>'
+            r'\s*<data android:scheme="https"\s*/>\s*</intent>',
+          ),
+        ),
+      );
+    });
+
+    test('não envia os dados da app para as cópias do Android', () {
+      final application = RegExp(r'<application[^>]*>')
+          .firstMatch(manifest)!
+          .group(0)!;
+      expect(application, contains('android:allowBackup="false"'));
+    });
+  });
 }
