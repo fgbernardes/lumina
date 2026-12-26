@@ -806,5 +806,8 @@
     }
   },
   "tasksLumaTip": "Verifica a lista de compras antes de começar.",
-  "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro."
+  "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro.",
+  "floorplanLegendSelected": "Selecionada",
+  "membersInviteCardTitle": "Convite de membro",
+  "membersAdjustPointsShort": "Pontos"
 }

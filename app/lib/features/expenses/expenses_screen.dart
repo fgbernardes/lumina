@@ -165,12 +165,7 @@ class ExpensesScreen extends ConsumerWidget {
           },
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('expenses-create'),
-        onPressed: () => _create(context, ref, spaceId),
-        icon: const Icon(Icons.add),
-        label: Text(t.expensesCreate),
-      ),
+
       body: _ExpensesBody(
         spaceId: spaceId,
         onCreate: () => _create(context, ref, spaceId),
@@ -345,7 +340,11 @@ class _ExpensesBody extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 sliver: SliverToBoxAdapter(
-                  child: _BalanceBanner(spaceId: spaceId, onSettle: onSettle),
+                  child: _BalanceBanner(
+                    spaceId: spaceId,
+                    onCreate: onCreate,
+                    onSettle: onSettle,
+                  ),
                 ),
               ),
               if (items.isEmpty)
@@ -414,8 +413,13 @@ class _ExpensesBody extends ConsumerWidget {
 }
 
 class _BalanceBanner extends ConsumerWidget {
-  const _BalanceBanner({required this.spaceId, required this.onSettle});
+  const _BalanceBanner({
+    required this.spaceId,
+    required this.onCreate,
+    required this.onSettle,
+  });
   final String spaceId;
+  final VoidCallback onCreate;
   final VoidCallback onSettle;
 
   @override
@@ -464,11 +468,23 @@ class _BalanceBanner extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                key: const Key('expenses-settle'),
-                onPressed: onSettle,
-                icon: const Icon(Icons.handshake_outlined, size: 18),
-                label: Text(t.expensesSettle),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('expenses-create'),
+                    onPressed: onCreate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(t.expensesCreate),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('expenses-settle'),
+                    onPressed: onSettle,
+                    icon: const Icon(Icons.handshake_outlined, size: 18),
+                    label: Text(t.expensesSettle),
+                  ),
+                ],
               ),
             ],
           ),

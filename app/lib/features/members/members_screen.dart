@@ -463,6 +463,7 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
             children: [
               LuminaMemberAvatar(
                 name: rawName,
+                seed: member.userId,
                 size: 46,
                 highlight: member.isOwner,
               ),
@@ -486,16 +487,35 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      key: Key('members-adjust-points-${member.userId}'),
-                      tooltip: t.membersAdjustPoints,
-                      icon: const Icon(Icons.stars_rounded),
-                      color: isDark
-                          ? LuminaTokens.ambar
-                          : LuminaTokens.verdeProfundo,
-                      onPressed: _busy
-                          ? null
-                          : () => _openAdjustPoints(context, member),
+                    Tooltip(
+                      message: t.membersAdjustPoints,
+                      child: OutlinedButton.icon(
+                        key: Key('members-adjust-points-${member.userId}'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            LuminaTokens.touchMin,
+                            LuminaTokens.touchMin,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          side: BorderSide(
+                            color: isDark
+                                ? LuminaTokens.ambar
+                                : LuminaTokens.verdeProfundo,
+                            width: 1.2,
+                          ),
+                          foregroundColor: isDark
+                              ? LuminaTokens.ambar
+                              : LuminaTokens.verdeProfundo,
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : () => _openAdjustPoints(context, member),
+                        icon: const Icon(Icons.stars_rounded, size: 18),
+                        label: Text(t.membersAdjustPointsShort),
+                      ),
                     ),
                     if (!member.isOwner)
                       PopupMenuButton<String>(
@@ -639,26 +659,95 @@ class _PendingInvites extends ConsumerWidget {
               ),
             ),
             for (final i in items)
-              ListTile(
+              LuminaCard(
                 key: Key('members-invite-${i.id}'),
-                contentPadding: EdgeInsets.zero,
-                title: SelectionArea(child: Text(i.token)),
-                subtitle: Text(
-                  '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      tooltip: t.membersInviteCopyCode,
-                      onPressed: () => copyInviteCode(context, i.token),
-                      icon: const Icon(Icons.copy),
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? LuminaTokens.escuroMentaSuave
+                                : LuminaTokens.mentaSuave,
+                            borderRadius: BorderRadius.circular(
+                              LuminaRadius.sm,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.mail_outline_rounded,
+                            size: 20,
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? LuminaTokens.turquesa
+                                : LuminaTokens.verdeProfundo,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.membersInviteCardTitle,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: t.membersInviteCopyCode,
+                          onPressed: () => copyInviteCode(context, i.token),
+                          icon: const Icon(Icons.copy),
+                        ),
+                        IconButton(
+                          key: Key('members-invite-revoke-${i.id}'),
+                          tooltip: t.membersInviteRevoke,
+                          onPressed: () => _revokeInvite(context, ref, i),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      key: Key('members-invite-revoke-${i.id}'),
-                      tooltip: t.membersInviteRevoke,
-                      onPressed: () => _revokeInvite(context, ref, i),
-                      icon: const Icon(Icons.delete_outline),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? LuminaTokens.escuroSuperficie
+                            : LuminaTokens.marfim,
+                        borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${t.membersInviteCode}: ',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          Expanded(
+                            child: SelectionArea(
+                              child: Text(
+                                i.token,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

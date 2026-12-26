@@ -295,7 +295,12 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                     _openZone(context, ref, spaceId, fp, items, z);
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                _FloorplanLegend(
+                  selectedLabel: t.floorplanLegendSelected,
+                  okLabel: t.floorplanZoneOk,
+                ),
+                const SizedBox(height: 10),
               ],
               for (final z in items)
                 Semantics(
@@ -311,9 +316,7 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                       showBackdrop: true,
                     ),
                     title: Text(zoneLabel(t, z.name)),
-                    subtitle: Text(
-                      '${zoneKindLabel(t, z.kind)} · ${statusLabelFor(z)}',
-                    ),
+                    subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       setState(() => _selectedZoneId = z.id);
@@ -327,6 +330,92 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
       ),
     );
   }
+}
+
+String _zoneSubtitle(AppLocalizations t, Zone z, String status) {
+  final name = zoneLabel(t, z.name).trim().toLowerCase();
+  final kind = zoneKindLabel(t, z.kind).trim().toLowerCase();
+  if (name == kind) return status;
+  return '${zoneKindLabel(t, z.kind)} · $status';
+}
+
+class _FloorplanLegend extends StatelessWidget {
+  const _FloorplanLegend({required this.selectedLabel, required this.okLabel});
+
+  final String selectedLabel;
+  final String okLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
+    return Wrap(
+      key: const Key('floorplan-legend'),
+      spacing: 16,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CustomPaint(
+                painter: _MiniCornerIconPainter(color: accent),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(selectedLabel, style: theme.textTheme.labelSmall),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 15, color: accent),
+            const SizedBox(width: 5),
+            Text(okLabel, style: theme.textTheme.labelSmall),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniCornerIconPainter extends CustomPainter {
+  const _MiniCornerIconPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    const arm = 4.5;
+    const i = 1.5;
+    final path = Path()
+      ..moveTo(i, i + arm)
+      ..lineTo(i, i)
+      ..lineTo(i + arm, i)
+      ..moveTo(size.width - i - arm, i)
+      ..lineTo(size.width - i, i)
+      ..lineTo(size.width - i, i + arm)
+      ..moveTo(i, size.height - i - arm)
+      ..lineTo(i, size.height - i)
+      ..lineTo(i + arm, size.height - i)
+      ..moveTo(size.width - i - arm, size.height - i)
+      ..lineTo(size.width - i, size.height - i)
+      ..lineTo(size.width - i, size.height - i - arm);
+    canvas.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniCornerIconPainter old) =>
+      old.color != color;
 }
 
 class _FloorplanGrid extends StatelessWidget {
@@ -349,51 +438,247 @@ class _FloorplanGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AspectRatio(
-      aspectRatio: plan.gridCols / plan.gridRows,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final cell = (c.maxWidth / plan.gridCols).clamp(1.0, 200.0);
-          return Container(
-            key: const Key('floorplan-grid'),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? LuminaTokens.escuroSuperficie
-                  : LuminaTokens.superficieSuave,
-              borderRadius: BorderRadius.circular(LuminaRadius.md),
-              border: Border.all(
-                color: isDark
-                    ? LuminaTokens.escuroBordaSuave
-                    : LuminaTokens.bordaSuave,
-                width: 1.5,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                for (final z in zones)
-                  Positioned(
-                    left: z.x * cell + 2,
-                    top: z.y * cell + 2,
-                    width: (z.width * cell - 4).clamp(12.0, double.infinity),
-                    height: (z.height * cell - 4).clamp(12.0, double.infinity),
-                    child: _FloorplanZoneCell(
-                      zone: z,
-                      label: zoneLabel(t, z.name),
-                      semanticsLabel:
-                          '${zoneLabel(t, z.name)}, ${zoneKindLabel(t, z.kind)}, ${statusFor(z)}',
-                      selected: z.id == selectedZoneId,
-                      isOk: (openByZone[z.id] ?? 0) == 0,
-                      onTap: () => onZoneTap(z),
+    final outerWall = isDark
+        ? LuminaTokens.escuroBorda
+        : LuminaTokens.azulPetroleo.withValues(alpha: 0.72);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: AspectRatio(
+          aspectRatio: plan.gridCols / plan.gridRows,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final cell = ((c.maxWidth - 8) / plan.gridCols).clamp(1.0, 200.0);
+              return Container(
+                key: const Key('floorplan-grid'),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? LuminaTokens.escuroSuperficie
+                      : LuminaTokens.superficieSuave,
+                  borderRadius: BorderRadius.circular(LuminaRadius.md),
+                  border: Border.all(color: outerWall, width: 4),
+                  boxShadow: isDark
+                      ? const []
+                      : const [
+                          BoxShadow(
+                            color: Color(0x1C263D42),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    for (final z in zones)
+                      Positioned(
+                        left: z.x * cell + 2.5,
+                        top: z.y * cell + 2.5,
+                        width: (z.width * cell - 5).clamp(
+                          12.0,
+                          double.infinity,
+                        ),
+                        height: (z.height * cell - 5).clamp(
+                          12.0,
+                          double.infinity,
+                        ),
+                        child: _FloorplanZoneCell(
+                          zone: z,
+                          label: zoneLabel(t, z.name),
+                          semanticsLabel:
+                              '${zoneLabel(t, z.name)}, ${zoneKindLabel(t, z.kind)}, ${statusFor(z)}',
+                          selected: z.id == selectedZoneId,
+                          isOk: (openByZone[z.id] ?? 0) == 0,
+                          onTap: () => onZoneTap(z),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _FloorplanWallsPainter(
+                            plan: plan,
+                            zones: zones,
+                            cell: cell,
+                            wallColor: isDark
+                                ? LuminaTokens.escuroBorda.withValues(
+                                    alpha: 0.72,
+                                  )
+                                : LuminaTokens.azulPetroleo.withValues(
+                                    alpha: 0.48,
+                                  ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          );
-        },
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
+}
+
+/// Desenha divisorias internas entre divisoes com pequenas aberturas de porta.
+class _FloorplanWallsPainter extends CustomPainter {
+  const _FloorplanWallsPainter({
+    required this.plan,
+    required this.zones,
+    required this.cell,
+    required this.wallColor,
+  });
+
+  final Floorplan plan;
+  final List<Zone> zones;
+  final double cell;
+  final Color wallColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wall = Paint()
+      ..color = wallColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+
+    for (final z in zones) {
+      final left = z.x * cell;
+      final top = z.y * cell;
+      final right = (z.x + z.width) * cell;
+      final bottom = (z.y + z.height) * cell;
+      final doorGap = (cell * 0.42).clamp(10.0, 22.0);
+
+      // Divisoria interna direita (quando nao encosta a parede exterior)
+      if (z.x + z.width < plan.gridCols) {
+        final midY = (top + bottom) / 2;
+        if (bottom - top > doorGap + 12) {
+          canvas.drawLine(
+            Offset(right, top + 2),
+            Offset(right, midY - doorGap / 2),
+            wall,
+          );
+          canvas.drawLine(
+            Offset(right, midY + doorGap / 2),
+            Offset(right, bottom - 2),
+            wall,
+          );
+        } else {
+          canvas.drawLine(
+            Offset(right, top + 2),
+            Offset(right, bottom - 2),
+            wall,
+          );
+        }
+      }
+
+      // Divisoria interna inferior (quando nao encosta a parede exterior)
+      if (z.y + z.height < plan.gridRows) {
+        final midX = (left + right) / 2;
+        if (right - left > doorGap + 12) {
+          canvas.drawLine(
+            Offset(left + 2, bottom),
+            Offset(midX - doorGap / 2, bottom),
+            wall,
+          );
+          canvas.drawLine(
+            Offset(midX + doorGap / 2, bottom),
+            Offset(right - 2, bottom),
+            wall,
+          );
+        } else {
+          canvas.drawLine(
+            Offset(left + 2, bottom),
+            Offset(right - 2, bottom),
+            wall,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FloorplanWallsPainter old) =>
+      old.zones != zones || old.cell != cell || old.wallColor != wallColor;
+}
+
+/// Textura de pavimento subtil (4% a 8% de opacidade) por tipo de divisao,
+/// mais pequeno vaso verde num canto da sala.
+class _RoomFloorTexturePainter extends CustomPainter {
+  const _RoomFloorTexturePainter({required this.kind, required this.isDark});
+
+  final ZoneKind kind;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final baseInk = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
+    final tilePaint = Paint()
+      ..color = baseInk.withValues(alpha: isDark ? 0.07 : 0.055)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+
+    if (kind == ZoneKind.kitchen ||
+        kind == ZoneKind.bathroom ||
+        kind == ZoneKind.laundry) {
+      // Azulejo subtil
+      const step = 14.0;
+      for (double x = step; x < size.width; x += step) {
+        canvas.drawLine(Offset(x, 0), Offset(x, size.height), tilePaint);
+      }
+      for (double y = step; y < size.height; y += step) {
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
+      }
+    } else {
+      // Tabuas de madeira suaves e tapete central quente
+      const plankH = 12.0;
+      for (double y = plankH; y < size.height; y += plankH) {
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
+      }
+      final rugRect = Rect.fromCenter(
+        center: Offset(size.width * 0.5, size.height * 0.56),
+        width: size.width * 0.62,
+        height: size.height * 0.48,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rugRect, const Radius.circular(8)),
+        Paint()
+          ..color = (isDark ? LuminaTokens.ambar : LuminaTokens.marfim)
+              .withValues(alpha: isDark ? 0.06 : 0.24),
+      );
+    }
+
+    // Micro detalhe de vida: pequena planta verde num canto da sala
+    if (kind == ZoneKind.livingRoom && size.width >= 60 && size.height >= 48) {
+      final plantCenter = Offset(size.width - 14, size.height - 14);
+      canvas.drawCircle(
+        plantCenter.translate(0, 1.5),
+        6.5,
+        Paint()..color = LuminaTokens.azulPetroleo.withValues(alpha: 0.14),
+      );
+      canvas.drawCircle(plantCenter, 5.5, Paint()..color = LuminaTokens.ambar);
+      canvas.drawCircle(
+        plantCenter.translate(-2.2, -1.8),
+        3.2,
+        Paint()..color = LuminaTokens.verdeProfundo,
+      );
+      canvas.drawCircle(
+        plantCenter.translate(2.2, -1.2),
+        3.0,
+        Paint()..color = LuminaTokens.turquesa,
+      );
+      canvas.drawCircle(
+        plantCenter.translate(0, 2.0),
+        2.8,
+        Paint()..color = LuminaTokens.verdeProfundo,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoomFloorTexturePainter old) =>
+      old.kind != kind || old.isDark != isDark;
 }
 
 class _FloorplanZoneCell extends StatelessWidget {
@@ -422,15 +707,7 @@ class _FloorplanZoneCell extends StatelessWidget {
       label: semanticsLabel,
       child: Material(
         color: zoneFill(zone.kind, isDark: isDark),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LuminaRadius.sm),
-          side: BorderSide(
-            color: isDark
-                ? LuminaTokens.escuroBordaSuave
-                : LuminaTokens.azulPetroleo.withValues(alpha: 0.18),
-            width: 1,
-          ),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: Key('floorplan-zone-${zone.id}'),
@@ -438,10 +715,21 @@ class _FloorplanZoneCell extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Textura subtil de pavimento + detalhe de planta na sala
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _RoomFloorTexturePainter(
+                      kind: zone.kind,
+                      isDark: isDark,
+                    ),
+                  ),
+                ),
+              ),
               // Moveis vistos de cima com detalhe e ligeiro volume
               Positioned.fill(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 20, 6, 6),
+                  padding: const EdgeInsets.fromLTRB(6, 22, 6, 6),
                   child: LayoutBuilder(
                     builder: (_, box) {
                       final side = box.maxWidth < box.maxHeight
@@ -458,7 +746,7 @@ class _FloorplanZoneCell extends StatelessWidget {
                   ),
                 ),
               ),
-              // Nome da divisao + visto reservado exclusivamente ao estado Em dia
+              // Nome da divisao + selo caloroso reservado ao estado Em dia
               Positioned(
                 left: 6,
                 right: 6,
@@ -479,13 +767,28 @@ class _FloorplanZoneCell extends StatelessWidget {
                       ),
                     ),
                     if (isOk)
-                      Icon(
-                        Icons.check_circle_rounded,
+                      Container(
                         key: Key('floorplan-zone-ok-${zone.id}'),
-                        size: 14,
-                        color: isDark
-                            ? LuminaTokens.turquesa
-                            : LuminaTokens.verdeProfundo,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? LuminaTokens.escuroSucessoFundo
+                              : LuminaTokens.mentaSuave,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark
+                                ? LuminaTokens.turquesa
+                                : LuminaTokens.verdeProfundo,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 12,
+                          color: isDark
+                              ? LuminaTokens.turquesa
+                              : LuminaTokens.verdeProfundo,
+                        ),
                       ),
                   ],
                 ),

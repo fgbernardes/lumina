@@ -102,6 +102,8 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 PopupMenuButton<String>(
                   key: const Key('dash-more-menu'),
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 6),
                   icon: const Icon(Icons.more_vert),
                   onSelected: (route) {
                     if (route == AppRoutes.spaces) {
@@ -202,10 +204,11 @@ class MyDashboardView extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Container(
+                          key: const Key('dash-my-day-accent'),
                           width: 52,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: LuminaTokens.turquesa,
+                            color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(
                               LuminaRadius.pill,
                             ),
@@ -260,69 +263,109 @@ class MyDashboardView extends ConsumerWidget {
               ],
             ),
           ),
-          LuminaStatTile(
-            tileKey: const Key('my-open'),
-            icon: Icons.task_alt,
-            label: t.dashOpen,
-            value: '${d.openTasks}',
-            tone: LuminaBadgeTone.info,
-            onTap: () => router?.push('${AppRoutes.tasks}?filter=open&mine=1'),
+          const SizedBox(height: 6),
+          Row(
+            key: const Key('dash-my-grid-row-1'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-open'),
+                  icon: Icons.task_alt,
+                  label: t.dashOpen,
+                  value: '${d.openTasks}',
+                  tone: LuminaBadgeTone.info,
+                  onTap: () =>
+                      router?.push('${AppRoutes.tasks}?filter=open&mine=1'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-due-soon'),
+                  icon: Icons.schedule,
+                  label: t.dashDueSoon.replaceAll('48 h', '48\u00A0h'),
+                  value: '${d.dueSoon}',
+                  tone: d.dueSoon > 0
+                      ? LuminaBadgeTone.warning
+                      : LuminaBadgeTone.neutral,
+                  onTap: () =>
+                      router?.push('${AppRoutes.tasks}?filter=due_soon&mine=1'),
+                ),
+              ),
+            ],
           ),
-          LuminaStatTile(
-            tileKey: const Key('my-due-soon'),
-            icon: Icons.schedule,
-            label: t.dashDueSoon.replaceAll('48 h', '48\u00A0h'),
-            value: '${d.dueSoon}',
-            tone: d.dueSoon > 0
-                ? LuminaBadgeTone.warning
-                : LuminaBadgeTone.neutral,
-            onTap: () =>
-                router?.push('${AppRoutes.tasks}?filter=due_soon&mine=1'),
-          ),
-          LuminaStatTile(
-            tileKey: const Key('my-overdue'),
-            icon: Icons.warning_amber_rounded,
-            label: t.dashOverdue,
-            value: '${d.overdue}',
-            tone: d.overdue > 0
-                ? LuminaBadgeTone.error
-                : LuminaBadgeTone.success,
-            onTap: () =>
-                router?.push('${AppRoutes.tasks}?filter=overdue&mine=1'),
+          const SizedBox(height: 10),
+          Row(
+            key: const Key('dash-my-grid-row-2'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-overdue'),
+                  icon: Icons.warning_amber_rounded,
+                  label: t.dashOverdue,
+                  value: '${d.overdue}',
+                  tone: d.overdue > 0
+                      ? LuminaBadgeTone.error
+                      : LuminaBadgeTone.success,
+                  onTap: () =>
+                      router?.push('${AppRoutes.tasks}?filter=overdue&mine=1'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-shopping'),
+                  icon: Icons.shopping_cart_outlined,
+                  label: t.dashMyShopping,
+                  value: '${d.myShoppingNeeded}',
+                  tone: d.myShoppingNeeded > 0
+                      ? LuminaBadgeTone.info
+                      : LuminaBadgeTone.neutral,
+                  onTap: () => router?.push(
+                    '${AppRoutes.shopping}?filter=needed&mine=1',
+                  ),
+                ),
+              ),
+            ],
           ),
         ];
         final right = <Widget>[
-          LuminaStatTile(
-            tileKey: const Key('my-balance'),
-            icon: Icons.euro,
-            label: t.dashBalance,
-            value: formatEuros(d.balanceCents),
-            tone: d.balanceCents > 0
-                ? LuminaBadgeTone.success
-                : (d.balanceCents < 0
-                      ? LuminaBadgeTone.warning
-                      : LuminaBadgeTone.neutral),
-            onTap: () => router?.push(AppRoutes.expenses),
+          const SizedBox(height: 10),
+          Row(
+            key: const Key('dash-my-grid-row-3'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-balance'),
+                  icon: Icons.euro,
+                  label: t.dashBalance,
+                  value: formatEuros(d.balanceCents),
+                  tone: d.balanceCents > 0
+                      ? LuminaBadgeTone.success
+                      : (d.balanceCents < 0
+                            ? LuminaBadgeTone.warning
+                            : LuminaBadgeTone.neutral),
+                  onTap: () => router?.push(AppRoutes.expenses),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LuminaCompactStatCard(
+                  tileKey: const Key('my-points'),
+                  icon: Icons.star_rounded,
+                  label: t.dashPoints,
+                  value: '${d.points}',
+                  tone: LuminaBadgeTone.warning,
+                  rewardStyle: true,
+                  onTap: () => router?.push(AppRoutes.points),
+                ),
+              ),
+            ],
           ),
-          LuminaStatTile(
-            tileKey: const Key('my-points'),
-            icon: Icons.star_rounded,
-            label: t.dashPoints,
-            value: '${d.points}',
-            tone: LuminaBadgeTone.warning,
-            onTap: () => router?.push(AppRoutes.points),
-          ),
-          LuminaStatTile(
-            tileKey: const Key('my-shopping'),
-            icon: Icons.shopping_cart_outlined,
-            label: t.dashMyShopping,
-            value: '${d.myShoppingNeeded}',
-            tone: d.myShoppingNeeded > 0
-                ? LuminaBadgeTone.info
-                : LuminaBadgeTone.neutral,
-            onTap: () =>
-                router?.push('${AppRoutes.shopping}?filter=needed&mine=1'),
-          ),
+          const SizedBox(height: 10),
           const SizedBox(height: 6),
           LuminaLumaBanner(
             message: d.myShoppingNeeded > 0
@@ -421,12 +464,14 @@ class SpaceDashboardPanel extends ConsumerWidget {
                             label: t.dashTodoBadge(z.todo + z.inProgress),
                             icon: Icons.pending_actions,
                             tone: LuminaBadgeTone.warning,
+                            compact: true,
                           )
                         else
                           LuminaStatusBadge(
                             label: t.floorplanZoneOk,
                             icon: Icons.check_circle_outline,
                             tone: LuminaBadgeTone.success,
+                            compact: true,
                           ),
                       ],
                     ),
@@ -487,10 +532,9 @@ class SpaceDashboardPanel extends ConsumerWidget {
                         ),
                       ),
                       title: Text(who(r)),
-                      trailing: LuminaStatusBadge(
+                      trailing: LuminaPointsBadge(
                         label: '${r.value}',
-                        icon: Icons.star_rounded,
-                        tone: LuminaBadgeTone.warning,
+                        compact: true,
                       ),
                     ),
                 ],
@@ -586,7 +630,12 @@ class _AsyncList<T> extends StatelessWidget {
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(LuminaSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+            LuminaSpacing.md,
+            LuminaSpacing.md,
+            LuminaSpacing.md,
+            48,
+          ),
           children: [
             if (isDesktop && twoColumnBuilder != null)
               Builder(

@@ -362,20 +362,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     height: authLogoNarrowHeight,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 4),
                                 const Center(
-                                  child: LumaWelcomeIllustration(height: 56),
+                                  child: LumaWelcomeIllustration(height: 52),
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 4),
                                 Text(
                                   t.signInTitle,
                                   style: theme.textTheme.headlineSmall,
                                   textAlign: TextAlign.center,
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 10),
                                 formCard,
-                                const SizedBox(height: 8),
-                                const PrivacyPolicyLink(),
+                                const SizedBox(height: 4),
+                                const Center(child: PrivacyPolicyLink()),
                               ],
                             ),
                           ),
@@ -435,8 +435,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     AppLocalizations t,
     ThemeData theme,
   ) {
+    final isNarrow = MediaQuery.sizeOf(context).width < 900;
     return LuminaCard(
-      padding: const EdgeInsets.all(LuminaSpacing.lg),
+      padding: EdgeInsets.all(isNarrow ? LuminaSpacing.md : LuminaSpacing.lg),
       child: Form(
         key: _form,
         child: Column(
@@ -536,6 +537,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   key: const Key('auth-forgot'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    alignment: Alignment.centerRight,
+                  ),
                   onPressed: _busy ? null : _openResetPassword,
                   child: Text(t.authForgotPassword),
                 ),

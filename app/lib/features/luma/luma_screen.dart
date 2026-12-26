@@ -257,22 +257,116 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     final value = ref.watch(p);
     // S8 (0021): só uma proposta pendente de cada vez no espaço
     final hasPending = value.value?.any((x) => x.isPending) ?? false;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Column(
       children: [
-        ListTile(
-          key: const Key('luma-start'),
-          title: Text(t.lumaPeriodStart),
-          subtitle: Text(formatDay(_start)),
-          onTap: _busy ? null : () => _pick(start: true),
-        ),
-        ListTile(
-          key: const Key('luma-end'),
-          title: Text(t.lumaPeriodEnd),
-          subtitle: Text(formatDay(_end)),
-          onTap: _busy ? null : () => _pick(start: false),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: LuminaCard(
+            margin: EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      key: const Key('luma-start'),
+                      borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                      onTap: _busy ? null : () => _pick(start: true),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              t.lumaPeriodStart,
+                              style: theme.textTheme.labelSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    formatDay(_start),
+                                    style: theme.textTheme.titleSmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 12,
+                    thickness: 1,
+                    indent: 6,
+                    endIndent: 6,
+                    color: isDark
+                        ? LuminaTokens.escuroBordaSuave
+                        : LuminaTokens.bordaSuave,
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      key: const Key('luma-end'),
+                      borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                      onTap: _busy ? null : () => _pick(start: false),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              t.lumaPeriodEnd,
+                              style: theme.textTheme.labelSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.event_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    formatDay(_end),
+                                    style: theme.textTheme.titleSmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
           child: FilledButton(
             key: const Key('luma-propose'),
             onPressed: _busy || hasPending ? null : _propose,
@@ -331,6 +425,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                   }
                 },
                 child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 56),
                   itemCount: proposals.length,
                   itemBuilder: (context, i) {
                     final proposal = proposals[i];
@@ -411,34 +506,9 @@ class _ProposalCard extends StatelessWidget {
                   ),
                 ),
                 if (proposal.items.isNotEmpty)
-                  Container(
-                    key: Key('luma-proposal-reward-${proposal.id}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: LuminaTokens.ambar,
-                      borderRadius: BorderRadius.circular(LuminaRadius.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: LuminaTokens.azulPetroleo,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '+${proposal.items.length * 10} pts',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: LuminaTokens.azulPetroleo,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                  LuminaPointsBadge(
+                    badgeKey: Key('luma-proposal-reward-${proposal.id}'),
+                    label: '+${proposal.items.length * 10} pts',
                   ),
               ],
             ),

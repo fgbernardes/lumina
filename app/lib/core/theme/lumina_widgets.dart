@@ -171,11 +171,13 @@ class LuminaStatusBadge extends StatelessWidget {
     required this.label,
     required this.icon,
     this.tone = LuminaBadgeTone.neutral,
+    this.compact = false,
   });
 
   final String label;
   final IconData icon;
   final LuminaBadgeTone tone;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +209,10 @@ class LuminaStatusBadge extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 10,
+        vertical: compact ? 4 : 5,
+      ),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(LuminaRadius.pill),
@@ -215,14 +220,17 @@ class LuminaStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: fg),
-          const SizedBox(width: 5),
+          Icon(icon, size: compact ? 14 : 15, color: fg),
+          SizedBox(width: compact ? 4 : 5),
           Flexible(
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+                fontSize: compact ? 13 : null,
+              ),
             ),
           ),
         ],
@@ -385,7 +393,187 @@ class LuminaStatTile extends StatelessWidget {
   }
 }
 
-/// Barra de progresso com contraste WCAG 2.2 AA (ADR-052) e contagem textual.
+/// Ficha ou medalha calorosa de pontos em Ambar (#FFB86B) com texto
+/// Azul petroleo (#263D42) e relevo subtil (espirito acolhedor de jogo).
+class LuminaPointsBadge extends StatelessWidget {
+  const LuminaPointsBadge({
+    super.key,
+    required this.label,
+    this.badgeKey,
+    this.compact = false,
+  });
+
+  final String label;
+  final Key? badgeKey;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      key: badgeKey,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 9 : 11,
+        vertical: compact ? 4 : 6,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFCA8A), LuminaTokens.ambar],
+        ),
+        borderRadius: BorderRadius.circular(LuminaRadius.pill),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFFFFD8A8)
+              : LuminaTokens.azulPetroleo.withValues(alpha: 0.22),
+          width: 1,
+        ),
+        boxShadow: isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x26FFB86B),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.star_rounded,
+            size: compact ? 15 : 17,
+            color: LuminaTokens.azulPetroleo,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontFamily: LuminaTokens.fontDisplay,
+              color: LuminaTokens.azulPetroleo,
+              fontWeight: FontWeight.w800,
+              fontSize: compact ? 13 : 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cartao compacto de indicador para a grelha 2x2 de estado da casa.
+class LuminaCompactStatCard extends StatelessWidget {
+  const LuminaCompactStatCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.tileKey,
+    this.tone = LuminaBadgeTone.info,
+    this.rewardStyle = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Key? tileKey;
+  final LuminaBadgeTone tone;
+  final bool rewardStyle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final (iconBg, iconFg) = switch (tone) {
+      LuminaBadgeTone.success =>
+        isDark
+            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
+            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
+      LuminaBadgeTone.warning =>
+        isDark
+            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
+            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
+      LuminaBadgeTone.error =>
+        isDark
+            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
+            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
+      LuminaBadgeTone.info =>
+        isDark
+            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
+            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
+      LuminaBadgeTone.neutral =>
+        isDark
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
+            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
+    };
+
+    return LuminaCard(
+      margin: EdgeInsets.zero,
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        key: tileKey,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                ),
+                child: Icon(icon, color: iconFg, size: 19),
+              ),
+              const Spacer(),
+              if (rewardStyle)
+                LuminaPointsBadge(label: value, compact: true)
+              else
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontFamily: LuminaTokens.fontDisplay,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra de progresso com contraste WCAG 2.2 AA (ADR-052), brilho superior
+/// subtil e contagem textual.
 class LuminaProgressBar extends StatelessWidget {
   const LuminaProgressBar({
     super.key,
@@ -411,6 +599,9 @@ class LuminaProgressBar extends StatelessWidget {
     final trackColor = isDark
         ? LuminaTokens.escuroTrilho
         : LuminaTokens.trilhoProgresso;
+    final trackBorder = isDark
+        ? LuminaTokens.escuroBordaSuave
+        : LuminaTokens.bordaSuave;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -424,13 +615,40 @@ class LuminaProgressBar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(LuminaRadius.pill),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 10,
-            color: fillColor,
-            backgroundColor: trackColor,
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(LuminaRadius.pill),
+            border: Border.all(color: trackBorder, width: 0.8),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              LinearProgressIndicator(
+                value: ratio,
+                minHeight: 11,
+                color: fillColor,
+                backgroundColor: trackColor,
+              ),
+              if (ratio > 0)
+                Positioned(
+                  left: 3,
+                  right: 3,
+                  top: 1.5,
+                  height: 3,
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: ratio,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(
+                          alpha: isDark ? 0.28 : 0.24,
+                        ),
+                        borderRadius: BorderRadius.circular(LuminaRadius.pill),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
