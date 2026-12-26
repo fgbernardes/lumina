@@ -130,6 +130,11 @@ def passo(texto):
 
 
 def percurso(apk):
+    # O simulador acabado de arrancar é lento e o próprio Android abre avisos
+    # («Pixel Launcher isn't responding») por cima da app. Os bloqueios da Lumina
+    # continuam a contar: procuram-se no registo, no fim.
+    shell("settings put global hide_error_dialogs 1")
+    shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS", check=False)
     adb("install", "-r", apk)
     adb("reverse", "tcp:54321", "tcp:54321")
     adb("logcat", "-c")
@@ -191,11 +196,11 @@ def main():
     try:
         percurso(sys.argv[1])
         falhas = re.findall(
-            rf"FATAL EXCEPTION.*\n.*Process: {re.escape(APP)}",
+            rf"FATAL EXCEPTION.*\n.*Process: {re.escape(APP)}|ANR in {re.escape(APP)}",
             adb("logcat", "-d").decode(errors="replace"),
         )
-        assert not falhas, "A app foi abaixo durante o teste."
-        passo("A app nunca foi abaixo")
+        assert not falhas, "A app foi abaixo ou bloqueou durante o teste."
+        passo("A app nunca foi abaixo nem bloqueou")
     except BaseException:
         captura("falha")
         (CAPTURAS / "logcat.txt").write_bytes(
