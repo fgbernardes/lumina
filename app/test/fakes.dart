@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/account_repository.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
@@ -102,8 +103,9 @@ class FakeAuth implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? from,
   }) async {
-    calls.add('signUp:$email:$displayName');
+    calls.add('signUp:$email:$displayName${from == null ? '' : ':$from'}');
     if (failWith != null) throw AuthError(failWith!);
     if (signUpOutcome == SignUpOutcome.signedIn) {
       signedIn = true;
@@ -210,6 +212,75 @@ const garagem = SpaceSummary(
   kind: SpaceKind.garage,
   role: SpaceRole.member,
 );
+
+/// Cópias que mantêm todos os campos. Reconstruir o modelo à mão em cada
+/// fake perdia em silêncio o que lá não se repetia (GD-08).
+extension TaskSupplyCopy on TaskSupply {
+  TaskSupply copyWith({required bool isMissing}) => TaskSupply(
+    id: id,
+    taskId: taskId,
+    spaceId: spaceId,
+    name: name,
+    isMissing: isMissing,
+    createdAt: createdAt,
+    quantity: quantity,
+    unit: unit,
+  );
+}
+
+extension ShoppingItemCopy on ShoppingItem {
+  ShoppingItem copyWith({
+    ShoppingStatus? status,
+    num? quantity,
+    DateTime? boughtAt,
+    bool clearBought = false,
+  }) => ShoppingItem(
+    id: id,
+    spaceId: spaceId,
+    name: name,
+    status: status ?? this.status,
+    createdAt: createdAt,
+    quantity: quantity ?? this.quantity,
+    unit: unit,
+    sourceTaskId: sourceTaskId,
+    sourceTaskTitle: sourceTaskTitle,
+    boughtAt: clearBought ? null : (boughtAt ?? this.boughtAt),
+    addedBy: addedBy,
+  );
+}
+
+extension SpaceMemberCopy on SpaceMember {
+  SpaceMember copyWith({
+    SpaceRole? role,
+    String? relationship,
+    bool? showInRanking,
+    bool? canSeeExpenses,
+    bool? canSeeOthersTasks,
+  }) => SpaceMember(
+    userId: userId,
+    role: role ?? this.role,
+    displayName: displayName,
+    relationship: relationship ?? this.relationship,
+    showInRanking: showInRanking ?? this.showInRanking,
+    canSeeExpenses: canSeeExpenses ?? this.canSeeExpenses,
+    canSeeOthersTasks: canSeeOthersTasks ?? this.canSeeOthersTasks,
+  );
+}
+
+extension LumaProposalCopy on LumaProposal {
+  LumaProposal reviewed(ProposalStatus status, {required DateTime at}) =>
+      LumaProposal(
+        id: id,
+        spaceId: spaceId,
+        periodStart: periodStart,
+        periodEnd: periodEnd,
+        status: status,
+        reviewedBy: 'u1',
+        reviewedAt: at,
+        createdAt: createdAt,
+        items: items,
+      );
+}
 
 class FakeTasks implements TasksRepository {
   Object? updateError;
@@ -420,17 +491,7 @@ class FakeTasks implements TasksRepository {
     if (setMissingError != null) throw setMissingError!;
     final i = supplies.indexWhere((s) => s.id == supplyId);
     if (i < 0) return;
-    final old = supplies[i];
-    supplies[i] = TaskSupply(
-      id: old.id,
-      taskId: old.taskId,
-      spaceId: old.spaceId,
-      name: old.name,
-      isMissing: isMissing,
-      createdAt: old.createdAt,
-      quantity: old.quantity,
-      unit: old.unit,
-    );
+    supplies[i] = supplies[i].copyWith(isMissing: isMissing);
   }
 }
 
@@ -476,20 +537,7 @@ class FakeShopping implements ShoppingRepository {
     calls.add('qty:$itemId:$quantity');
     final i = items.indexWhere((x) => x.id == itemId);
     if (i < 0) return;
-    final cur = items[i];
-    items[i] = ShoppingItem(
-      id: cur.id,
-      spaceId: cur.spaceId,
-      name: cur.name,
-      status: cur.status,
-      createdAt: cur.createdAt,
-      quantity: quantity,
-      unit: cur.unit,
-      sourceTaskId: cur.sourceTaskId,
-      sourceTaskTitle: cur.sourceTaskTitle,
-      boughtAt: cur.boughtAt,
-      addedBy: cur.addedBy,
-    );
+    items[i] = items[i].copyWith(quantity: quantity);
   }
 
   @override
@@ -497,19 +545,9 @@ class FakeShopping implements ShoppingRepository {
     calls.add('cancel:$itemId');
     final i = items.indexWhere((x) => x.id == itemId);
     if (i < 0) return;
-    final cur = items[i];
-    items[i] = ShoppingItem(
-      id: cur.id,
-      spaceId: cur.spaceId,
-      name: cur.name,
+    items[i] = items[i].copyWith(
       status: ShoppingStatus.cancelled,
-      createdAt: cur.createdAt,
-      quantity: cur.quantity,
-      unit: cur.unit,
-      sourceTaskId: cur.sourceTaskId,
-      sourceTaskTitle: cur.sourceTaskTitle,
-      boughtAt: null,
-      addedBy: cur.addedBy,
+      clearBought: true,
     );
   }
 
@@ -525,17 +563,8 @@ class FakeShopping implements ShoppingRepository {
     if (buyError != null) throw buyError!;
     final i = items.indexWhere((it) => it.id == itemId);
     if (i < 0) return;
-    final old = items[i];
-    items[i] = ShoppingItem(
-      id: old.id,
-      spaceId: old.spaceId,
-      name: old.name,
+    items[i] = items[i].copyWith(
       status: ShoppingStatus.bought,
-      createdAt: old.createdAt,
-      quantity: old.quantity,
-      unit: old.unit,
-      sourceTaskId: old.sourceTaskId,
-      sourceTaskTitle: old.sourceTaskTitle,
       boughtAt: DateTime.utc(2026, 11, 29, 12),
     );
   }
@@ -592,13 +621,7 @@ class FakeExpenseStore implements ExpenseStore {
         currency: 'EUR',
         paidBy: paidBy,
         split: split,
-        spentAt:
-            spentAt ??
-            DateTime(
-              DateTime.now().year,
-              DateTime.now().month,
-              DateTime.now().day,
-            ),
+        spentAt: spentAt ?? DateTime(2026, 11, 29),
         createdBy: paidBy,
         createdAt: DateTime.utc(2026, 11, 29, items.length),
         shoppingItemId: shoppingItemId,
@@ -697,13 +720,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
     members = [
       for (final m in members)
         if (m.userId == userId)
-          SpaceMember(
-            userId: m.userId,
-            role: m.role,
-            displayName: m.displayName,
-            canSeeExpenses: nextExp,
-            canSeeOthersTasks: nextTasks,
-          )
+          m.copyWith(canSeeExpenses: nextExp, canSeeOthersTasks: nextTasks)
         else
           m,
     ];
@@ -718,18 +735,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
     if (rankingError != null) throw rankingError!;
     members = [
       for (final m in members)
-        if (m.userId == 'u1')
-          SpaceMember(
-            userId: m.userId,
-            role: m.role,
-            displayName: m.displayName,
-            relationship: m.relationship,
-            showInRanking: show,
-            canSeeExpenses: m.canSeeExpenses,
-            canSeeOthersTasks: m.canSeeOthersTasks,
-          )
-        else
-          m,
+        if (m.userId == 'u1') m.copyWith(showInRanking: show) else m,
     ];
   }
 
@@ -753,18 +759,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
     if (roleError != null) throw roleError!;
     members = [
       for (final m in members)
-        if (m.userId == userId)
-          SpaceMember(
-            userId: m.userId,
-            role: role,
-            displayName: m.displayName,
-            relationship: m.relationship,
-            showInRanking: m.showInRanking,
-            canSeeExpenses: m.canSeeExpenses,
-            canSeeOthersTasks: m.canSeeOthersTasks,
-          )
-        else
-          m,
+        if (m.userId == userId) m.copyWith(role: role) else m,
     ];
   }
 
@@ -785,22 +780,12 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   }) async {
     transferCalls.add((spaceId: spaceId, newOwnerUserId: newOwnerUserId));
     if (transferError != null) throw transferError!;
-    SpaceMember copy(SpaceMember m, {SpaceRole? role, String? relationship}) =>
-        SpaceMember(
-          userId: m.userId,
-          role: role ?? m.role,
-          displayName: m.displayName,
-          relationship: relationship ?? m.relationship,
-          showInRanking: m.showInRanking,
-          canSeeExpenses: m.canSeeExpenses,
-          canSeeOthersTasks: m.canSeeOthersTasks,
-        );
     members = [
       for (final m in members)
         if (m.userId == newOwnerUserId)
-          copy(m, role: SpaceRole.admin, relationship: 'owner')
+          m.copyWith(role: SpaceRole.admin, relationship: 'owner')
         else if (m.isOwner)
-          copy(m, relationship: 'other')
+          m.copyWith(relationship: 'other')
         else
           m,
     ];
@@ -1074,6 +1059,8 @@ class FakeLumaStore implements LumaStore {
     : proposals = [...?proposals],
       rules = [...?rules];
 
+  /// Hora fixa, para nenhum teste depender do dia em que corre.
+  DateTime now = DateTime(2026, 12, 1, 10);
   List<LumaProposal> proposals;
   List<TaskRule> rules;
   Object? listError;
@@ -1140,7 +1127,7 @@ class FakeLumaStore implements LumaStore {
         periodStart: startDay,
         periodEnd: DateTime(end.year, end.month, end.day),
         status: ProposalStatus.pending,
-        createdAt: DateTime.now(),
+        createdAt: now,
         items: items,
       ),
     ];
@@ -1158,17 +1145,7 @@ class FakeLumaStore implements LumaStore {
     proposals = [
       for (final p in proposals)
         if (p.id == proposalId)
-          LumaProposal(
-            id: p.id,
-            spaceId: p.spaceId,
-            periodStart: p.periodStart,
-            periodEnd: p.periodEnd,
-            status: ProposalStatus.approved,
-            reviewedBy: 'u1',
-            reviewedAt: DateTime.now(),
-            createdAt: p.createdAt,
-            items: p.items,
-          )
+          p.reviewed(ProposalStatus.approved, at: now)
         else
           p,
     ];
@@ -1186,17 +1163,7 @@ class FakeLumaStore implements LumaStore {
     proposals = [
       for (final p in proposals)
         if (p.id == proposalId)
-          LumaProposal(
-            id: p.id,
-            spaceId: p.spaceId,
-            periodStart: p.periodStart,
-            periodEnd: p.periodEnd,
-            status: ProposalStatus.rejected,
-            reviewedBy: 'u1',
-            reviewedAt: DateTime.now(),
-            createdAt: p.createdAt,
-            items: p.items,
-          )
+          p.reviewed(ProposalStatus.rejected, at: now)
         else
           p,
     ];
@@ -1252,7 +1219,7 @@ class FakeLumaStore implements LumaStore {
       rotationIndex: 0,
       active: active,
       conceivedBy: 'u1',
-      createdAt: DateTime.now(),
+      createdAt: now,
       members: [
         for (var i = 0; i < rotationUserIds.length; i++)
           TaskRuleMember(userId: rotationUserIds[i], position: i),
@@ -1411,6 +1378,7 @@ Widget scoped(
   PointsRepository? points,
   AccountRepository? account,
   DateTime Function()? clock,
+  Stream<Uri>? deepLinks,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -1435,6 +1403,7 @@ Widget scoped(
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     if (clock != null) clockProvider.overrideWithValue(clock),
+    if (deepLinks != null) deepLinksProvider.overrideWithValue(deepLinks),
   ],
   child: child,
 );

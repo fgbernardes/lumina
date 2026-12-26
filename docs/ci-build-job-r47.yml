@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**']
   pull_request:
 
 permissions:
@@ -31,7 +31,10 @@ jobs:
       - run: flutter gen-l10n
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
+      # Fuso dos utilizadores: apanha erros na mudança da hora.
       - run: flutter test
+        env:
+          TZ: Europe/Lisbon
 
   build:
     name: Flutter build Web + APK debug
@@ -75,7 +78,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: v3.8.0
+          version: 3.8.0
       - name: config local (sem chaves)
         run: test -f supabase/config.toml || supabase init --with-intellij-settings=false --with-vscode-settings=false
       - name: Postgres local com migrações

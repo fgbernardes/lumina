@@ -21,9 +21,13 @@ import '../../features/spaces/invite_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
+import '../config/auth_redirect.dart';
 
 class AppRoutes {
   const AppRoutes._();
+
+  /// Endereço do site e regresso dos links de email: não tem ecrã próprio.
+  static const root = '/';
   static const start = '/start';
   static const auth = '/auth';
   static const resetPassword = '/reset-password';
@@ -51,7 +55,7 @@ class AppRoutes {
 /// se vier `?from=/invite/...`, senão vai para o arranque.
 /// Rotas removidas da 1.0 (`/onboarding` e `/admin-panel`) redirecionam
 /// para `/auth` (sem sessão) ou `/start` (com sessão).
-/// O deep link `com.culturagratis.lumina://invite/<código>` reescreve-se
+/// O deep link `pt.indole.lumina://invite/<código>` reescreve-se
 /// para `/invite/<código>`.
 String? authRedirect({
   required bool loggedIn,
@@ -68,15 +72,14 @@ String? authRedirect({
     if (currentPath != resolved) return resolved;
     return null;
   }
-  if (AppRoutes.removedV1.contains(location)) {
+  if (location == AppRoutes.root || AppRoutes.removedV1.contains(location)) {
     return loggedIn ? AppRoutes.start : AppRoutes.auth;
   }
   final isPublic = AppRoutes.public.contains(location);
   if (!loggedIn && !isPublic) return AppRoutes.auth;
   if (loggedIn && location == AppRoutes.auth) {
-    final from = uri?.queryParameters['from'];
-    if (from != null && isInviteLocation(from)) return from;
-    return AppRoutes.start;
+    return inviteRouteFromLocation(uri?.queryParameters['from']) ??
+        AppRoutes.start;
   }
   return null;
 }
@@ -89,6 +92,8 @@ GoRouter buildRouter({
 }) => GoRouter(
   initialLocation: initial ?? AppRoutes.start,
   refreshListenable: refreshListenable,
+  // Um endereço que não existe volta ao arranque.
+  onException: (_, _, router) => router.go(AppRoutes.start),
   redirect: (_, state) => authRedirect(
     loggedIn: isLoggedIn(),
     location: state.matchedLocation,
@@ -160,13 +165,25 @@ class StreamListenable extends ChangeNotifier {
   }
 }
 
+/// Ligações com que o telemóvel abre a app. Vazio por omissão (Web e testes):
+/// o `main` troca-o pelas ligações reais.
+final deepLinksProvider = Provider<Stream<Uri>>((_) => const Stream.empty());
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
   final refresh = StreamListenable(auth.authChanges());
   ref.onDispose(refresh.dispose);
-  return buildRouter(
+  final router = buildRouter(
     isLoggedIn: () => auth.isSignedIn,
     isPasswordRecovery: () => auth.isPasswordRecovery,
     refreshListenable: refresh,
   );
+  // O Supabase só trata das ligações de entrada (`login-callback`). As de
+  // convite têm de ser levadas daqui ao ecrã do convite.
+  final links = ref.watch(deepLinksProvider).listen((uri) {
+    final invite = uri.scheme == kAppId ? inviteRouteFromUri(uri) : null;
+    if (invite != null) router.go(invite);
+  }, onError: (_) {});
+  ref.onDispose(links.cancel);
+  return router;
 });

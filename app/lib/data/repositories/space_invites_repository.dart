@@ -32,6 +32,7 @@ class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
         .select(_columns)
         .eq('space_id', spaceId)
         .isFilter('accepted_at', null)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
         .order('expires_at', ascending: false);
     return sortInvites([for (final row in rows) inviteFromRow(row)]);
   }
@@ -115,7 +116,7 @@ String inviteShareLink(String token, {String baseUrl = kWebBaseUrl}) =>
     inviteHttpLink(token, baseUrl: baseUrl) ??
     '$kAppId://invite/${Uri.encodeComponent(token)}';
 
-/// Converte `com.culturagratis.lumina://invite/codigo` (ou o path
+/// Converte `pt.indole.lumina://invite/codigo` (ou o path
 /// interno `/invite/<código>`) na rota da app. Devolve null se não for convite.
 String? inviteRouteFromUri(Uri uri) {
   if (uri.host == 'invite') {
@@ -131,9 +132,11 @@ String? inviteRouteFromUri(Uri uri) {
   return null;
 }
 
-bool isInviteLocation(String location) {
-  final path = Uri.tryParse(location)?.path ?? location;
-  return path == '/invite' || path.startsWith('/invite/');
+/// Rota do convite em [location] (o `?from=` da entrada), ou null se não for
+/// um convite com código.
+String? inviteRouteFromLocation(String? location) {
+  final uri = location == null ? null : Uri.tryParse(location);
+  return uri == null ? null : inviteRouteFromUri(uri);
 }
 
 /// Extrai só o código de convite quando a pessoa cola a ligação inteira

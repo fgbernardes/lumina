@@ -110,7 +110,7 @@ Reordenada a 14/12/2026 pela ordem que o Filipe confirmou no chat, a partir das 
 ### 12. R-03, R-47, R-33, R-26
 
 - [x] **R-03** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; clockProvider, hora exata S13 e 0028 por aplicar em dev)** · `feat/clock-injection` · Relógio injetável. Um `clockProvider` (função que devolve a hora) usado onde a lista de tarefas, o detalhe e o painel decidem «atrasada» ou «a vencer». Aceitação: nenhum teste de ecrã depende da data real; um teste fixa a hora e confirma «Atrasada» e «Até …». Junta o S13 da auditoria semanal de 13/12 (baixo, lido): a lista marca «Atrasada» por dia, o painel e o bónus usam a hora exata; comparar com a hora exata na app, e na Luma usar `(d + time '20:00') at time zone 'Europe/Lisbon'`. Teste: tarefa de hoje às 20h com o relógio às 21h dá «Atrasada».
-- [ ] **R-47** · `feat/wave3-quality-release-readiness` (proposta pronta em `docs/ci-build-job-r47.yml`; pendente de aplicação em `.github/workflows/ci.yml` pelo Filipe por falta de scope `workflow`) · CI que compila o web (`flutter build web --release`) e o APK de debug a cada push. Aceitação: job novo no workflow verde; sem publicar artefactos nem deploy. Junta o S19 da auditoria semanal de 13/12 (baixo): o `ci.yml` usa `supabase/setup-cli` com `version: latest`; fixar a versão e atualizá-la à mão.
+- [x] **R-47** · `feat/wave3-quality-release-readiness` · feito a 26/12/2026 (PR #41; a CLI do Supabase ficou fixa no PR #31) · CI que compila o web (`flutter build web --release`) e o APK de debug a cada push. Aceitação: job novo no workflow verde; sem publicar artefactos nem deploy. Junta o S19 da auditoria semanal de 13/12 (baixo): o `ci.yml` usa `supabase/setup-cli` com `version: latest`; fixar a versão e atualizá-la à mão.
 - [x] **R-33** · **Implementado em PR #20 empilhado (`feat/wave2a-core-crud`, fundido em `main` a 24/12/2026; erros globais, mapa pt-PT, M4, S12, S15 e S16)** · `feat/error-handling` · Erros não tratados e erros de rede. `FlutterError.onError` e `runZonedGuarded` mostram um ecrã de erro amigável com «Tentar outra vez»; um mapa de erros (rede, RLS, RPC) para mensagens em pt-PT, sem texto técnico. Sem serviços externos de relatório. Aceitação: teste que força uma exceção num ecrã; nenhum ecrã mostra `toString()` de uma exceção. Junta o M4: os updates de tarefas, compras e visibilidade de membros pedem `.select('id')` e tratam zero linhas como erro. Junta achados baixos da app da auditoria semanal de 13/12 (lidos): S12, duas mudanças rápidas pisam-se no detalhe da tarefa e nos membros (mandar só a coluna que mudou e bloquear enquanto grava); S15, espaço de outra conta depois de uma sessão expirada (`restore` em `providers.dart` põe `state = null` quando não há espaço gravado); S16, regra da Luma gravada em dois passos (gravar tudo numa transação, ou passar a modo editar depois de criada).
 - [ ] **R-26** · `feat/password-reset` · Recuperar a palavra-passe. Aceitação: «Esqueci-me» pede o email e chama `resetPasswordForEmail`; o link volta pela mesma ligação `login-callback` que já está nos redirects; ecrã para definir a palavra-passe nova; erros em pt-PT; testes com o repositório falso. (implementado em `feat/wave2b-members-account-flows`, PR #21, fundido em `main` a 24/12/2026)
 
@@ -220,8 +220,8 @@ Fontes lidas: «[CLAUDE] Lumina_DECISOES_Filipe_2026-12-13_v2.md» (Caixa de Tro
 1. **Visibilidade do saldo.** Quem vê os saldos dos outros no painel do espaço: todos, só quem tem `can_see_expenses`, ou só admins. Hoje os admins veem sempre e cada pessoa vê o seu (`my_balance`). Também o indicador de equilíbrio (ideia 2) depende disto.
 2. **Onboarding.** O `/onboarding` continua a ser «Em construção». Falta saber o que mostrar (passos, texto), a quem e quando (só no primeiro arranque?).
 3. **Painel web de administração.** O `/admin-panel` é um placeholder (RNF-11). Decidir se há um mínimo útil (que ações) ou se fica fora da versão final.
-4. **Cor `#00BFA6`.** Usada como cor do tema e do manifest web. Confirmar como cor da marca ou dar a paleta final; afeta o ícone, a splash e o tema.
-5. **Keystore.** Os APK de teste são assinados com a chave de debug, que serve para instalar mas não para publicar nem para atualizações seguras. Decidir quando gerar um keystore próprio e onde o guardar (fora do repo, nunca no Drive).
+4. **Cor `#00BFA6`: ultrapassada.** O tema segue a paleta de `LuminaTokens`, em que `#00BFA6` é o turquesa e `#00796B` o verde profundo. O manifest web usa `#00796B` (tema) e `#F7F5EF` (fundo).
+5. **Keystore.** Decidido a 26/12/2026: a chave definitiva fica no ambiente `android-release` do GitHub, com cópia do Filipe (`docs/RELEASE.md`). Texto anterior: os APK de teste são assinados com a chave de debug, que serve para instalar mas não para publicar nem para atualizações seguras. Decidir quando gerar um keystore próprio e onde o guardar (fora do repo, nunca no Drive).
 6. **Alojamento da web e domínio.** Onde publicar o web de graça (por exemplo GitHub Pages, Cloudflare Pages ou Vercel) e se usa um subdomínio de culturagratis.com. Sem isto não há links http de convite verificados nem App Links. Deploys continuam proibidos até ele decidir.
 7. **Loja Android.** A Google Play cobra uma taxa única de registo, o que contraria o orçamento zero. Decidir entre Play, distribuição direta do APK ou só web. iOS fica de fora.
 8. ~~**Apagar a conta e retenção.**~~ Decidida a 13/12: apaga o pessoal e deixa as despesas e os acertos com «membro removido» (ver «Decisões registadas»). O prazo de retenção do texto de privacidade fica para o R-55.
@@ -277,7 +277,7 @@ Mapa dos achados da auditoria semanal de 13/12/2026 (S1 a S21), atualizado a 14/
 | S16 regra da Luma gravada em dois passos | baixa | R-33 |
 | S17 aplicar modelo de planta tira a zona às tarefas | baixa | R-21 |
 | S18 toques duplos na planta | baixa | R-21 |
-| S19 CI com a versão do Supabase CLI por fixar | baixa | R-47 |
+| S19 CI com a versão do Supabase CLI por fixar | baixa | R-47, fechado no PR #31 |
 | S20 editar zona mostra a chave | cosmético | R-21 |
 | S21 ramo `feat/shopping` órfão | cosmético | decisão 22: apagado a 14/12/2026, com cópia de segurança |
 
@@ -356,3 +356,45 @@ Reproduzida pelo Claude sobre o `main` `949d75c`, num Postgres local e com teste
 | GB-08: apagar uma zona sem permissão parecia ter resultado | baixa | fechado na app |
 | GB-09: o título da despesa ia com espaços nas pontas | baixa | fechado na app |
 | Extra: na semana da mudança para a hora de inverno, o período proposto pela Luma tinha 6 dias em vez de 7 | baixa | fechado na app |
+
+## Revisão do Gemini de 25/12/2026, Parte C (app Flutter)
+
+Confirmada pelo Claude sobre o `main` `0a3ec32`, com testes Flutter em `app/test/gemini_parte_c_test.dart`. A gravidade é a do Claude. Correções na app (`fix/gemini-parte-c`); o GC-10 na `0036` (`fix/gc10-nome-espaco`).
+
+| Achado | Gravidade | Estado |
+| :---- | :---- | :---- |
+| GC-01: com sessão aberta, um link de email já usado ou um endereço que não existe davam «Page Not Found» | média | fechado na app; abrir o site e entrar com o Google já funcionavam |
+| GC-02: quem se registava a partir de um convite perdia-o ao confirmar o email (Web); uma falha de rede no arranque escondia o botão do Google até recarregar | média | fechado na app; perder o erro do regresso do Google não se confirma |
+| GC-03: sair do ecrã a meio de uma gravação deixava as listas por atualizar | média | fechado na app |
+| GC-04: convites caducados continuavam na lista de pendentes | média | fechado na app |
+| GC-05: zona apagada ou pessoa que já saiu nos formulários de tarefas e regras | baixa | fechado na app |
+| GC-06: conta, membros, planta, pontos e privacidade sem botão de voltar depois de recarregar a página | média | fechado na app |
+| GC-07: ecrãs com dados antigos depois de aprovar uma proposta, atualizar as despesas ou terminar a sessão | média | fechado na app |
+| GC-08: toques duplos na entrada e ao sair do espaço; sem rede, a app dizia que a sessão tinha expirado | média | fechado na app |
+| GC-09: o total de pontos podia ser a soma dos últimos 50 eventos | baixa | fechado na app |
+| GC-10: um admin que não é dono conseguia mudar o nome do espaço pela API | baixa | fechado na `0036`, aplicada no Lumina prod a 26/12/2026 |
+
+## Revisão do Gemini de 26/12/2026, Parte D (configuração, testes e documentação)
+
+Confirmada pelo Claude no código. Nenhum ponto dava acesso a dados nem os alterava. Fecha a revisão do Gemini.
+
+| Achado | Estado |
+| :---- | :---- |
+| GD-01 a GD-04: ligações `https` no Android, teste da Luma dependente do dia, CI sem ramos `fix/**` nem build, regras da Web para `/privacidade`, `404.html` e cabeçalhos | fechados no PR #41, publicados na Web a 26/12/2026 |
+| GD-05: cópias automáticas do Android, nome interno e assinatura do APK | fechado nos PRs #41, #42 e #43; o APK assinado está por testar num telemóvel |
+| GD-06: a `0013` não fechava o teste, a `0033` aceitava qualquer erro num convite com email, e a `0026` não testava UPDATE de não membros e ex-membros | fechado em `fix/gemini-parte-d-lote2`; as regras da base de dados estavam certas |
+| GD-07: os testes de acessibilidade e de textos deixavam passar casos | fechado em `fix/gemini-parte-d-lote2`; revelou os dois erros abaixo |
+| GD-08: os dados falsos dos testes perdiam campos e dependiam do dia | fechado em `fix/gemini-parte-d-lote2` |
+| GD-09: documentação atrasada | fechado em `fix/gemini-parte-d-lote2` |
+| GD-10: cor do fundo escuro no arranque da Web e memória pedida pelo Gradle | fechado em `fix/gemini-parte-d-lote2` |
+| Extra (baixa): 18 textos fora do ARB no painel, tarefas, compras e despesas; com uma só tarefa aberta, o painel dizia «1 abertas» | fechado em `fix/gemini-parte-d-lote2` |
+| Extra (baixa): o email da conta e o código do convite eram lidos como campos de texto pelos leitores de ecrã, com uma área de toque de 24 dp | fechado em `fix/gemini-parte-d-lote2` |
+
+## Revisão do Claude de 25/12/2026: pontos em aberto
+
+| Achado | Gravidade | Estado |
+| :---- | :---- | :---- |
+| K1: sem acesso aos saldos, o diálogo de acertar contas pode sugerir a pessoa errada quando um ex-membro ainda deve | média | à espera de decisão do Filipe |
+| K2: pela API ainda é possível mexer nos materiais de uma tarefa já confirmada | baixa | à espera de decisão do Filipe |
+| K3: apagar uma zona na planta não pede confirmação | baixa | por fazer |
+| W6, W8, W9, W10, W12, N2 e parte da N3, com a numeração do relatório de 25/12/2026 | baixa, por reconfirmar | por mapear para itens da fila |

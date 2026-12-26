@@ -1,9 +1,9 @@
 -- 0033: Parte A da revisão do Gemini de 25/12/2026 (GA-01 a GA-08).
--- 22 das 25 asserções falhavam antes da 0033.
+-- 22 das 25 asserções iniciais falhavam antes da 0033; as 3 dos convites com o email certo vieram com o GD-06.
 -- Os savepoints desfazem a contagem do pgTAP, por isso não há finish().
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(28);
 
 create function pg_temp.sou(p text) returns void language plpgsql as $$
 begin
@@ -141,7 +141,20 @@ select pg_temp.sou('a1');
 insert into space_invites (space_id,token,email,role,invited_by) values
  ('00000000-0000-0000-0000-00000033000a','tok-maria-330500000000','maria@exemplo.pt','admin','00000000-0000-0000-0000-0000000033a1');
 select pg_temp.sou('c1');
-select throws_ok($$select accept_invite((select 'tok-maria-330500000000'))$$,null,null,'GA-05: um convite com email só serve a esse email');
+select throws_ok($$select accept_invite('tok-maria-330500000000')$$,'P0001','Convite inválido ou expirado','GA-05: um convite com email só serve a esse email');
+reset role;
+select is((select accepted_at from space_invites where token='tok-maria-330500000000'),null::timestamptz,'GA-05: a recusa não gasta o convite');
+rollback to s;
+-- O mesmo convite serve a quem tem esse email, sem ligar a maiúsculas nem a espaços nas pontas.
+savepoint s;
+update auth.users set email='Maria@Exemplo.pt' where id='00000000-0000-0000-0000-0000000033c1';
+select pg_temp.sou('a1');
+insert into space_invites (space_id,token,email,role,invited_by) values
+ ('00000000-0000-0000-0000-00000033000a','tok-maria-330500000000',' maria@exemplo.PT ','admin','00000000-0000-0000-0000-0000000033a1');
+select pg_temp.sou('c1');
+select is(accept_invite('tok-maria-330500000000'),'00000000-0000-0000-0000-00000033000a'::uuid,'GA-05: o convite com email serve à pessoa certa');
+reset role;
+select is((select role::text from space_members where space_id='00000000-0000-0000-0000-00000033000a' and user_id='00000000-0000-0000-0000-0000000033c1'),'admin','GA-05: a pessoa certa entra com o papel do convite');
 rollback to s;
 savepoint s;
 select pg_temp.sou('a1');

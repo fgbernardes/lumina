@@ -8,9 +8,11 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../data/repositories/points_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/points_event.dart';
+import '../../shared/widgets/lumina_back_button.dart';
 
 String pointsReasonLabel(AppLocalizations t, PointsReason reason) =>
     switch (reason) {
@@ -31,7 +33,10 @@ class PointsScreen extends ConsumerWidget {
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.pointsTitle)),
+        appBar: AppBar(
+          leading: const LuminaBackButton(),
+          title: Text(t.pointsTitle),
+        ),
         body: Padding(
           padding: const EdgeInsets.all(LuminaSpacing.lg),
           child: LuminaEmptyState(
@@ -46,7 +51,10 @@ class PointsScreen extends ConsumerWidget {
     final events = ref.watch(myPointsEventsProvider(spaceId));
     final dash = ref.watch(myDashboardProvider(spaceId));
     return Scaffold(
-      appBar: AppBar(title: Text(t.pointsTitle)),
+      appBar: AppBar(
+        leading: const LuminaBackButton(),
+        title: Text(t.pointsTitle),
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(myPointsEventsProvider(spaceId));
@@ -72,7 +80,13 @@ class PointsScreen extends ConsumerWidget {
               0,
               (acc, e) => acc + e.points,
             );
-            final total = dash.value?.points ?? computedTotal;
+            // A lista só traz os eventos mais recentes: cheia, a soma dela não
+            // é o total e espera-se pelo painel.
+            final total =
+                dash.value?.points ??
+                (items.length < PointsRepository.defaultListLimit
+                    ? computedTotal
+                    : null);
             return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -85,7 +99,7 @@ class PointsScreen extends ConsumerWidget {
                       tileKey: const Key('points-total'),
                       icon: Icons.star_rounded,
                       label: t.pointsTotal,
-                      value: '$total',
+                      value: total == null ? '–' : '$total',
                       tone: LuminaBadgeTone.warning,
                     ),
                   );

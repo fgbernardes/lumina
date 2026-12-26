@@ -8,7 +8,11 @@
     // Fallback SPA para alojamentos estáticos sem regras de reescrita (ex.: GitHub Pages).
     (function () {
       var target = window.location.pathname + window.location.search + window.location.hash;
-      sessionStorage.setItem('lumina_spa_redirect', target);
+      try {
+        sessionStorage.setItem('lumina_spa_redirect', target);
+      } catch (e) {
+        // Armazenamento bloqueado: abre a app na mesma, sem repor o caminho.
+      }
       window.location.replace('/');
     })();
   </script>

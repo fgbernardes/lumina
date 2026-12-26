@@ -63,16 +63,19 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
     final rule = widget.rule;
     _editingRuleId = rule?.id;
     final me = ref.read(authRepositoryProvider).userId;
+    // Uma regra antiga pode ter pessoas que já saíram do espaço.
+    final memberIds = {for (final m in widget.members) m.userId};
+    final fixedUserId = rule?.fixedUserId ?? me;
     _title = TextEditingController(text: rule?.title ?? '');
     _points = TextEditingController(text: '${rule?.points ?? 10}');
     _recurrence = rule?.recurrence ?? Recurrence.weekly;
     _mode = rule?.mode ?? AssignmentMode.rotation;
     _weekday = rule?.weekday ?? 1;
     _zoneId = rule?.zoneId;
-    _fixedUserId = rule?.fixedUserId ?? me;
+    _fixedUserId = memberIds.contains(fixedUserId) ? fixedUserId : null;
     _rotation = [
       for (final m in rule?.membersInOrder ?? const <TaskRuleMember>[])
-        m.userId,
+        if (memberIds.contains(m.userId)) m.userId,
     ];
     _active = rule?.active ?? true;
   }
@@ -87,6 +90,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
   int? get _pointsValue => int.tryParse(_points.text.trim());
 
   Future<void> _save() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final points = _pointsValue ?? -1;
     final issue = taskRuleIssue(
@@ -107,8 +111,13 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
       _issue = null;
       _busy = true;
     });
+    // Uma zona entretanto apagada não se volta a gravar.
+    final zones = container.read(zonesForSpaceProvider(widget.spaceId)).value;
+    final zoneId = zones == null || zones.any((z) => z.id == _zoneId)
+        ? _zoneId
+        : null;
     try {
-      final store = ref.read(lumaStoreProvider);
+      final store = container.read(lumaStoreProvider);
       if (_editingRuleId == null) {
         await store.createRule(
           spaceId: widget.spaceId,
@@ -117,7 +126,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
           recurrence: _recurrence,
           mode: _mode,
           weekday: _weekday,
-          zoneId: _zoneId,
+          zoneId: zoneId,
           fixedUserId: _fixedUserId,
           rotationUserIds: _rotation,
           active: _active,
@@ -130,13 +139,13 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
           recurrence: _recurrence,
           mode: _mode,
           weekday: _weekday,
-          zoneId: _zoneId,
+          zoneId: zoneId,
           fixedUserId: _fixedUserId,
           rotationUserIds: _rotation,
           active: _active,
         );
       }
-      ref.invalidate(lumaRulesForSpaceProvider(widget.spaceId));
+      container.invalidate(lumaRulesForSpaceProvider(widget.spaceId));
       if (!mounted) return;
       Navigator.pop(context);
     } catch (e) {
@@ -306,7 +315,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
                     key: const Key('luma-rule-zone'),
                     // O valor tem de mudar depois de escolher a zona.
                     // ignore: deprecated_member_use
-                    value: _zoneId,
+                    value: zones.any((z) => z.id == _zoneId) ? _zoneId : null,
                     decoration: InputDecoration(labelText: t.tasksZone),
                     items: [
                       DropdownMenuItem<String?>(

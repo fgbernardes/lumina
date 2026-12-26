@@ -6,59 +6,43 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 
+import 'source_scan.dart';
+
 void main() {
   group('R-39: auditoria i18n completa (pt-PT)', () {
     test('nenhum texto visível hardcoded fora do ARB em lib/', () {
-      final libDir = Directory('lib');
-      expect(libDir.existsSync(), isTrue);
-
-      // Nomes próprios de marca permitidos como literais.
-      const allowedBrandLiterals = {'Lumina', 'Luma'};
-
-      final singleLinePatterns = [
-        RegExp(r'''Text\(\s*['"]([^'"\n]*[A-Za-zÀ-ÿ]{2,}[^'"\n]*)['"]'''),
-        RegExp(
-          r'''(?:tooltip|hintText|labelText|helperText|errorText|semanticLabel)\s*:\s*['"]([^'"\n]*[A-Za-zÀ-ÿ]{2,}[^'"\n]*)['"]''',
-        ),
-      ];
-      final multilineTextPattern = RegExp(
-        r'''Text\(\s*\n\s*['"]([^'"\n]*[A-Za-zÀ-ÿ]{2,}[^'"\n]*)['"]''',
-      );
+      const brands = {'Lumina', 'Luma'};
+      // Textos que não passam pelo ARB de propósito, ficheiro a ficheiro.
+      const allowed = <String, Set<String>>{
+        // Só aparecem se as traduções não tiverem chegado a carregar.
+        'lib/core/errors/error_screen.dart': {
+          'Algo correu mal',
+          'Ocorreu um erro inesperado. Tenta outra vez.',
+          'Tentar outra vez',
+        },
+        // Valor que a base de dados grava em `reason`, traduzido a seguir.
+        'lib/core/i18n/formatters.dart': {'rotação'},
+        // Nomes das fontes.
+        'lib/core/theme/lumina_tokens.dart': {'Nunito', 'Inter'},
+        // Pedaços de erros do servidor, só para os reconhecer.
+        'lib/features/members/members_screen.dart': {
+          'pelo menos um admin',
+          'último admin',
+        },
+      };
 
       final violations = <String>[];
-
-      for (final entity in libDir.listSync(recursive: true)) {
-        if (entity is! File || !entity.path.endsWith('.dart')) continue;
-        final normPath = entity.path.replaceAll('\\', '/');
-        if (normPath.contains('lib/core/i18n/gen/')) continue;
-
-        final content = entity.readAsStringSync();
-        final lines = content.split('\n');
-
-        for (var i = 0; i < lines.length; i++) {
-          final line = lines[i];
-          final trimmed = line.trim();
-          if (trimmed.startsWith('//') || trimmed.startsWith('///')) continue;
-
-          for (final pattern in singleLinePatterns) {
-            for (final match in pattern.allMatches(line)) {
-              final value = match.group(1)!;
-              if (allowedBrandLiterals.contains(value)) continue;
-              if (value.contains(r'$') ||
-                  value.startsWith('http') ||
-                  value.startsWith('/')) {
-                continue;
-              }
-              violations.add('$normPath:${i + 1}: ${match.group(0)}');
-            }
-          }
+      for (final (:path, :source) in libSources()) {
+        // `data/` só tem consultas e exceções internas, e o friendly_error
+        // compara mensagens do servidor: nenhum deles escreve no ecrã.
+        if (path.startsWith('lib/data/') ||
+            path == 'lib/core/errors/friendly_error.dart') {
+          continue;
         }
-
-        for (final match in multilineTextPattern.allMatches(content)) {
-          final value = match.group(1)!;
-          if (allowedBrandLiterals.contains(value)) continue;
-          if (value.contains(r'$')) continue;
-          violations.add('$normPath (multiline): ${match.group(0)!.trim()}');
+        for (final l in readableLiterals(source)) {
+          if (brands.contains(l.text)) continue;
+          if (allowed[path]?.contains(l.text) ?? false) continue;
+          violations.add('$path:${l.line}: ${l.text}');
         }
       }
 
@@ -68,6 +52,21 @@ void main() {
         reason:
             'Encontradas strings visíveis fora do ARB:\n${violations.join('\n')}',
       );
+    });
+
+    test('a auditoria apanha interpolações, escolhas e várias linhas', () {
+      List<String> found(String code) => [
+        for (final l in readableLiterals(code)) l.text,
+      ];
+      expect(found(r"label: '${a['x']} em atraso',"), ['em atraso']);
+      expect(found(r"label: ok ? 'Comprado' : 'Falta',"), [
+        'Comprado',
+        'Falta',
+      ]);
+      expect(found("message:\n    'Confirma a compra.',"), [
+        'Confirma a compra.',
+      ]);
+      expect(found("// 'Texto num comentário'\nKey('task-create')"), isEmpty);
     });
 
     test('ARB pt-PT não tem travessões nem termos pt-BR', () {

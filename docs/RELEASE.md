@@ -17,7 +17,7 @@ Nunca coloques chaves reais em código, ficheiros `.env` comitados nem no GitHub
 
 - `SUPABASE_URL`: endereço HTTPS do projeto Supabase (ex.: `https://<ref>.supabase.co`)
 - `SUPABASE_ANON_KEY`: chave pública `anon` do projeto Supabase
-- `WEB_BASE_URL` (opcional, R-48): URL base HTTPS onde a versão Web está alojada (ex.: `https://lumina.indole.pt`). Quando definido, o ecrã de convite mostra e copia também a ligação `https://<host>/invite/<código>`. Sem esta variável, usa o esquema da app `com.culturagratis.lumina://invite/<código>`. Só aceita `https://` ou `http://localhost` / `http://127.0.0.1`.
+- `WEB_BASE_URL` (opcional, R-48): URL base HTTPS onde a versão Web está alojada (ex.: `https://lumina.indole.pt`). Quando definido, o ecrã de convite mostra e copia também a ligação `https://<host>/invite/<código>`. Sem esta variável, usa o esquema da app `pt.indole.lumina://invite/<código>`. Só aceita `https://` ou `http://localhost` / `http://127.0.0.1`.
 
 ## 4. Compilar para Android (APK)
 Dentro da pasta `app/`:
@@ -46,8 +46,23 @@ O ficheiro final fica em `app/build/app/outputs/flutter-apk/app-release.apk`.
 - SHA-256: `e8de0ac0cca52cadb3927085bfdbcd1e327516587d3fb8b4422cb279ad06ac48`
 
 ### Assinatura: debug vs keystore definitiva (ADR-027)
-- Atualmente o `buildType release` em `app/android/app/build.gradle.kts` usa `signingConfigs.getByName("debug")` para permitir testes locais imediatos.
-- Quando avançares para assinatura definitiva, gera a keystore **localmente** no teu computador (fora do Git e fora do Google Drive) e referencia-a via `android/key.properties` (ignorado no `.gitignore`).
+- Sem `app/android/key.properties`, o `buildType release` usa a chave de debug. Serve só para testes: um APK assim não deve ser distribuído.
+- Com `app/android/key.properties`, usa a keystore definitiva. O ficheiro tem `storeFile` (caminho absoluto ou relativo a `app/android/`), `storePassword`, `keyAlias` e `keyPassword`. Se faltar algum, o build para com erro.
+- A keystore é gerada **localmente** (fora do Git e fora do Google Drive). `key.properties`, `*.jks` e `*.keystore` estão no `app/android/.gitignore`. Perder a keystore ou a palavra-passe obriga toda a gente a desinstalar a app para receber versões novas.
+- Para confirmar quem assinou um APK: `apksigner verify --print-certs app-release.apk`.
+
+### APK definitivo pelo GitHub
+- Decisão do Filipe de 26/12/2026: a chave fica no GitHub, com uma cópia dele. Substitui a parte do ADR-027 que a deixava só no computador.
+- O workflow `APK Android assinado` (`.github/workflows/android-release.yml`) corre à mão em Actions, só a partir do `main`, e só arranca depois de o Filipe aprovar no ambiente `android-release`.
+- Segredos desse ambiente, postos pelo Filipe: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` e `SUPABASE_ANON_KEY` (a chave pública). O alias da keystore é `lumina`.
+- O primeiro passo do workflow recusa qualquer chave do Supabase que não seja a `publishable`, ou a `anon` antiga deste projeto, sem mostrar o valor.
+- O `versionCode` é o número da execução do workflow, por isso sobe sempre. O APK fica 30 dias nos artefactos da execução. O repositório é público: quem tiver conta no GitHub pode descarregá-lo.
+
+### Mudança do identificador para `pt.indole.lumina` (26/12/2026)
+1. No Supabase (Authentication > URL Configuration), acrescentar `pt.indole.lumina://login-callback` aos Redirect URLs, sem tirar o antigo.
+2. Só depois distribuir o APK novo. Sem o passo 1, a entrada com o Google e os emails não voltam à app Android. A Web não é afetada.
+3. O Android trata a app nova como outra app: desinstalar a antiga e entrar de novo.
+4. Depois de testar a entrada no APK novo, tirar `com.culturagratis.lumina://login-callback`.
 
 ## 5. Compilar para Web (SPA)
 Dentro da pasta `app/`:
@@ -63,7 +78,9 @@ flutter build web --release --base-href / \
 
 - **URLs limpos (R-46):** a app ativa `usePathUrlStrategy()` na Web, sem `#` nos endereços (ex.: `/auth`, `/invite/<código>`).
 - **`--base-href`:** usa `/` na raiz do domínio ou `/subpasta/` se alojares num subcaminho.
-- **Fallback SPA (ADR-025, alojamento gratuito):** a pasta `app/web/` já inclui `_redirects` (`/* /index.html 200`, pronto para Cloudflare Pages / Netlify) e `404.html` (fallback para GitHub Pages). Ambos são copiados automaticamente para `app/build/web/`.
+- **Fallback SPA (ADR-025, alojamento gratuito):** a pasta `app/web/` já inclui `_redirects`, `_headers` e `404.html` (fallback para GitHub Pages), copiados automaticamente para `app/build/web/`. No `_redirects`, as linhas de `/privacidade` vêm antes de `/* /index.html 200`, que serve o Netlify e o Cloudflare Pages.
+- **Alojamento atual (Cloudflare Workers):** a regra `/* /index.html 200` é ignorada; quem abre as ligações diretas, como `/invite/<código>`, é o modo SPA do Worker. Cada carregamento do ZIP pelo painel desliga esse modo, que tem de ser reposto a seguir.
+- **`404.html` e subcaminhos:** o `404.html` volta sempre a `/`. Num subcaminho (`--base-href /subpasta/`) é preciso trocar esse endereço à mão antes de publicar.
 
 ## 6. Verificação local antes de lançar
 ```bash
