@@ -44,10 +44,12 @@ select throws_ok(
   $$update public.spaces set id = '00000000-0000-0000-0000-000000003299'
      where id = '00000000-0000-0000-0000-000000003201'$$,
   '42501', null, 'Admin convidado não muda spaces.id');
+-- Desde a 0036 só o owner renomeia.
+select pg_temp.login('00000000-0000-0000-0000-0000000032a1');
 select lives_ok(
   $$update public.spaces set name = 'Casa 32 renomeada'
      where id = '00000000-0000-0000-0000-000000003201'$$,
-  'Admin continua a renomear o espaço');
+  'O owner continua a renomear o espaço');
 reset role;
 select is(
   (select name || '|' || created_by::text || '|' || kind::text from public.spaces
