@@ -41,6 +41,22 @@
   "authErrUnknown": "Não deu para entrar. Tenta outra vez.",
   "authErrSignUpFailed": "Não deu para criar a conta. Tenta outra vez.",
   "authErrEmailNotSent": "Não conseguimos enviar-te o email. O problema é do nosso lado, tenta mais tarde.",
+  "authErrTooManyRequests": "Houve demasiados pedidos em pouco tempo. Espera um pouco e tenta outra vez.",
+  "authResendConfirmation": "Reenviar email de confirmação",
+  "authResendSending": "A reenviar o email",
+  "authResendWait": "Reenviar daqui a {seconds} s",
+  "@authResendWait": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
+  "authResendSent": "Se a conta de {email} ainda estiver por confirmar, enviámos outro email. Vê também a pasta de spam.",
+  "@authResendSent": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "authResendError": "Não deu para reenviar o email. Verifica a ligação à internet e tenta outra vez.",
   "authSocialOr": "ou",
   "authContinueGoogle": "Continuar com o Google",
   "authContinueSpotify": "Continuar com o Spotify",
@@ -457,6 +473,18 @@
   "accountSaveError": "Não deu para guardar o nome. Tenta outra vez.",
   "accountLoadError": "Não deu para carregar a tua conta.",
   "accountPrivacy": "Os teus dados e privacidade",
+  "accountDelete": "Eliminar conta",
+  "accountDeleteTitle": "Eliminar a tua conta?",
+  "accountDeleteIrreversible": "Esta ação é irreversível: não há forma de recuperar a conta.",
+  "accountDeleteRemoved": "O teu acesso, o perfil, os pontos e a ligação aos espaços são apagados.",
+  "accountDeleteKept": "As tuas contribuições nas despesas e nos acertos partilhados ficam, com o nome «Membro removido».",
+  "accountDeleteSpaces": "Os espaços onde só estás tu são apagados. Se fores dono de um espaço com mais pessoas, a posse passa para outro membro.",
+  "accountDeleteConfirm": "Eliminar definitivamente",
+  "accountDeleteBusy": "A eliminar a conta",
+  "accountDeleted": "A tua conta foi eliminada.",
+  "accountDeletedSignOutError": "A conta foi eliminada, mas não deu para terminar a sessão. Toca em «Terminar sessão».",
+  "accountDeleteError": "Não deu para eliminar a conta. Tenta outra vez e, se continuar, escreve para lumina@indole.pt.",
+  "accountDeleteRefused": "O servidor recusou eliminar a conta. Escreve para lumina@indole.pt e tratamos disso.",
   "accountSignOut": "Terminar sessão",
   "expenseCreateFromItem": "Registar despesa",
   "expenseCreatedFromOrigin": "Despesa registada.",

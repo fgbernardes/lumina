@@ -9,6 +9,13 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `claude/r25-r54-account-delete-and-resend` (eliminar conta e reenviar a confirmação)
+- Branch a partir do `main` (`373b719`) a 26/12/2026. Sem migrações.
+- **R-25, eliminar a conta:** «Eliminar conta» em «A minha conta» chama a RPC `delete_my_account` (0020), depois de um diálogo que explica o que se apaga e o que fica como «Membro removido». A seguir termina a sessão e volta à entrada. Se a base de dados recusar, a mensagem indica o contacto lumina@indole.pt.
+- **R-54, reenviar o email:** o botão aparece na entrada depois do registo e quando o email está por confirmar. Espera 60 segundos entre pedidos, o mesmo mínimo que o Supabase usa por omissão. Os limites de pedidos do servidor passam a ter mensagem própria. A configuração da autenticação do R-54 continua por fazer com o Filipe.
+- **Por decidir:** a página `/privacidade` ainda diz que a conta só se apaga por email. O texto foi aprovado pelo Filipe, por isso não foi mudado aqui.
+- **Testes:** `account_delete_test.dart` e `auth_resend_test.dart`.
+
 ## Branch `fix/gemini-parte-d-lote2` (revisão do Gemini de 26/12: GD-06 a GD-10)
 - Branch a partir do `main` (`012cec7`) a 26/12/2026. Sem migrações. Fecha a Parte D; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
 - **Base de dados (só testes):** a `0013` fecha com `finish()` e `rollback`; a `0033` exige a mensagem certa e testa que o convite serve à pessoa certa; a `0026` testa UPDATE de não membros e ex-membros em 9 tabelas, com o admin como contraprova.

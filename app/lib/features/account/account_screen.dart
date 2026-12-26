@@ -12,7 +12,8 @@ import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../shared/widgets/lumina_back_button.dart';
 
-/// Ecrã «A minha conta»: email (leitura), nome editável (1..60) e terminar sessão (R-25).
+/// Ecrã «A minha conta»: email (leitura), nome editável (1..60),
+/// terminar sessão e eliminar a conta (R-25).
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
 
@@ -77,6 +78,32 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(t, e))));
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    if (_busy) return;
+    final t = AppLocalizations.of(context);
+    // O aviso final aparece já no ecrã de entrada, para onde o router leva
+    // quem fica sem sessão.
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final deleted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _DeleteAccountDialog(),
+      );
+      if (deleted != true || !mounted) return;
+      await signOutAndClear(ref);
+      messenger.showSnackBar(SnackBar(content: Text(t.accountDeleted)));
+    } catch (_) {
+      // Os erros a eliminar ficam no diálogo: aqui só falhou o fim da sessão.
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.accountDeletedSignOutError)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -184,9 +211,123 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
               const SizedBox(height: 16),
               const _AppearanceCard(),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                key: const Key('account-delete'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  side: BorderSide(color: Theme.of(context).colorScheme.error),
+                ),
+                onPressed: _busy ? null : _deleteAccount,
+                icon: const Icon(Icons.delete_forever_outlined),
+                label: Text(t.accountDelete),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Confirmação de eliminar a conta. Fecha com `true` só depois de a base de
+/// dados a eliminar; os erros ficam à vista aqui, para se poder tentar de novo.
+class _DeleteAccountDialog extends ConsumerStatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  ConsumerState<_DeleteAccountDialog> createState() =>
+      _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _delete() async {
+    if (_busy) return;
+    final t = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(accountRepositoryProvider).deleteAccount();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = accountDeleteErrorMessage(t, e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        scrollable: true,
+        icon: Icon(Icons.warning_amber_rounded, color: scheme.error),
+        title: Text(t.accountDeleteTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t.accountDeleteIrreversible,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(t.accountDeleteRemoved),
+            const SizedBox(height: 12),
+            Text(t.accountDeleteKept),
+            const SizedBox(height: 12),
+            Text(t.accountDeleteSpaces),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  key: const Key('account-delete-error'),
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('account-delete-cancel'),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('account-delete-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
+            onPressed: _busy ? null : _delete,
+            child: _busy
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: t.accountDeleteBusy,
+                    ),
+                  )
+                : Text(t.accountDeleteConfirm),
+          ),
+        ],
       ),
     );
   }

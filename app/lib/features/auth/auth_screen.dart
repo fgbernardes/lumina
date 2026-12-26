@@ -26,6 +26,7 @@ String authFailureText(
   AuthFailure.userExists => t.authErrUserExists,
   AuthFailure.weakPassword => t.authErrWeakPassword,
   AuthFailure.emailNotSent => t.authErrEmailNotSent,
+  AuthFailure.tooManyRequests => t.authErrTooManyRequests,
   AuthFailure.notConfigured =>
     showTechnicalDiagnostics ? t.configMissing : t.authServiceUnavailable,
   AuthFailure.socialFailed => t.authErrSocialFailed,
@@ -34,6 +35,10 @@ String authFailureText(
   AuthFailure.socialEmailInUse => t.authErrSocialEmailInUse,
   AuthFailure.unknown => signUp ? t.authErrSignUpFailed : t.authErrUnknown,
 };
+
+/// Espera entre pedidos do email de confirmação. O Supabase recusa pedidos para
+/// o mesmo email com menos de 60 segundos, e o próprio registo já conta.
+const resendCooldown = Duration(seconds: 60);
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({
@@ -59,6 +64,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _busy = false;
   String? _error;
   String? _info;
+
+  /// Conta por confirmar: enquanto existir, mostra-se o botão de reenviar.
+  String? _unconfirmedEmail;
+  bool _resending = false;
+  DateTime? _resendAvailableAt;
   StreamSubscription<void>? _authSub;
 
   bool get _isConfigured => widget.isConfiguredOverride ?? Env.isConfigured;
@@ -98,6 +108,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _busy = true;
       _error = null;
       _info = null;
+      _unconfirmedEmail = null;
     });
     try {
       await ref
@@ -140,13 +151,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _busy = true;
       _error = null;
       _info = null;
+      _unconfirmedEmail = null;
     });
     final repo = ref.read(authRepositoryProvider);
     final signUp = _signUp;
+    final email = _email.text.trim();
     try {
       if (signUp) {
         final out = await repo.signUp(
-          email: _email.text.trim(),
+          email: email,
           password: _password.text,
           displayName: _name.text.trim(),
           from: _inviteFrom,
@@ -155,21 +168,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           setState(() {
             _info = t.authConfirmEmail;
             _signUp = false;
+            _unconfirmedEmail = email;
+            _startResendCooldown();
           });
         }
       } else {
-        await repo.signIn(email: _email.text.trim(), password: _password.text);
+        await repo.signIn(email: email, password: _password.text);
       }
     } on AuthError catch (e) {
       if (mounted) {
-        setState(
-          () => _error = authFailureText(
+        setState(() {
+          _error = authFailureText(
             t,
             e.failure,
             signUp: signUp,
             showTechnicalDiagnostics: _showTechnical,
-          ),
-        );
+          );
+          if (e.failure == AuthFailure.emailNotConfirmed) {
+            _unconfirmedEmail = email;
+          }
+        });
       }
     } catch (_) {
       if (mounted) {
@@ -180,6 +198,59 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _startResendCooldown() =>
+      _resendAvailableAt = ref.read(clockProvider)().add(resendCooldown);
+
+  Future<void> _resendConfirmation() async {
+    final email = _unconfirmedEmail;
+    if (_busy || email == null) return;
+    final t = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _resending = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .resendConfirmation(email: email, from: _inviteFrom);
+      if (mounted) {
+        setState(() {
+          _info = t.authResendSent(email);
+          _startResendCooldown();
+        });
+      }
+    } on AuthError catch (e) {
+      if (mounted) {
+        setState(() {
+          _info = null;
+          _error = e.failure == AuthFailure.unknown
+              ? t.authResendError
+              : authFailureText(
+                  t,
+                  e.failure,
+                  showTechnicalDiagnostics: _showTechnical,
+                );
+          if (e.failure == AuthFailure.tooManyRequests) _startResendCooldown();
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _info = null;
+          _error = t.authResendError;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _resending = false;
+        });
+      }
     }
   }
 
@@ -483,10 +554,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   tone: LuminaBadgeTone.info,
                 ),
               ),
+            if (!_signUp && _unconfirmedEmail != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ResendButton(
+                  availableAt: _resendAvailableAt,
+                  sending: _resending,
+                  onPressed: _busy ? null : _resendConfirmation,
+                ),
+              ),
             FilledButton(
               key: const Key('auth-submit'),
               onPressed: _busy ? null : _submit,
-              child: _busy
+              child: _busy && !_resending
                   ? SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
@@ -499,6 +579,87 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ..._buildSocialButtons(t, theme),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Botão de reenviar o email de confirmação, com a contagem até se poder
+/// voltar a pedir. Conta a partir de uma hora certa: ir à app do email e
+/// voltar não para a contagem.
+class _ResendButton extends ConsumerStatefulWidget {
+  const _ResendButton({
+    required this.availableAt,
+    required this.sending,
+    required this.onPressed,
+  });
+
+  final DateTime? availableAt;
+  final bool sending;
+  final VoidCallback? onPressed;
+
+  @override
+  ConsumerState<_ResendButton> createState() => _ResendButtonState();
+}
+
+class _ResendButtonState extends ConsumerState<_ResendButton> {
+  Timer? _ticker;
+
+  int get _secondsLeft {
+    final at = widget.availableAt;
+    if (at == null) return 0;
+    final left = at.difference(ref.read(clockProvider)()).inMilliseconds;
+    // Se a hora do telemóvel recuar, a espera nunca passa do máximo.
+    return (left / 1000).ceil().clamp(0, resendCooldown.inSeconds);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _startTicker();
+  }
+
+  @override
+  void didUpdateWidget(_ResendButton old) {
+    super.didUpdateWidget(old);
+    if (old.availableAt != widget.availableAt) _startTicker();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    if (_secondsLeft == 0) return;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_secondsLeft == 0) timer.cancel();
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final left = _secondsLeft;
+    return OutlinedButton.icon(
+      key: const Key('auth-resend'),
+      onPressed: left > 0 ? null : widget.onPressed,
+      icon: widget.sending
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.forward_to_inbox_outlined),
+      label: Text(
+        widget.sending
+            ? t.authResendSending
+            : left > 0
+            ? t.authResendWait(left)
+            : t.authResendConfirmation,
+        textAlign: TextAlign.center,
       ),
     );
   }
