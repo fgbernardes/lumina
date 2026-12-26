@@ -8,9 +8,12 @@ on:
 permissions:
   contents: read
 
+# Num PR, uma corrida nova cancela a anterior. Fora de PR nada é cancelado, e cada
+# corrida tem grupo próprio (run_id): num grupo partilhado, o GitHub cancelaria a
+# corrida em espera quando chegasse outra, mesmo com cancel-in-progress a false.
 concurrency:
-  group: lumina-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   flutter:
