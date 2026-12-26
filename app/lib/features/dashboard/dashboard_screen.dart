@@ -213,10 +213,10 @@ class MyDashboardView extends ConsumerWidget {
                     ),
                     LuminaStatusBadge(
                       label: allClear
-                          ? 'Em dia'
+                          ? t.floorplanZoneOk
                           : (d.overdue > 0
-                                ? '${d.overdue} em atraso'
-                                : '${d.openTasks} abertas'),
+                                ? t.dashOverdueBadge(d.overdue)
+                                : t.dashOpenBadge(d.openTasks)),
                       icon: allClear
                           ? Icons.check_circle_outline
                           : (d.overdue > 0
@@ -324,8 +324,8 @@ class MyDashboardView extends ConsumerWidget {
           const SizedBox(height: 6),
           LuminaLumaBanner(
             message: d.myShoppingNeeded > 0
-                ? 'Começa pela lista de compras.'
-                : 'A Luma ajuda a distribuir tarefas de forma justa.',
+                ? t.dashLumaTipShopping
+                : t.dashLumaTipFair,
             onTap: () => router?.push(AppRoutes.luma),
           ),
         ];
@@ -387,13 +387,13 @@ class SpaceDashboardPanel extends ConsumerWidget {
                         ),
                         if (z.todo + z.inProgress > 0)
                           LuminaStatusBadge(
-                            label: '${z.todo + z.inProgress} por fazer',
+                            label: t.dashTodoBadge(z.todo + z.inProgress),
                             icon: Icons.pending_actions,
                             tone: LuminaBadgeTone.warning,
                           )
                         else
-                          const LuminaStatusBadge(
-                            label: 'Em dia',
+                          LuminaStatusBadge(
+                            label: t.floorplanZoneOk,
                             icon: Icons.check_circle_outline,
                             tone: LuminaBadgeTone.success,
                           ),
@@ -500,8 +500,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
           ],
           const SizedBox(height: 6),
           LuminaLumaBanner(
-            message:
-                'Consulta a Luma para sugestões de distribuição no espaço.',
+            message: t.dashLumaTipSpace,
             onTap: () => router?.push(AppRoutes.luma),
           ),
         ];

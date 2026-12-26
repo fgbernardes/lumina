@@ -5,7 +5,7 @@
 -- task_rule_members e profiles), bem como tabelas só por RPC.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(86);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000026a1', 'a26@test.pt'),
@@ -31,6 +31,30 @@ create or replace function pg_temp.login_anon() returns void language sql as $$
   select set_config('role', 'anon', true),
          set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
 $$;
+
+-- Quantas linhas um comando altera com o papel atual (o RLS esconde sem dar erro).
+create or replace function pg_temp.linhas(p_sql text) returns int language plpgsql as $$
+declare v int;
+begin
+  execute p_sql;
+  get diagnostics v = row_count;
+  return v;
+end $$;
+
+-- UPDATE direto por tabela. Os mesmos comandos correm como não membro, ex-membro
+-- e admin: se o admin não alterasse 1 linha, os 0 dos outros não provavam nada.
+create temp table updates_diretos (tabela text, comando text) on commit drop;
+insert into updates_diretos values
+  ('tasks', $$update public.tasks set title = 'Mexida' where id = '00000000-0000-0000-0000-000000002621'$$),
+  ('shopping_items', $$update public.shopping_items set name = 'Mexido' where id = '00000000-0000-0000-0000-000000002624'$$),
+  ('task_supplies', $$update public.task_supplies set name = 'Mexido' where id = '00000000-0000-0000-0000-000000002623'$$),
+  ('zones', $$update public.zones set name = 'Mexida' where id = '00000000-0000-0000-0000-000000002611'$$),
+  ('floorplans', $$update public.floorplans set grid_cols = 14 where id = '00000000-0000-0000-0000-000000002612'$$),
+  ('space_members', $$update public.space_members set can_see_expenses = true where space_id = '00000000-0000-0000-0000-000000002601' and user_id = '00000000-0000-0000-0000-0000000026b1'$$),
+  ('expenses', $$update public.expenses set title = 'Mexida' where space_id = '00000000-0000-0000-0000-000000002601'$$),
+  ('task_rules', $$update public.task_rules set title = 'Mexida' where id = '00000000-0000-0000-0000-000000002626'$$),
+  ('task_rule_members', $$update public.task_rule_members set position = 3 where rule_id = '00000000-0000-0000-0000-000000002626'$$);
+grant select on updates_diretos to authenticated;
 
 -- =========================================================================
 -- 1. Endurecimento de privilégios: anon sem acesso e tabelas RPC sem escrita direta
@@ -156,6 +180,7 @@ select throws_ok($$insert into public.task_rules (space_id, title, recurrence) v
 select is((select count(*)::int from public.task_rule_members where rule_id = '00000000-0000-0000-0000-000000002626'), 0, 'Não membro não lê task_rule_members');
 select throws_ok($$insert into public.task_rule_members (rule_id, user_id, position) values ('00000000-0000-0000-0000-000000002626', '00000000-0000-0000-0000-0000000026d1', 9)$$, '42501', null, 'Não membro não insere task_rule_members');
 select is((select count(*)::int from public.profiles where id = '00000000-0000-0000-0000-0000000026a1'), 0, 'Não membro não lê profile de outro utilizador');
+select is(pg_temp.linhas(comando), 0, 'Não membro não altera ' || tabela) from updates_diretos;
 
 -- =========================================================================
 -- 4. Ex-membro (X): não lê, não escreve, não volta sem convite novo
@@ -168,6 +193,7 @@ select is((select count(*)::int from public.zones where space_id = '00000000-000
 select is((select count(*)::int from public.expenses where space_id = '00000000-0000-0000-0000-000000002601'), 0, 'Ex-membro não lê expenses');
 select throws_ok($$insert into public.tasks (space_id, title) values ('00000000-0000-0000-0000-000000002601', 'Voltar')$$, '42501', null, 'Ex-membro não insere tasks');
 select throws_ok($$insert into public.space_members (space_id, user_id, role) values ('00000000-0000-0000-0000-000000002601', '00000000-0000-0000-0000-0000000026f1', 'member')$$, '42501', null, 'Ex-membro não volta sem convite novo');
+select is(pg_temp.linhas(comando), 0, 'Ex-membro não altera ' || tabela) from updates_diretos;
 
 -- O que X deixou para trás continua editável pelo admin A
 select pg_temp.login('00000000-0000-0000-0000-0000000026a1');
@@ -217,6 +243,8 @@ select pg_temp.login('00000000-0000-0000-0000-0000000026e1');
 select lives_ok($$insert into public.zones (id, floorplan_id, space_id, name, x, y, width, height) values ('00000000-0000-0000-0000-000000002691', '00000000-0000-0000-0000-000000002612', '00000000-0000-0000-0000-000000002601', 'Varanda', 5, 5, 2, 2)$$, 'Admin insere zones');
 select lives_ok($$update public.zones set name = 'Varanda sul' where id = '00000000-0000-0000-0000-000000002691'$$, 'Admin atualiza zones');
 select lives_ok($$delete from public.zones where id = '00000000-0000-0000-0000-000000002691'$$, 'Admin apaga zones');
+-- Contraprova dos UPDATE das secções 3 e 4
+select is(pg_temp.linhas(comando), 1, 'Admin altera ' || tabela) from updates_diretos;
 select lives_ok($$delete from public.settlements where id = '00000000-0000-0000-0000-000000002627'$$, 'Admin apaga settlements');
 select lives_ok($$delete from public.space_invites where id = '00000000-0000-0000-0000-000000002625'$$, 'Admin apaga space_invites');
 

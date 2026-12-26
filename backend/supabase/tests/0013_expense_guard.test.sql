@@ -149,3 +149,6 @@ select is((select sum(balance_cents)::bigint from expense_balances
 select is((select count(*)::int from expenses
             where space_id = '11111111-1111-1111-1111-111111111111'), 2,
   'Só ficaram as duas despesas válidas');
+
+select * from finish();
+rollback;

@@ -122,10 +122,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                         const SizedBox(height: 4),
-                        SelectableText(
-                          email,
-                          key: const Key('account-email'),
-                          style: Theme.of(context).textTheme.bodyLarge,
+                        SelectionArea(
+                          child: Text(
+                            email,
+                            key: const Key('account-email'),
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
                         ),
                         const SizedBox(height: 16),
                       ],

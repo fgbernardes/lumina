@@ -1,13 +1,20 @@
 # Estado do repositório
 
 ## Ramo de topo da cadeia
-- **No `main`:** `a06c64a` (25/12/2026, PR #35), com as migrações `0001` a `0035`. Depois do PR #32 (`949d75c`) entraram, por esta ordem, o PR #34 (`c83e3e4`), o PR #37 (`75dd8bb`, logótipo maior no ecrã de entrada), o PR #31 (`b293994`, CLI do Supabase fixada em 3.8.0 no CI), o PR #36 (`ccc7f7f`, mensagem certa quando falha criar conta) e o PR #35 (`a06c64a`, entrar com o Google e Spotify preparado). O PR #30 tinha entrado antes, em `943eff5`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
-- **Lumina prod** (`eyksbutypmiavtmfodsf`, criado a 25/12/2026): ativo, com as migrações `0001` a `0035_social_login_profile_name`. A `0035` foi aplicada a 25/12/2026, com o OK do Filipe.
+- **No `main`:** `012cec7` (26/12/2026, PR #43), com as migrações `0001` a `0036`. Depois do PR #35 entraram os PRs #33, #38 (política de privacidade), #39 (Parte C do Gemini), #40 (`0036`), #41 (Parte D, lote 1), #42 (`pt.indole.lumina`) e #43 (APK assinado). Depois do PR #32 (`949d75c`) entraram, por esta ordem, o PR #34 (`c83e3e4`), o PR #37 (`75dd8bb`, logótipo maior no ecrã de entrada), o PR #31 (`b293994`, CLI do Supabase fixada em 3.8.0 no CI), o PR #36 (`ccc7f7f`, mensagem certa quando falha criar conta) e o PR #35 (`a06c64a`, entrar com o Google e Spotify preparado). O PR #30 tinha entrado antes, em `943eff5`. Os PRs #18 a #23 (R-01 h, Ondas 1, 2A, 2B e 3, e R-56) foram fundidos por ordem a 24/12/2026, com autorização do Filipe no chat do projeto. O Claude reviu as migrações; o código Flutter foi validado só pelo CI. O que as secções abaixo dizem sobre estes ramos estarem «por fundir» ficou ultrapassado. A revisão visual global da Lumina continua em aberto, com foco na Luma e na planta simbólica.
+- **Lumina prod** (`eyksbutypmiavtmfodsf`, criado a 25/12/2026): ativo, com as migrações `0001` a `0036_rename_space_owner_only`. A `0036` foi aplicada a 26/12/2026, com o OK do Filipe.
 - **Lumina dev** (`oilmnibrvcvppqzpfnyl`): pausado (`INACTIVE`) desde 25/12/2026, para ficarem só os 2 projetos ativos permitidos no plano gratuito, com o Cultura Grátis Lisboa. Antes da pausa tinha as migrações `0001` a `0033` desde 25/12/2026, verificado com o `list_migrations`. Funções, políticas, triggers, restrições, índices e privilégios de tabela comparados com uma base local criada a partir do `main`, sem diferenças. O que as secções abaixo dizem sobre `0022` a `0032` estarem por aplicar ficou ultrapassado.
-- **Site publicado:** `https://lumina.indole.pt` foi atualizado a 25/12/2026 às 13:04 (hora de Lisboa) com o `main` `c83e3e4`, já ligado ao Lumina prod. Os PRs #37, #31, #36, #35 e #33 ainda não estão publicados no site.
+- **Site publicado:** `https://lumina.indole.pt` foi atualizado a 26/12/2026 às 12:47 (hora de Lisboa) com o `main` `a230d3f` (PR #41), ligado ao Lumina prod.
 - **Revisão do Claude de 25/12/2026:** continuam em aberto K1 (média: sem acesso aos saldos, o diálogo de acertar contas pode sugerir a pessoa errada quando um ex-membro ainda deve), K2 (baixa: pela API ainda é possível mexer nos materiais de uma tarefa já confirmada), K3 (baixa: apagar uma zona na planta não pede confirmação), e também W6, W8, W9, W10, W12, N2 e parte da N3.
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
+
+## Branch `fix/gemini-parte-d-lote2` (revisão do Gemini de 26/12: GD-06 a GD-10)
+- Branch a partir do `main` (`012cec7`) a 26/12/2026. Sem migrações. Fecha a Parte D; a tabela está no fim do [ROADMAP.md](ROADMAP.md).
+- **Base de dados (só testes):** a `0013` fecha com `finish()` e `rollback`; a `0033` exige a mensagem certa e testa que o convite serve à pessoa certa; a `0026` testa UPDATE de não membros e ex-membros em 9 tabelas, com o admin como contraprova.
+- **App:** textos que estavam no código passam ao ARB, com singular e plural; o email da conta e os códigos de convite deixam de ser campos de texto para os leitores de ecrã.
+- **Testes da app:** `source_scan.dart` lê o código a sério para as auditorias de textos e de tooltips; mais 8 ecrãs na auditoria de acessibilidade; os dados falsos copiam todos os campos e usam uma hora fixa.
+- **Configuração:** fundo escuro do arranque da Web igual ao da app (`#101D20`); o Gradle pede 4 GB em vez de 8.
 
 ## Branch `feat/privacy-page` (política de privacidade pública)
 - Branch a partir do `main` (`43f61e4`) a 25/12/2026. Sem migrações.
@@ -60,7 +67,7 @@
 - **R-44 (desempenho das listas):** limites documentados `.order(...).limit(...)` nos repositórios Supabase (200 em tarefas/compras/despesas/acertos, 100 em membros, 50 em pontos), `SliverList.builder` em despesas, `ListView.builder` em pontos e `app/test/perf_lists_test.dart`.
 - **R-45 (tamanho do APK):** R8 (`isMinifyEnabled = true`), `isShrinkResources = true` e `proguard-rules.pro` no release Android. Compilação `flutter build apk --release --target-platform android-arm64`: **22 706 445 bytes (21,65 MB)**, SHA-256 `e8de0ac0cca52cadb3927085bfdbcd1e327516587d3fb8b4422cb279ad06ac48`.
 - **R-46 (Web URL strategy):** `flutter_web_plugins` com `usePathUrlStrategy()` (import condicional em `app/lib/core/router/url_strategy*.dart`), `base href` configurável e fallbacks SPA `app/web/_redirects` e `app/web/404.html`; `flutter build web --release` verde.
-- **R-47 e S19 (CI de build):** workflow atualizado pronto em `docs/ci-build-job-r47.yml` (novo job `Flutter build Web + APK debug` sem segredos nem deploy + versão fixa `v3.8.0` em `supabase/setup-cli`); pendente de cópia para `.github/workflows/ci.yml` pelo Filipe porque o token OAuth não tem scope `workflow`.
+- **R-47 e S19 (CI de build):** workflow atualizado pronto em `docs/ci-build-job-r47.yml` (novo job `Flutter build Web + APK debug` sem segredos nem deploy + versão fixa `v3.8.0` em `supabase/setup-cli`); aplicado ao `.github/workflows/ci.yml` no PR #41, a 26/12/2026.
 - **R-48 (convites http):** `--dart-define=WEB_BASE_URL` opcional com validação de esquema (`https://` ou `http://localhost` / `127.0.0.1`), normalização de barra final, exibição/cópia no diálogo de convite e testes em `app/test/space_invites_repository_test.dart`.
 - **R-50 (docs release):** criado `docs/RELEASE.md` e atualizado `README.md` (sem segredos nem travessões).
 - **R-51 (QA e fumo de rotas):** criada checklist manual `docs/QA.md` (RF-01 a RF-32) e teste de fumo `app/test/routes_smoke_test.dart` que abre todas as 15 rotas de `AppRoutes` sem exceções.
@@ -450,7 +457,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 - Identificador: `com.culturagratis.lumina` (Android `applicationId`/`namespace`/pacote Kotlin e iOS `PRODUCT_BUNDLE_IDENTIFIER`). Decisão de 2026-11-28: é o domínio do Filipe (culturagratis.com) e não há orçamento para outro. O nome visível continua "Lumina".
 - Nome visível "Lumina" em Android (`android:label`), iOS (`CFBundleDisplayName`, `CFBundleName`) e Web (`<title>`, `apple-mobile-web-app-title`, manifest).
 - Locale pt-PT: `CFBundleDevelopmentRegion` e `CFBundleLocalizations` no `Info.plist`, `developmentRegion`/`knownRegions` no projeto Xcode, `lang="pt-PT"` no `index.html` e `lang` no `manifest.json`.
-- Web: descrição em pt-PT no `index.html` e no manifest; cor do manifest igual à semente do tema (`#00BFA6`).
+- Web: descrição em pt-PT no `index.html` e no manifest; cor do manifest igual à semente do tema (`#00BFA6` nessa altura; hoje `#00796B`, com fundo `#F7F5EF`).
 - Android: permissão `INTERNET` no manifest principal (sem ela o release não chegava ao Supabase).
 - Ícones e ecrã de arranque continuam os de origem do Flutter.
 - Sem chaves nem segredos nas pastas de plataforma: as chaves continuam a entrar por `--dart-define`.

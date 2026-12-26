@@ -380,9 +380,7 @@ class _ExpensesBody extends ConsumerWidget {
                         onDeleteSettlement: confirmDeleteSettlement,
                       ),
                       const SizedBox(height: 8),
-                      const LuminaLumaBanner(
-                        message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
-                      ),
+                      LuminaLumaBanner(message: t.expensesSettleLumaTip),
                     ],
                   ),
                 ),
