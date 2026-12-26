@@ -31,7 +31,7 @@ class LuminaTokens {
   static const Color borda = Color(0xFF647A7B);
   static const Color bordaSuave = Color(0xFFCBDAD7);
   static const Color textoPrimario = azulPetroleo;
-  static const Color textoSecundario = Color(0xFF455D61);
+  static const Color textoSecundario = Color(0xFF4A5D62);
   static const Color progressoPreenchimentoClaro = verdeProfundo;
   static const Color trilhoProgresso = Color(0xFFCBDAD7);
   static const Color desativado = Color(0xFFDCE5E3);

@@ -216,12 +216,46 @@ class LuminaTheme {
             Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
           ),
           textStyle: WidgetStatePropertyAll(textTheme.labelMedium),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return isDark
+                  ? LuminaTokens.escuroMentaSuave
+                  : LuminaTokens.mentaSuave;
+            }
+            return Colors.transparent;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
+            }
+            return scheme.onSurface;
+          }),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: fieldBorderColor, width: 1.2),
+          ),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(LuminaRadius.button),
             ),
           ),
         ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        position: PopupMenuPosition.under,
+        color: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shadowColor: isDark
+            ? Colors.black.withValues(alpha: 0.55)
+            : const Color(0x33263D42),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LuminaRadius.md),
+          side: BorderSide(
+            color: isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave,
+            width: 1.2,
+          ),
+        ),
+        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primaryBtnBg,

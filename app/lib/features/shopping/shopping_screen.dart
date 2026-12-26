@@ -285,7 +285,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 56),
             children: [
               if (filterActive)
                 Padding(

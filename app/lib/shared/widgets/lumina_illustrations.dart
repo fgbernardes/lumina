@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
 
 /// Pictograma proprio por tipo de espaco (casa, garagem, armazem, escritorio, outro).
@@ -32,58 +33,286 @@ String memberInitials(String name) {
   return (parts.first[0] + parts.last[0]).toUpperCase();
 }
 
-/// Avatar circular expressivo com iniciais e detalhes em Lavanda (#B9A5E8).
-/// Contraste Azul petroleo (#263D42) sobre Lavanda (#B9A5E8) = 5,26:1 (WCAG AA).
+/// Paleta deterministica para o avatar ilustrado de cada morador,
+/// sempre dentro das cores oficiais da Lumina.
+class LuminaAvatarPalette {
+  const LuminaAvatarPalette({
+    required this.bg,
+    required this.ring,
+    required this.shirt,
+    required this.hair,
+    required this.skin,
+    required this.hairStyle,
+  });
+
+  final Color bg;
+  final Color ring;
+  final Color shirt;
+  final Color hair;
+  final Color skin;
+  final int hairStyle;
+
+  static const List<LuminaAvatarPalette> presets = [
+    LuminaAvatarPalette(
+      bg: LuminaTokens.divisaoQuarto,
+      ring: LuminaTokens.lavanda,
+      shirt: LuminaTokens.verdeProfundo,
+      hair: LuminaTokens.azulPetroleo,
+      skin: Color(0xFFFFDFC4),
+      hairStyle: 0,
+    ),
+    LuminaAvatarPalette(
+      bg: LuminaTokens.divisaoSala,
+      ring: LuminaTokens.ambar,
+      shirt: LuminaTokens.lavanda,
+      hair: Color(0xFF4A3B32),
+      skin: Color(0xFFF3C6A5),
+      hairStyle: 1,
+    ),
+    LuminaAvatarPalette(
+      bg: LuminaTokens.divisaoCozinha,
+      ring: LuminaTokens.verdeProfundo,
+      shirt: LuminaTokens.ambar,
+      hair: LuminaTokens.azulPetroleo,
+      skin: Color(0xFFD79B74),
+      hairStyle: 2,
+    ),
+    LuminaAvatarPalette(
+      bg: LuminaTokens.divisaoBanho,
+      ring: LuminaTokens.turquesa,
+      shirt: LuminaTokens.azulPetroleo,
+      hair: Color(0xFF5D4037),
+      skin: Color(0xFFFFE5CE),
+      hairStyle: 3,
+    ),
+    LuminaAvatarPalette(
+      bg: Color(0xFFEFE7FA),
+      ring: LuminaTokens.lavanda,
+      shirt: LuminaTokens.turquesa,
+      hair: Color(0xFF2C3E44),
+      skin: Color(0xFFBA7E5A),
+      hairStyle: 1,
+    ),
+  ];
+
+  static LuminaAvatarPalette forKey(String seed) {
+    final normalized = seed.trim().toLowerCase();
+    var hash = 0;
+    for (final unit in normalized.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return presets[hash % presets.length];
+  }
+}
+
+/// Avatar circular expressivo e ilustrado (busto original e acolhedor),
+/// com variacao deterministica por nome/id dentro da paleta oficial.
 class LuminaMemberAvatar extends StatelessWidget {
   const LuminaMemberAvatar({
     super.key,
     required this.name,
+    this.seed,
     this.size = 44,
     this.highlight = false,
   });
 
   final String name;
+  final String? seed;
   final double size;
   final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = LuminaAvatarPalette.forKey(seed ?? name);
     final ringColor = highlight
         ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
-        : LuminaTokens.lavanda;
-    final bgColor = highlight ? LuminaTokens.ambar : LuminaTokens.lavanda;
+        : palette.ring;
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: bgColor,
-        border: Border.all(color: ringColor, width: 2.5),
-        boxShadow: isDark
-            ? const []
-            : const [
-                BoxShadow(
-                  color: Color(0x1A263D42),
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        memberInitials(name),
-        style: TextStyle(
-          fontFamily: LuminaTokens.fontDisplay,
-          fontWeight: FontWeight.w700,
-          fontSize: size * 0.36,
-          color: LuminaTokens.azulPetroleo,
-          height: 1,
+    return Semantics(
+      label: name,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: palette.bg,
+          border: Border.all(color: ringColor, width: highlight ? 2.8 : 2.2),
+          boxShadow: isDark
+              ? const []
+              : const [
+                  BoxShadow(
+                    color: Color(0x1F263D42),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: CustomPaint(
+          painter: _MemberAvatarPainter(palette: palette, highlight: highlight),
         ),
       ),
     );
   }
+}
+
+class _MemberAvatarPainter extends CustomPainter {
+  const _MemberAvatarPainter({required this.palette, required this.highlight});
+
+  final LuminaAvatarPalette palette;
+  final bool highlight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final ink = Paint()
+      ..color = LuminaTokens.azulPetroleo
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (w * 0.036).clamp(1.0, 1.8)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Ombros e camisola arredondada
+    final bodyRect = Rect.fromCenter(
+      center: Offset(w * 0.5, h * 0.94),
+      width: w * 0.72,
+      height: h * 0.52,
+    );
+    canvas.drawOval(bodyRect, Paint()..color = palette.shirt);
+    canvas.drawOval(bodyRect, ink);
+
+    // Pescoço
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(w * 0.5, h * 0.65),
+          width: w * 0.16,
+          height: h * 0.14,
+        ),
+        Radius.circular(w * 0.05),
+      ),
+      Paint()..color = palette.skin,
+    );
+
+    // Cabelo traseiro para estilos mais compridos
+    final hairPaint = Paint()..color = palette.hair;
+    if (palette.hairStyle == 1 || palette.hairStyle == 3) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(w * 0.5, h * 0.44),
+          width: w * 0.54,
+          height: h * 0.50,
+        ),
+        hairPaint,
+      );
+    }
+
+    // Rosto
+    final headCenter = Offset(w * 0.5, h * 0.43);
+    final headR = w * 0.22;
+    canvas.drawCircle(headCenter, headR, Paint()..color = palette.skin);
+    canvas.drawCircle(headCenter, headR, ink);
+
+    // Franja ou topo do cabelo
+    final capPath = Path();
+    if (palette.hairStyle == 0) {
+      capPath.addArc(
+        Rect.fromCircle(center: headCenter, radius: headR * 1.04),
+        math.pi * 1.05,
+        math.pi * 0.90,
+      );
+      capPath.close();
+      canvas.drawPath(capPath, hairPaint);
+    } else if (palette.hairStyle == 1) {
+      capPath.addArc(
+        Rect.fromCircle(center: headCenter, radius: headR * 1.05),
+        math.pi * 0.95,
+        math.pi * 1.10,
+      );
+      capPath.close();
+      canvas.drawPath(capPath, hairPaint);
+    } else if (palette.hairStyle == 2) {
+      // Caracois/ondulado suave no topo
+      for (final dx in [-0.12, 0.0, 0.12]) {
+        canvas.drawCircle(
+          Offset(w * (0.5 + dx), h * 0.23),
+          w * 0.09,
+          hairPaint,
+        );
+      }
+    } else {
+      // Franja diagonal amigavel
+      capPath
+        ..moveTo(headCenter.dx - headR, headCenter.dy - headR * 0.15)
+        ..quadraticBezierTo(
+          headCenter.dx,
+          headCenter.dy - headR * 1.35,
+          headCenter.dx + headR,
+          headCenter.dy - headR * 0.25,
+        )
+        ..quadraticBezierTo(
+          headCenter.dx + headR * 0.1,
+          headCenter.dy - headR * 0.45,
+          headCenter.dx - headR,
+          headCenter.dy - headR * 0.15,
+        )
+        ..close();
+      canvas.drawPath(capPath, hairPaint);
+    }
+
+    // Bochechas suaves
+    final blush = Paint()..color = LuminaTokens.ambar.withValues(alpha: 0.45);
+    canvas.drawCircle(
+      headCenter.translate(-headR * 0.48, headR * 0.18),
+      headR * 0.16,
+      blush,
+    );
+    canvas.drawCircle(
+      headCenter.translate(headR * 0.48, headR * 0.18),
+      headR * 0.16,
+      blush,
+    );
+
+    // Olhos expressivos e sorriso
+    final eyePaint = Paint()..color = LuminaTokens.azulPetroleo;
+    final eyeR = (w * 0.032).clamp(1.1, 2.2);
+    canvas.drawCircle(
+      headCenter.translate(-headR * 0.34, -headR * 0.02),
+      eyeR,
+      eyePaint,
+    );
+    canvas.drawCircle(
+      headCenter.translate(headR * 0.34, -headR * 0.02),
+      eyeR,
+      eyePaint,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: headCenter.translate(0, headR * 0.16),
+        width: headR * 0.68,
+        height: headR * 0.46,
+      ),
+      0.15 * math.pi,
+      0.70 * math.pi,
+      false,
+      ink,
+    );
+
+    // Pequeno brilho em Ambar no canto superior para o proprietario
+    if (highlight) {
+      canvas.drawCircle(
+        Offset(w * 0.78, h * 0.22),
+        w * 0.07,
+        Paint()..color = LuminaTokens.ambar,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MemberAvatarPainter old) =>
+      old.palette != palette || old.highlight != highlight;
 }
 
 /// Ilustracao original vista de cima de moveis domesticos (espirito acolhedor
@@ -145,7 +374,7 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     final ink = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
     final shadow = Paint()
       ..color = LuminaTokens.azulPetroleo.withValues(
-        alpha: isDark ? 0.35 : 0.16,
+        alpha: isDark ? 0.40 : 0.22,
       )
       ..style = PaintingStyle.fill;
     final stroke = Paint()
@@ -647,29 +876,44 @@ class _CornerBracketsPainter extends CustomPainter {
       old.color != color;
 }
 
-/// Pequena ilustracao original da Luma junto a uma planta domestica
-/// para acolher quem abre a aplicacao na entrada.
+/// Pequena ilustracao original de boas-vindas com a mascote Luma unificada
+/// junto a uma planta domestica, assente sobre um tapete suave.
 class LumaWelcomeIllustration extends StatelessWidget {
-  const LumaWelcomeIllustration({super.key, this.height = 72});
+  const LumaWelcomeIllustration({super.key, this.height = 68});
 
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final width = height * 2.3;
     return ExcludeSemantics(
       child: SizedBox(
         key: const Key('auth-luma-welcome-illustration'),
-        width: height * 2.1,
+        width: width,
         height: height,
-        child: CustomPaint(painter: _LumaWelcomePainter(isDark: isDark)),
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _LumaWelcomeBasePainter(isDark: isDark),
+              ),
+            ),
+            Positioned(
+              left: width * 0.18,
+              bottom: height * 0.12,
+              child: LuminaMascot(size: height * 0.80),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _LumaWelcomePainter extends CustomPainter {
-  const _LumaWelcomePainter({required this.isDark});
+class _LumaWelcomeBasePainter extends CustomPainter {
+  const _LumaWelcomeBasePainter({required this.isDark});
 
   final bool isDark;
 
@@ -679,32 +923,73 @@ class _LumaWelcomePainter extends CustomPainter {
     final h = size.height;
     final ink = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
     final stroke = Paint()
-      ..color = ink.withValues(alpha: 0.85)
+      ..color = ink.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
+      ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    // Tapete suave de base
+    // Tapete suave de base com sombra leve para dar chao a ilustracao
     final rug = Rect.fromCenter(
-      center: Offset(w * 0.5, h * 0.86),
-      width: w * 0.78,
-      height: h * 0.18,
+      center: Offset(w * 0.5, h * 0.85),
+      width: w * 0.86,
+      height: h * 0.24,
+    );
+    canvas.drawOval(
+      rug.shift(const Offset(0, 2)),
+      Paint()
+        ..color = LuminaTokens.azulPetroleo.withValues(
+          alpha: isDark ? 0.35 : 0.10,
+        ),
     );
     canvas.drawOval(
       rug,
       Paint()
-        ..color = (isDark
+        ..color = isDark
             ? LuminaTokens.escuroMentaSuave
-            : LuminaTokens.mentaSuave),
+            : LuminaTokens.mentaSuave,
+    );
+    canvas.drawOval(
+      rug,
+      Paint()
+        ..color = (isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave)
+            .withValues(alpha: 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    // Sombra sob a mascote Luma a esquerda
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.35, h * 0.84),
+        width: w * 0.24,
+        height: h * 0.08,
+      ),
+      Paint()
+        ..color = LuminaTokens.azulPetroleo.withValues(
+          alpha: isDark ? 0.38 : 0.14,
+        ),
     );
 
     // Vaso domestico a direita
+    final potShadow = Rect.fromCenter(
+      center: Offset(w * 0.69, h * 0.85),
+      width: w * 0.18,
+      height: h * 0.07,
+    );
+    canvas.drawOval(
+      potShadow,
+      Paint()
+        ..color = LuminaTokens.azulPetroleo.withValues(
+          alpha: isDark ? 0.38 : 0.14,
+        ),
+    );
+
     final potPath = Path()
-      ..moveTo(w * 0.58, h * 0.56)
-      ..lineTo(w * 0.76, h * 0.56)
-      ..lineTo(w * 0.73, h * 0.84)
-      ..lineTo(w * 0.61, h * 0.84)
+      ..moveTo(w * 0.61, h * 0.56)
+      ..lineTo(w * 0.77, h * 0.56)
+      ..lineTo(w * 0.74, h * 0.83)
+      ..lineTo(w * 0.64, h * 0.83)
       ..close();
     canvas.drawPath(potPath, Paint()..color = LuminaTokens.ambar);
     canvas.drawPath(potPath, stroke);
@@ -714,82 +999,46 @@ class _LumaWelcomePainter extends CustomPainter {
     final leafDeep = Paint()..color = LuminaTokens.verdeProfundo;
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.61, h * 0.42),
-        width: w * 0.14,
+        center: Offset(w * 0.63, h * 0.42),
+        width: w * 0.12,
+        height: h * 0.26,
+      ),
+      leafLight,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.75, h * 0.41),
+        width: w * 0.12,
+        height: h * 0.28,
+      ),
+      leafDeep,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.69, h * 0.33),
+        width: w * 0.11,
         height: h * 0.28,
       ),
       leafLight,
     );
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.73, h * 0.40),
-        width: w * 0.14,
-        height: h * 0.30,
-      ),
-      leafDeep,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.67, h * 0.32),
-        width: w * 0.13,
-        height: h * 0.30,
-      ),
-      leafLight,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(w * 0.67, h * 0.32),
-        width: w * 0.13,
-        height: h * 0.30,
+        center: Offset(w * 0.69, h * 0.33),
+        width: w * 0.11,
+        height: h * 0.28,
       ),
       stroke,
     );
 
-    // Mascote Luma (estrela amigavel a esquerda)
-    final starCenter = Offset(w * 0.34, h * 0.48);
-    final starOuter = h * 0.30;
-    final starInner = h * 0.15;
-    final starPath = Path();
-    for (int i = 0; i < 10; i++) {
-      final r = i.isEven ? starOuter : starInner;
-      final a = -math.pi / 2 + i * math.pi / 5;
-      final pt = Offset(
-        starCenter.dx + math.cos(a) * r,
-        starCenter.dy + math.sin(a) * r,
-      );
-      if (i == 0) {
-        starPath.moveTo(pt.dx, pt.dy);
-      } else {
-        starPath.lineTo(pt.dx, pt.dy);
-      }
-    }
-    starPath.close();
-    canvas.drawPath(starPath, Paint()..color = LuminaTokens.ambar);
-    canvas.drawPath(starPath, stroke);
-
-    // Olhos e sorriso da Luma
-    final eyePaint = Paint()..color = LuminaTokens.azulPetroleo;
-    canvas.drawCircle(
-      starCenter.translate(-h * 0.06, -h * 0.02),
-      2.1,
-      eyePaint,
-    );
-    canvas.drawCircle(starCenter.translate(h * 0.06, -h * 0.02), 2.1, eyePaint);
-    final smile = Rect.fromCenter(
-      center: starCenter.translate(0, h * 0.03),
-      width: h * 0.14,
-      height: h * 0.10,
-    );
-    canvas.drawArc(smile, 0.15 * math.pi, 0.7 * math.pi, false, stroke);
-
     // Pequeno brilho em Lavanda
     canvas.drawCircle(
-      Offset(w * 0.18, h * 0.26),
-      3.5,
+      Offset(w * 0.15, h * 0.30),
+      3.2,
       Paint()..color = LuminaTokens.lavanda,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _LumaWelcomePainter old) => old.isDark != isDark;
+  bool shouldRepaint(covariant _LumaWelcomeBasePainter old) =>
+      old.isDark != isDark;
 }
