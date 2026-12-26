@@ -51,31 +51,31 @@ class LuminaScaffold extends ConsumerWidget {
       _NavItem(
         route: AppRoutes.dashboard,
         icon: Icons.wb_sunny_outlined,
-        selectedIcon: Icons.wb_sunny,
+        selectedIcon: Icons.wb_sunny_rounded,
         label: t.navHome,
       ),
       _NavItem(
         route: AppRoutes.tasks,
         icon: Icons.task_alt_outlined,
-        selectedIcon: Icons.task_alt,
+        selectedIcon: Icons.task_alt_rounded,
         label: t.navTasks,
       ),
       _NavItem(
         route: AppRoutes.shopping,
         icon: Icons.shopping_bag_outlined,
-        selectedIcon: Icons.shopping_bag,
+        selectedIcon: Icons.shopping_bag_rounded,
         label: t.navShopping,
       ),
       _NavItem(
         route: AppRoutes.expenses,
         icon: Icons.payments_outlined,
-        selectedIcon: Icons.payments,
+        selectedIcon: Icons.payments_rounded,
         label: t.navExpenses,
       ),
       _NavItem(
         route: AppRoutes.luma,
         icon: Icons.auto_awesome_outlined,
-        selectedIcon: Icons.auto_awesome,
+        selectedIcon: Icons.auto_awesome_rounded,
         label: t.navLuma,
       ),
     ];
@@ -109,11 +109,12 @@ class LuminaScaffold extends ConsumerWidget {
         !isWide && MediaQuery.textScalerOf(context).scale(14) >= 19;
 
     final appBar = AppBar(
+      titleSpacing: isWide ? null : 8,
       title: Row(
         children: [
           if (!isWide) ...[
-            const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 26),
-            const SizedBox(width: 8),
+            const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 24),
+            const SizedBox(width: 6),
           ],
           Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
         ],
@@ -121,7 +122,7 @@ class LuminaScaffold extends ConsumerWidget {
       actions: [
         if (showSpaceChip && spaceName != null && !tightHeader)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 4),
             child: _SpacePill(
               name: spaceName,
               compact: !isWide,
@@ -229,22 +230,22 @@ class _SpacePill extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 8 : 14,
-              vertical: 10,
+              horizontal: compact ? 8 : 12,
+              vertical: 8,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.home_rounded,
-                  size: 18,
+                  size: 17,
                   color: isDark
                       ? LuminaTokens.escuroSucessoTexto
                       : LuminaTokens.verdeProfundo,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: compact ? 76 : 140),
+                  constraints: BoxConstraints(maxWidth: compact ? 136 : 168),
                   child: Text(
                     name,
                     overflow: TextOverflow.ellipsis,

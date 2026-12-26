@@ -13,6 +13,7 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../privacy/privacy_policy_link.dart';
 
 String authFailureText(
@@ -361,13 +362,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     height: authLogoNarrowHeight,
                                   ),
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 6),
+                                const Center(
+                                  child: LumaWelcomeIllustration(height: 56),
+                                ),
+                                const SizedBox(height: 8),
                                 Text(
                                   t.signInTitle,
                                   style: theme.textTheme.headlineSmall,
                                   textAlign: TextAlign.center,
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
                                 formCard,
                                 const SizedBox(height: 8),
                                 const PrivacyPolicyLink(),
@@ -439,14 +444,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           children: [
             if (!_isConfigured)
               Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(bottom: 14),
                 child: _FeedbackBox(
                   key: const Key('auth-config-banner'),
                   message: _showTechnical
                       ? t.configMissing
                       : t.authServiceUnavailable,
                   icon: Icons.warning_amber_rounded,
-                  tone: LuminaBadgeTone.warning,
+                  tone: LuminaBadgeTone.neutral,
+                  subtle: true,
                 ),
               ),
             SegmentedButton<bool>(
@@ -808,23 +814,28 @@ class _DesktopBrandColumn extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const LuminaLogo(
-          variant: LuminaLogoVariant.full,
-          height: authLogoDesktopHeight,
+        const Padding(
+          padding: EdgeInsets.zero,
+          child: LuminaLogo(
+            variant: LuminaLogoVariant.full,
+            height: authLogoDesktopHeight,
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text(
           t.authTagline,
           style: theme.textTheme.titleMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+        const LumaWelcomeIllustration(height: 68),
+        const SizedBox(height: 16),
         _BrandHighlight(icon: Icons.task_alt_rounded, text: t.navTasks),
         const SizedBox(height: 10),
-        _BrandHighlight(icon: Icons.shopping_bag_outlined, text: t.navShopping),
+        _BrandHighlight(icon: Icons.shopping_bag_rounded, text: t.navShopping),
         const SizedBox(height: 10),
-        _BrandHighlight(icon: Icons.payments_outlined, text: t.navExpenses),
+        _BrandHighlight(icon: Icons.payments_rounded, text: t.navExpenses),
       ],
     );
   }
@@ -981,11 +992,13 @@ class _FeedbackBox extends StatelessWidget {
     required this.message,
     required this.icon,
     required this.tone,
+    this.subtle = false,
   });
 
   final String message;
   final IconData icon;
   final LuminaBadgeTone tone;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
@@ -1014,8 +1027,17 @@ class _FeedbackBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: bg,
+        color: subtle
+            ? (isDark ? LuminaTokens.escuroSuperficie : LuminaTokens.marfim)
+            : bg,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
+        border: subtle
+            ? Border.all(
+                color: isDark
+                    ? LuminaTokens.escuroBordaSuave
+                    : LuminaTokens.bordaSuave,
+              )
+            : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

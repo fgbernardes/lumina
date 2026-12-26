@@ -448,18 +448,30 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
       }
     }
 
-    Widget buildTrailing(Widget badge) => Row(
-      mainAxisSize: MainAxisSize.min,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasTrailingActions = kind == _TileKind.bought || menu != null;
+    final trailingActions = hasTrailingActions
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (kind == _TileKind.bought)
+                IconButton(
+                  key: Key('shopping-create-expense-${item.id}'),
+                  tooltip: t.expenseCreateFromItem,
+                  icon: const Icon(Icons.euro),
+                  onPressed: busy ? null : createExpenseFromItem,
+                ),
+              ?menu,
+            ],
+          )
+        : null;
+
+    Widget buildSubtitleWithBadge(Widget badge) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (kind == _TileKind.bought)
-          IconButton(
-            key: Key('shopping-create-expense-${item.id}'),
-            tooltip: t.expenseCreateFromItem,
-            icon: const Icon(Icons.euro),
-            onPressed: busy ? null : createExpenseFromItem,
-          ),
+        ?subtitle,
+        const SizedBox(height: 6),
         badge,
-        ?menu,
       ],
     );
 
@@ -469,21 +481,23 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         child: ListTile(
           key: Key('shopping-tile-${item.id}'),
           title: Text(item.name),
-          subtitle: subtitle,
-          trailing: buildTrailing(
+          subtitle: buildSubtitleWithBadge(
             LuminaStatusBadge(
               label: t.shoppingBadgeCancelled,
               icon: Icons.block,
               tone: LuminaBadgeTone.neutral,
             ),
           ),
+          trailing: trailingActions,
         ),
       );
     }
     final isBought = kind == _TileKind.bought;
     return LuminaCard(
       padding: EdgeInsets.zero,
-      borderColor: isBought ? LuminaTokens.turquesa : null,
+      borderColor: isBought
+          ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
+          : null,
       child: ListTile(
         key: Key('shopping-tile-${item.id}'),
         leading: Checkbox(
@@ -500,8 +514,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 )
               : null,
         ),
-        subtitle: subtitle,
-        trailing: buildTrailing(
+        subtitle: buildSubtitleWithBadge(
           LuminaStatusBadge(
             label: isBought ? t.shoppingBadgeBought : t.shoppingBadgeNeeded,
             icon: isBought
@@ -510,6 +523,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             tone: isBought ? LuminaBadgeTone.success : LuminaBadgeTone.info,
           ),
         ),
+        trailing: trailingActions,
       ),
     );
   }

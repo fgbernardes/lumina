@@ -7,6 +7,8 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../domain/models/enums.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/dashboard.dart';
 import '../../shared/widgets/lumina_shell.dart';
@@ -269,7 +271,7 @@ class MyDashboardView extends ConsumerWidget {
           LuminaStatTile(
             tileKey: const Key('my-due-soon'),
             icon: Icons.schedule,
-            label: t.dashDueSoon,
+            label: t.dashDueSoon.replaceAll('48 h', '48\u00A0h'),
             value: '${d.dueSoon}',
             tone: d.dueSoon > 0
                 ? LuminaBadgeTone.warning
@@ -344,6 +346,28 @@ class SpaceDashboardPanel extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final me = ref.watch(authRepositoryProvider).userId;
     final p = spaceDashboardProvider(spaceId);
+    final floorZones =
+        ref.watch(zonesForSpaceProvider(spaceId)).value ?? const [];
+    ZoneKind kindForZone(String? zoneId, String? name) {
+      if (zoneId != null) {
+        for (final fz in floorZones) {
+          if (fz.id == zoneId) return fz.kind;
+        }
+      }
+      final n = (name ?? '').toLowerCase();
+      if (n.contains('cozinha')) return ZoneKind.kitchen;
+      if (n.contains('sala')) return ZoneKind.livingRoom;
+      if (n.contains('quarto')) return ZoneKind.bedroom;
+      if (n.contains('banho') || n.contains('wc')) return ZoneKind.bathroom;
+      if (n.contains('lavandaria')) return ZoneKind.laundry;
+      if (n.contains('varanda')) return ZoneKind.balcony;
+      if (n.contains('garagem')) return ZoneKind.garageBay;
+      if (n.contains('escrit')) return ZoneKind.workspace;
+      if (n.contains('arrumo') || n.contains('despensa')) {
+        return ZoneKind.storageArea;
+      }
+      return ZoneKind.other;
+    }
     final router = GoRouter.maybeOf(context);
     return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),
@@ -379,6 +403,12 @@ class SpaceDashboardPanel extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
+                        LuminaZoneFurniture(
+                          kind: kindForZone(z.zoneId, z.name),
+                          size: 42,
+                          showBackdrop: true,
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             zoneLabel(t, z.name),
@@ -403,6 +433,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
                     LuminaProgressBar(
                       completed: z.done,
                       total: z.todo + z.inProgress + z.done,
+                      labelWeight: FontWeight.w400,
                       label: t.dashZoneCounts(
                         z.todo,
                         z.inProgress,

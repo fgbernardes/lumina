@@ -14,7 +14,10 @@ import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 
 /// Membros do espaço atual e, para um admin, convites pendentes.
 class MembersScreen extends ConsumerStatefulWidget {
@@ -437,35 +440,59 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final member = widget.member;
     final isSelf = member.userId == widget.myId;
     final canEdit = widget.isAdmin && member.role != SpaceRole.admin;
-    return Column(
-      key: Key('members-item-${member.userId}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            member.userId == widget.myId
-                ? t.dashMemberYou(
-                    memberDisplayName(member, t.dashUnknownMember),
-                  )
-                : memberDisplayName(member, t.dashUnknownMember),
-          ),
-          subtitle: Text(
-            member.isOwner
-                ? '${t.roleAdmin} · ${t.roleOwner}'
-                : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember),
-          ),
-          trailing: widget.isAdmin
-              ? Row(
+    final rawName = memberDisplayName(member, t.dashUnknownMember);
+    final displayName = isSelf ? t.dashMemberYou(rawName) : rawName;
+    final roleText = member.isOwner
+        ? '${t.roleAdmin} · ${t.roleOwner}'
+        : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember);
+
+    return LuminaCard(
+      key: Key('members-card-${member.userId}'),
+      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        key: Key('members-item-${member.userId}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              LuminaMemberAvatar(
+                name: rawName,
+                size: 46,
+                highlight: member.isOwner,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(roleText, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              if (widget.isAdmin)
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       key: Key('members-adjust-points-${member.userId}'),
                       tooltip: t.membersAdjustPoints,
-                      icon: const Icon(Icons.stars_outlined),
+                      icon: const Icon(Icons.stars_rounded),
+                      color: isDark
+                          ? LuminaTokens.ambar
+                          : LuminaTokens.verdeProfundo,
                       onPressed: _busy
                           ? null
                           : () => _openAdjustPoints(context, member),
@@ -514,38 +541,63 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                         ],
                       ),
                   ],
-                )
-              : null,
-        ),
-        if (isSelf)
-          SwitchListTile(
-            key: const Key('members-my-ranking'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(t.membersShowInRanking),
-            subtitle: Text(t.membersShowInRankingHint),
-            value: member.showInRanking,
-            onChanged: _busy ? null : _setRanking,
+                ),
+            ],
           ),
-        if (canEdit) ...[
-          SwitchListTile(
-            key: Key('members-see-expenses-${member.userId}'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(t.membersSeeExpenses),
-            value: member.canSeeExpenses,
-            onChanged: _busy ? null : (v) => _set(expenses: v),
-          ),
-          SwitchListTile(
-            key: Key('members-see-tasks-${member.userId}'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(t.membersSeeOthersTasks),
-            value: member.canSeeOthersTasks,
-            onChanged: _busy ? null : (v) => _set(tasks: v),
-          ),
+          if (isSelf || canEdit) ...[
+            const SizedBox(height: 10),
+            Material(
+              color: isDark
+                  ? LuminaTokens.escuroSuperficie
+                  : LuminaTokens.marfim,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                side: BorderSide(
+                  color: isDark
+                      ? LuminaTokens.escuroBordaSuave
+                      : LuminaTokens.bordaSuave,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Column(
+                children: [
+                  if (isSelf)
+                    SwitchListTile(
+                      key: const Key('members-my-ranking'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(t.membersShowInRanking),
+                      subtitle: Text(t.membersShowInRankingHint),
+                      value: member.showInRanking,
+                      onChanged: _busy ? null : _setRanking,
+                    ),
+                  if (canEdit) ...[
+                    SwitchListTile(
+                      key: Key('members-see-expenses-${member.userId}'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(t.membersSeeExpenses),
+                      value: member.canSeeExpenses,
+                      onChanged: _busy ? null : (v) => _set(expenses: v),
+                    ),
+                    SwitchListTile(
+                      key: Key('members-see-tasks-${member.userId}'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(t.membersSeeOthersTasks),
+                      value: member.canSeeOthersTasks,
+                      onChanged: _busy ? null : (v) => _set(tasks: v),
+                    ),
+                  ],
+                ],
+              ),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

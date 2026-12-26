@@ -7,6 +7,7 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../domain/models/enums.dart';
@@ -207,28 +208,44 @@ class _SpaceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final role = space.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
+    final activeColor = isDark
+        ? LuminaTokens.turquesa
+        : LuminaTokens.verdeProfundo;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: LuminaCard(
         padding: EdgeInsets.zero,
-        borderColor: selected ? LuminaTokens.turquesa : null,
+        borderColor: selected ? activeColor : null,
         child: ListTile(
           leading: Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
               color: selected
-                  ? LuminaTokens.mentaSuave
-                  : LuminaTokens.superficieSuave,
+                  ? (isDark
+                        ? LuminaTokens.escuroMentaSuave
+                        : LuminaTokens.mentaSuave)
+                  : (isDark
+                        ? LuminaTokens.escuroSuperficieSuave
+                        : LuminaTokens.superficieSuave),
               borderRadius: BorderRadius.circular(LuminaRadius.sm),
             ),
             child: Icon(
-              Icons.home_work_outlined,
-              color: selected ? LuminaTokens.verdeProfundo : LuminaTokens.noite,
+              spaceKindIcon(space.kind),
+              color: selected
+                  ? activeColor
+                  : (isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo),
             ),
           ),
-          title: Text(space.name),
+          title: Text(
+            space.name,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           subtitle: Text('${spaceKindLabel(t, space.kind)} · $role'),
           selected: selected,
           trailing: (selected || onRename != null || onDelete != null)
@@ -238,7 +255,7 @@ class _SpaceTile extends StatelessWidget {
                     if (selected)
                       Icon(
                         Icons.check_circle,
-                        color: LuminaTokens.verdeProfundo,
+                        color: activeColor,
                         semanticLabel: t.spaceSelected,
                       ),
                     if (onRename != null || onDelete != null)

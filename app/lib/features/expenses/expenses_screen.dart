@@ -400,6 +400,7 @@ class _ExpensesBody extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       LuminaLumaBanner(message: t.expensesSettleLumaTip),
+                      const SizedBox(height: 12),
                     ],
                   ),
                 ),
@@ -490,6 +491,8 @@ class _ExpenseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final split = switch (expense.split) {
       SplitMethod.equal => t.expensesSplitEqual,
       SplitMethod.shares => t.expensesSplitShares,
@@ -499,39 +502,52 @@ class _ExpenseTile extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: ListTile(
         key: Key('expenses-item-${expense.id}'),
+        isThreeLine: true,
         leading: Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: LuminaTokens.infoFundo,
+            color: isDark
+                ? LuminaTokens.escuroMentaSuave
+                : LuminaTokens.mentaSuave,
             borderRadius: BorderRadius.circular(LuminaRadius.sm),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.receipt_long_outlined,
-            color: LuminaTokens.azul,
+            color: isDark
+                ? LuminaTokens.turquesa
+                : LuminaTokens.verdeProfundo,
           ),
         ),
-        title: Text(expense.title),
-        subtitle: Text(
-          '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
+        title: Text(
+          expense.title,
+          style: theme.textTheme.titleMedium,
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 2),
+            Text(
+              '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
+            ),
+            const SizedBox(height: 8),
+            // Montante em linha propria e com simbolo de euro unico (ex.: 45,00 €)
             LuminaStatusBadge(
+              key: Key('expenses-amount-${expense.id}'),
               label: formatEuros(expense.amountCents),
-              icon: Icons.euro,
+              icon: Icons.payments_outlined,
               tone: LuminaBadgeTone.info,
             ),
-            if (onDelete != null)
-              IconButton(
+          ],
+        ),
+        trailing: onDelete != null
+            ? IconButton(
                 key: Key('expenses-delete-${expense.id}'),
                 tooltip: t.expensesDelete,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: onDelete,
-              ),
-          ],
-        ),
+              )
+            : null,
       ),
     );
   }

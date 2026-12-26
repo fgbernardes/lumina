@@ -362,17 +362,27 @@ class _TaskListState extends ConsumerState<_TaskList> {
 
   Widget _tile(Task task, {required _TileKind kind}) {
     final t = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sub = _subtitle(task);
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
         padding: EdgeInsets.zero,
+        margin: const EdgeInsets.symmetric(vertical: 4),
         child: ListTile(
           key: Key('task-tile-${task.id}'),
+          dense: true,
           title: Text(task.title),
-          subtitle: _subtitle(task),
-          trailing: LuminaStatusBadge(
-            label: t.tasksStatusCancelled,
-            icon: Icons.block,
-            tone: LuminaBadgeTone.neutral,
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ?sub,
+              const SizedBox(height: 6),
+              LuminaStatusBadge(
+                label: t.tasksStatusCancelled,
+                icon: Icons.block,
+                tone: LuminaBadgeTone.neutral,
+              ),
+            ],
           ),
           onTap: () => _open(task),
         ),
@@ -395,9 +405,13 @@ class _TaskListState extends ConsumerState<_TaskList> {
     );
     return LuminaCard(
       padding: EdgeInsets.zero,
-      borderColor: isDone ? LuminaTokens.turquesa : null,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      borderColor: isDone
+          ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
+          : null,
       child: ListTile(
         key: Key('task-tile-${task.id}'),
+        dense: true,
         leading: Checkbox(
           key: Key('task-check-${task.id}'),
           value: isDone,
@@ -414,17 +428,27 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 )
               : null,
         ),
-        subtitle: _subtitle(task),
-        trailing: LuminaStatusBadge(
-          label: isDone
-              ? t.tasksStatusDone
-              : (inProgress ? t.tasksStatusInProgress : t.tasksStatusTodo),
-          icon: isDone
-              ? Icons.check_circle_outline
-              : (inProgress ? Icons.timelapse : Icons.radio_button_unchecked),
-          tone: isDone
-              ? LuminaBadgeTone.success
-              : (inProgress ? LuminaBadgeTone.info : LuminaBadgeTone.warning),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ?sub,
+            const SizedBox(height: 6),
+            LuminaStatusBadge(
+              label: isDone
+                  ? t.tasksStatusDone
+                  : (inProgress ? t.tasksStatusInProgress : t.tasksStatusTodo),
+              icon: isDone
+                  ? Icons.check_circle_outline
+                  : (inProgress
+                        ? Icons.timelapse
+                        : Icons.radio_button_unchecked),
+              tone: isDone
+                  ? LuminaBadgeTone.success
+                  : (inProgress
+                        ? LuminaBadgeTone.info
+                        : LuminaBadgeTone.warning),
+            ),
+          ],
         ),
         onTap: () => _open(task),
       ),
