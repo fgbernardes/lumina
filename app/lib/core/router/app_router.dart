@@ -21,6 +21,7 @@ import '../../features/spaces/invite_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
+import '../config/auth_redirect.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -164,13 +165,25 @@ class StreamListenable extends ChangeNotifier {
   }
 }
 
+/// Ligações com que o telemóvel abre a app. Vazio por omissão (Web e testes):
+/// o `main` troca-o pelas ligações reais.
+final deepLinksProvider = Provider<Stream<Uri>>((_) => const Stream.empty());
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
   final refresh = StreamListenable(auth.authChanges());
   ref.onDispose(refresh.dispose);
-  return buildRouter(
+  final router = buildRouter(
     isLoggedIn: () => auth.isSignedIn,
     isPasswordRecovery: () => auth.isPasswordRecovery,
     refreshListenable: refresh,
   );
+  // O Supabase só trata das ligações de entrada (`login-callback`). As de
+  // convite têm de ser levadas daqui ao ecrã do convite.
+  final links = ref.watch(deepLinksProvider).listen((uri) {
+    final invite = uri.scheme == kAppId ? inviteRouteFromUri(uri) : null;
+    if (invite != null) router.go(invite);
+  }, onError: (_) {});
+  ref.onDispose(links.cancel);
+  return router;
 });

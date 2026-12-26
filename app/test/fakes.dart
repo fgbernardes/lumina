@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/account_repository.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
@@ -1377,6 +1378,7 @@ Widget scoped(
   PointsRepository? points,
   AccountRepository? account,
   DateTime Function()? clock,
+  Stream<Uri>? deepLinks,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -1401,6 +1403,7 @@ Widget scoped(
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     if (clock != null) clockProvider.overrideWithValue(clock),
+    if (deepLinks != null) deepLinksProvider.overrideWithValue(deepLinks),
   ],
   child: child,
 );
