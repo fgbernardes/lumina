@@ -359,7 +359,7 @@ Reproduzida pelo Claude sobre o `main` `949d75c`, num Postgres local e com teste
 
 ## Revisão do Gemini de 25/12/2026, Parte C (app Flutter)
 
-Confirmada pelo Claude sobre o `main` `0a3ec32`, com testes Flutter em `app/test/gemini_parte_c_test.dart`. A gravidade é a do Claude. Correções só na app (`fix/gemini-parte-c`), sem migração.
+Confirmada pelo Claude sobre o `main` `0a3ec32`, com testes Flutter em `app/test/gemini_parte_c_test.dart`. A gravidade é a do Claude. Correções na app (`fix/gemini-parte-c`); o GC-10 na `0036` (`fix/gc10-nome-espaco`).
 
 | Achado | Gravidade | Estado |
 | :---- | :---- | :---- |
@@ -372,4 +372,4 @@ Confirmada pelo Claude sobre o `main` `0a3ec32`, com testes Flutter em `app/test
 | GC-07: ecrãs com dados antigos depois de aprovar uma proposta, atualizar as despesas ou terminar a sessão | média | fechado na app |
 | GC-08: toques duplos na entrada e ao sair do espaço; sem rede, a app dizia que a sessão tinha expirado | média | fechado na app |
 | GC-09: o total de pontos podia ser a soma dos últimos 50 eventos | baixa | fechado na app |
-| GC-10: um admin que não é dono consegue mudar o nome do espaço pela API | baixa | aberto; a app já só o mostra ao dono, e fechar na base de dados pede uma migração |
+| GC-10: um admin que não é dono conseguia mudar o nome do espaço pela API | baixa | fechado na `0036`, por aplicar no Lumina prod |
