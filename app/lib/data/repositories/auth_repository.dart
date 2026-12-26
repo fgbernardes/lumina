@@ -16,6 +16,9 @@ enum AuthFailure {
 
   /// O servidor não conseguiu enviar o email (confirmação ou recuperação).
   emailNotSent,
+
+  /// O servidor recusou por haver pedidos a mais em pouco tempo.
+  tooManyRequests,
   notConfigured,
   socialFailed,
   socialCancelled,
@@ -63,6 +66,10 @@ abstract class AuthRepository {
     required String displayName,
     String? from,
   });
+
+  /// Volta a enviar o email de confirmação do registo. O servidor responde da
+  /// mesma forma se a conta não existir ou já estiver confirmada.
+  Future<void> resendConfirmation({required String email, String? from});
   Future<void> resetPassword({required String email});
   Future<void> updatePassword({required String password});
   Future<void> signOut();
@@ -97,6 +104,9 @@ class UnconfiguredAuthRepository implements AuthRepository {
     required String displayName,
     String? from,
   }) => Future.error(const AuthError(AuthFailure.notConfigured));
+  @override
+  Future<void> resendConfirmation({required String email, String? from}) =>
+      Future.error(const AuthError(AuthFailure.notConfigured));
   @override
   Future<void> resetPassword({required String email}) =>
       Future.error(const AuthError(AuthFailure.notConfigured));
@@ -214,6 +224,16 @@ class SupabaseAuthRepository implements AuthRepository {
   });
 
   @override
+  Future<void> resendConfirmation({required String email, String? from}) =>
+      _guard(() async {
+        await _auth.resend(
+          type: OtpType.signup,
+          email: email,
+          emailRedirectTo: authReturnTo(from: from),
+        );
+      });
+
+  @override
   Future<void> resetPassword({required String email}) => _guard(() async {
     await _auth.resetPasswordForEmail(email, redirectTo: authEmailRedirectTo());
   });
@@ -288,6 +308,9 @@ AuthFailure mapAuthCode(String? code, String message) {
       return AuthFailure.userExists;
     case 'weak_password':
       return AuthFailure.weakPassword;
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return AuthFailure.tooManyRequests;
   }
   final m = message.toLowerCase();
   if (m.contains('invalid login')) return AuthFailure.invalidCredentials;

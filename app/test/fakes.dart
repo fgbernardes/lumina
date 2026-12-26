@@ -114,6 +114,16 @@ class FakeAuth implements AuthRepository {
     return signUpOutcome;
   }
 
+  Object? resendError;
+  Completer<void>? resendGate;
+
+  @override
+  Future<void> resendConfirmation({required String email, String? from}) async {
+    calls.add('resend:$email${from == null ? '' : ':$from'}');
+    if (resendGate != null) await resendGate!.future;
+    if (resendError != null) throw resendError!;
+  }
+
   @override
   Future<void> resetPassword({required String email}) async {
     calls.add('resetPassword:$email');
@@ -1373,6 +1383,17 @@ class FakeAccount implements AccountRepository {
     saveCalls.add(name.trim());
     if (saveError != null) throw saveError!;
     displayName = name.trim();
+  }
+
+  Object? deleteError;
+  Completer<void>? deleteGate;
+  int deleteCalls = 0;
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteCalls++;
+    if (deleteGate != null) await deleteGate!.future;
+    if (deleteError != null) throw deleteError!;
   }
 }
 

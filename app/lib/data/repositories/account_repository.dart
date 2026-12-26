@@ -9,6 +9,10 @@ const int kMaxDisplayNameLength = 60;
 abstract class AccountRepository {
   Future<String> getMyDisplayName();
   Future<void> updateDisplayName(String displayName);
+
+  /// Elimina a conta de quem tem sessão (RPC `delete_my_account`, 0020).
+  /// Não termina a sessão neste dispositivo: isso fica para quem chama.
+  Future<void> deleteAccount();
 }
 
 class SupabaseAccountRepository implements AccountRepository {
@@ -40,4 +44,7 @@ class SupabaseAccountRepository implements AccountRepository {
         .select('id');
     ensureRowUpdated(rows);
   }
+
+  @override
+  Future<void> deleteAccount() => _client.rpc<void>('delete_my_account');
 }

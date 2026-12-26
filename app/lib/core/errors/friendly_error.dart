@@ -89,6 +89,17 @@ String friendlyErrorMessage(
   return fallback ?? t.errorGeneric;
 }
 
+/// Erro ao eliminar a conta. Uma recusa da base de dados não se resolve a
+/// tentar outra vez, por isso indica o contacto.
+String accountDeleteErrorMessage(AppLocalizations t, Object error) {
+  final text = friendlyErrorMessage(t, error);
+  if (text == t.errorNetwork || text == t.errorSessionExpired) return text;
+  final code = error is PostgrestException ? (error.code ?? '') : '';
+  final refused =
+      code == '42501' || code == 'P0001' || RegExp(r'^23\d{3}$').hasMatch(code);
+  return refused ? t.accountDeleteRefused : t.accountDeleteError;
+}
+
 /// Erro ao aceitar um convite: só a falta de rede e a sessão expirada têm
 /// mensagem própria; o resto é o código não servir.
 String inviteErrorMessage(AppLocalizations t, Object error) {
