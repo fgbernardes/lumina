@@ -514,15 +514,10 @@ class _ExpenseTile extends StatelessWidget {
           ),
           child: Icon(
             Icons.receipt_long_outlined,
-            color: isDark
-                ? LuminaTokens.turquesa
-                : LuminaTokens.verdeProfundo,
+            color: isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo,
           ),
         ),
-        title: Text(
-          expense.title,
-          style: theme.textTheme.titleMedium,
-        ),
+        title: Text(expense.title, style: theme.textTheme.titleMedium),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

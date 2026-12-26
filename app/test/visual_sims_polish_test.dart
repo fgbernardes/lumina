@@ -42,24 +42,27 @@ double _contrast(Color a, Color b) {
 
 void main() {
   group('Paleta oficial e contraste WCAG 2.2 AA (claro e escuro)', () {
-    test('tema claro usa Verde profundo nos sublinhados e indicadores ativos', () {
-      final light = LuminaTheme.light();
-      expect(light.tabBarTheme.indicatorColor, LuminaTokens.verdeProfundo);
-      expect(light.navigationBarTheme.backgroundColor, LuminaTokens.marfim);
-      expect(
-        light.navigationBarTheme.indicatorColor,
-        LuminaTokens.verdeProfundo,
-      );
-      expect(
-        _contrast(LuminaTokens.verdeProfundo, LuminaTokens.marfim),
-        greaterThanOrEqualTo(4.5),
-      );
-      // Verde Lumina sobre Marfim falha WCAG AA e nunca deve ser indicador ativo claro
-      expect(
-        _contrast(LuminaTokens.turquesa, LuminaTokens.marfim),
-        lessThan(3.0),
-      );
-    });
+    test(
+      'tema claro usa Verde profundo nos sublinhados e indicadores ativos',
+      () {
+        final light = LuminaTheme.light();
+        expect(light.tabBarTheme.indicatorColor, LuminaTokens.verdeProfundo);
+        expect(light.navigationBarTheme.backgroundColor, LuminaTokens.marfim);
+        expect(
+          light.navigationBarTheme.indicatorColor,
+          LuminaTokens.verdeProfundo,
+        );
+        expect(
+          _contrast(LuminaTokens.verdeProfundo, LuminaTokens.marfim),
+          greaterThanOrEqualTo(4.5),
+        );
+        // Verde Lumina sobre Marfim falha WCAG AA e nunca deve ser indicador ativo claro
+        expect(
+          _contrast(LuminaTokens.turquesa, LuminaTokens.marfim),
+          lessThan(3.0),
+        );
+      },
+    );
 
     test('tema escuro uniformizado em Azul petroleo, Marfim, Verde Lumina e Lavanda', () {
       final dark = LuminaTheme.dark();
@@ -77,12 +80,36 @@ void main() {
       expect(btnSide?.color, LuminaTokens.marfim);
 
       final pairs = <(String, Color, Color)>[
-        ('Marfim sobre Azul petroleo', LuminaTokens.marfim, LuminaTokens.azulPetroleo),
-        ('Verde Lumina sobre Azul petroleo', LuminaTokens.turquesa, LuminaTokens.azulPetroleo),
-        ('Azul petroleo sobre Lavanda (Em curso)', LuminaTokens.azulPetroleo, LuminaTokens.lavanda),
-        ('Azul petroleo sobre Ambar (Pontos)', LuminaTokens.azulPetroleo, LuminaTokens.ambar),
-        ('Marfim sobre Verde profundo (Botao escuro)', LuminaTokens.marfim, LuminaTokens.verdeProfundo),
-        ('Lavanda foco sobre superficie escura', LuminaTokens.lavanda, LuminaTokens.escuroSuperficie),
+        (
+          'Marfim sobre Azul petroleo',
+          LuminaTokens.marfim,
+          LuminaTokens.azulPetroleo,
+        ),
+        (
+          'Verde Lumina sobre Azul petroleo',
+          LuminaTokens.turquesa,
+          LuminaTokens.azulPetroleo,
+        ),
+        (
+          'Azul petroleo sobre Lavanda (Em curso)',
+          LuminaTokens.azulPetroleo,
+          LuminaTokens.lavanda,
+        ),
+        (
+          'Azul petroleo sobre Ambar (Pontos)',
+          LuminaTokens.azulPetroleo,
+          LuminaTokens.ambar,
+        ),
+        (
+          'Marfim sobre Verde profundo (Botao escuro)',
+          LuminaTokens.marfim,
+          LuminaTokens.verdeProfundo,
+        ),
+        (
+          'Lavanda foco sobre superficie escura',
+          LuminaTokens.lavanda,
+          LuminaTokens.escuroSuperficie,
+        ),
       ];
       for (final (label, fg, bg) in pairs) {
         final ratio = _contrast(fg, bg);
@@ -154,119 +181,124 @@ void main() {
       expect(find.text('Supermercado'), findsOneWidget);
     });
 
-    testWidgets('Membros apresenta cartoes individuais com avatar circular em Lavanda', (
-      tester,
-    ) async {
-      const members = [
-        SpaceMember(
-          userId: 'u1',
-          role: SpaceRole.admin,
-          relationship: 'owner',
-          canSeeExpenses: true,
-          canSeeOthersTasks: true,
-          showInRanking: true,
-          displayName: 'Filipe Bernardes',
-        ),
-        SpaceMember(
-          userId: 'u2',
-          role: SpaceRole.member,
-          canSeeExpenses: true,
-          canSeeOthersTasks: false,
-          showInRanking: true,
-          displayName: 'Ana Silva',
-        ),
-      ];
+    testWidgets(
+      'Membros apresenta cartoes individuais com avatar circular em Lavanda',
+      (tester) async {
+        const members = [
+          SpaceMember(
+            userId: 'u1',
+            role: SpaceRole.admin,
+            relationship: 'owner',
+            canSeeExpenses: true,
+            canSeeOthersTasks: true,
+            showInRanking: true,
+            displayName: 'Filipe Bernardes',
+          ),
+          SpaceMember(
+            userId: 'u2',
+            role: SpaceRole.member,
+            canSeeExpenses: true,
+            canSeeOthersTasks: false,
+            showInRanking: true,
+            displayName: 'Ana Silva',
+          ),
+        ];
 
-      await tester.pumpWidget(
-        scoped(
-          localized(child: const MembersScreen()),
-          auth: FakeAuth(signedIn: true),
-          members: FakeSpaceMembers(members),
-        ),
-      );
-      final c = ProviderScope.containerOf(
-        tester.element(find.byType(MembersScreen)),
-      );
-      await c.read(currentSpaceProvider.notifier).select('s1');
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          scoped(
+            localized(child: const MembersScreen()),
+            auth: FakeAuth(signedIn: true),
+            members: FakeSpaceMembers(members),
+          ),
+        );
+        final c = ProviderScope.containerOf(
+          tester.element(find.byType(MembersScreen)),
+        );
+        await c.read(currentSpaceProvider.notifier).select('s1');
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('members-card-u1')), findsOneWidget);
-      expect(find.byKey(const Key('members-card-u2')), findsOneWidget);
-      expect(find.byType(LuminaMemberAvatar), findsNWidgets(2));
-      expect(find.text('FB'), findsOneWidget);
-      expect(find.text('AS'), findsOneWidget);
-    });
+        expect(find.byKey(const Key('members-card-u1')), findsOneWidget);
+        expect(find.byKey(const Key('members-card-u2')), findsOneWidget);
+        expect(find.byType(LuminaMemberAvatar), findsNWidgets(2));
+        expect(find.text('FB'), findsOneWidget);
+        expect(find.text('AS'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Planta usa quatro cantos de selecao e visto apenas em Em dia', (
-      tester,
-    ) async {
-      final plan = Floorplan(
-        id: 'fp1',
-        spaceId: 's1',
-        gridCols: 6,
-        gridRows: 4,
-      );
-      final zones = [
-        Zone(
-          id: 'z-coz',
-          floorplanId: 'fp1',
+    testWidgets(
+      'Planta usa quatro cantos de selecao e visto apenas em Em dia',
+      (tester) async {
+        final plan = Floorplan(
+          id: 'fp1',
           spaceId: 's1',
-          name: 'Cozinha',
-          kind: ZoneKind.kitchen,
-          x: 0,
-          y: 0,
-          width: 3,
-          height: 2,
-          sortOrder: 0,
-        ),
-        Zone(
-          id: 'z-sala',
-          floorplanId: 'fp1',
+          gridCols: 6,
+          gridRows: 4,
+        );
+        final zones = [
+          Zone(
+            id: 'z-coz',
+            floorplanId: 'fp1',
+            spaceId: 's1',
+            name: 'Cozinha',
+            kind: ZoneKind.kitchen,
+            x: 0,
+            y: 0,
+            width: 3,
+            height: 2,
+            sortOrder: 0,
+          ),
+          Zone(
+            id: 'z-sala',
+            floorplanId: 'fp1',
+            spaceId: 's1',
+            name: 'Sala',
+            kind: ZoneKind.livingRoom,
+            x: 3,
+            y: 0,
+            width: 3,
+            height: 2,
+            sortOrder: 1,
+          ),
+        ];
+        final openTaskInKitchen = Task(
+          id: 't1',
           spaceId: 's1',
-          name: 'Sala',
-          kind: ZoneKind.livingRoom,
-          x: 3,
-          y: 0,
-          width: 3,
-          height: 2,
-          sortOrder: 1,
-        ),
-      ];
-      final openTaskInKitchen = Task(
-        id: 't1',
-        spaceId: 's1',
-        zoneId: 'z-coz',
-        title: 'Limpar fogao',
-        status: TaskStatus.todo,
-        points: 10,
-        createdAt: DateTime.utc(2026, 12, 26),
-      );
+          zoneId: 'z-coz',
+          title: 'Limpar fogao',
+          status: TaskStatus.todo,
+          points: 10,
+          createdAt: DateTime.utc(2026, 12, 26),
+        );
 
-      await tester.pumpWidget(
-        scoped(
-          localized(child: const FloorplanScreen()),
-          auth: FakeAuth(signedIn: true),
-          floorplan: FakeFloorplan(plan: plan, zones: zones),
-          tasks: FakeTasks([openTaskInKitchen]),
-        ),
-      );
-      final c = ProviderScope.containerOf(
-        tester.element(find.byType(FloorplanScreen)),
-      );
-      await c.read(currentSpaceProvider.notifier).select('s1');
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          scoped(
+            localized(child: const FloorplanScreen()),
+            auth: FakeAuth(signedIn: true),
+            floorplan: FakeFloorplan(plan: plan, zones: zones),
+            tasks: FakeTasks([openTaskInKitchen]),
+          ),
+        );
+        final c = ProviderScope.containerOf(
+          tester.element(find.byType(FloorplanScreen)),
+        );
+        await c.read(currentSpaceProvider.notifier).select('s1');
+        await tester.pumpAndSettle();
 
-      // Selecao usa 4 cantos (corner brackets), nao visto
-      expect(
-        find.byKey(const Key('floorplan-selection-brackets')),
-        findsOneWidget,
-      );
-      // Cozinha tem tarefa aberta (nao tem visto Em dia), Sala esta Em dia (tem visto)
-      expect(find.byKey(const Key('floorplan-zone-ok-z-coz')), findsNothing);
-      expect(find.byKey(const Key('floorplan-zone-ok-z-sala')), findsOneWidget);
-      // Moveis desenhados na planta e nas miniaturas
-      expect(find.byType(LuminaZoneFurniture), findsWidgets);
-    });
+        // Selecao usa 4 cantos (corner brackets), nao visto
+        expect(
+          find.byKey(const Key('floorplan-selection-brackets')),
+          findsOneWidget,
+        );
+        // Cozinha tem tarefa aberta (nao tem visto Em dia), Sala esta Em dia (tem visto)
+        expect(find.byKey(const Key('floorplan-zone-ok-z-coz')), findsNothing);
+        expect(
+          find.byKey(const Key('floorplan-zone-ok-z-sala')),
+          findsOneWidget,
+        );
+        // Moveis desenhados na planta e nas miniaturas
+        expect(find.byType(LuminaZoneFurniture), findsWidgets);
+      },
+    );
 
     testWidgets('Entrada mostra ilustracao de acolhimento da Luma', (
       tester,
@@ -289,9 +321,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        ProviderScope(
-          child: localized(child: const PrivacyScreen()),
-        ),
+        ProviderScope(child: localized(child: const PrivacyScreen())),
       );
       await tester.pumpAndSettle();
       expect(find.text('Onde ficam os teus dados'), findsOneWidget);

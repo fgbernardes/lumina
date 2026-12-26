@@ -71,89 +71,89 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          _PrivacyTopicBlock(
-            icon: Icons.public_rounded,
-            title: t.privacyEuTitle,
-            body: t.privacyEu,
-          ),
-          const SizedBox(height: 20),
-          _PrivacyTopicBlock(
-            icon: Icons.shield_outlined,
-            title: t.privacyRlsTitle,
-            body: t.privacyRls,
-          ),
-          const SizedBox(height: 20),
-          _PrivacyTopicBlock(
-            icon: Icons.lock_outline_rounded,
-            title: t.privacyEncryptionTitle,
-            body: t.privacyEncryption,
-          ),
-          const SizedBox(height: 20),
-          _PrivacyTopicBlock(
-            icon: Icons.download_for_offline_outlined,
-            title: t.privacyExportTitle,
-            body: t.privacyExport,
-          ),
-          const SizedBox(height: 12),
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: PrivacyPolicyLink(),
-          ),
-          const SizedBox(height: 24),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              FilledButton.icon(
-                key: const Key('privacy-export'),
-                onPressed: _busy ? null : _export,
-                icon: _busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_outlined),
-                label: Text(t.privacyExportAction),
-              ),
-              if (_exportedJson != null)
-                OutlinedButton.icon(
-                  key: const Key('privacy-export-copy'),
-                  onPressed: _copy,
-                  icon: const Icon(Icons.copy_outlined),
-                  label: Text(t.privacyExportCopy),
-                ),
-            ],
-          ),
-          if (_error != null) ...[
+            _PrivacyTopicBlock(
+              icon: Icons.public_rounded,
+              title: t.privacyEuTitle,
+              body: t.privacyEu,
+            ),
+            const SizedBox(height: 20),
+            _PrivacyTopicBlock(
+              icon: Icons.shield_outlined,
+              title: t.privacyRlsTitle,
+              body: t.privacyRls,
+            ),
+            const SizedBox(height: 20),
+            _PrivacyTopicBlock(
+              icon: Icons.lock_outline_rounded,
+              title: t.privacyEncryptionTitle,
+              body: t.privacyEncryption,
+            ),
+            const SizedBox(height: 20),
+            _PrivacyTopicBlock(
+              icon: Icons.download_for_offline_outlined,
+              title: t.privacyExportTitle,
+              body: t.privacyExport,
+            ),
             const SizedBox(height: 12),
-            Text(
-              _error!,
-              key: const Key('privacy-export-error'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: PrivacyPolicyLink(),
             ),
-          ],
-          if (_exportedJson != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              t.privacyExportReady,
-              style: Theme.of(context).textTheme.titleSmall,
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  key: const Key('privacy-export'),
+                  onPressed: _busy ? null : _export,
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.download_outlined),
+                  label: Text(t.privacyExportAction),
+                ),
+                if (_exportedJson != null)
+                  OutlinedButton.icon(
+                    key: const Key('privacy-export-copy'),
+                    onPressed: _copy,
+                    icon: const Icon(Icons.copy_outlined),
+                    label: Text(t.privacyExportCopy),
+                  ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                key: const Key('privacy-export-error'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              child: SelectableText(
-                _exportedJson!,
-                key: const Key('privacy-export-json'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(fontFamily: 'monospace'),
+            ],
+            if (_exportedJson != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                t.privacyExportReady,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: SelectableText(
+                  _exportedJson!,
+                  key: const Key('privacy-export-json'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontFamily: 'monospace'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -191,9 +191,7 @@ class _PrivacyTopicBlock extends StatelessWidget {
           child: Icon(
             icon,
             size: 20,
-            color: isDark
-                ? LuminaTokens.turquesa
-                : LuminaTokens.verdeProfundo,
+            color: isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo,
           ),
         ),
         const SizedBox(width: 12),

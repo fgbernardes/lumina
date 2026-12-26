@@ -368,6 +368,7 @@ class SpaceDashboardPanel extends ConsumerWidget {
       }
       return ZoneKind.other;
     }
+
     final router = GoRouter.maybeOf(context);
     return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),

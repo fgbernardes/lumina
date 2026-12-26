@@ -274,10 +274,9 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                 : t.floorplanZonePending(count);
           }
 
-          final activeZoneId =
-              items.any((z) => z.id == _selectedZoneId)
-                  ? _selectedZoneId
-                  : (items.isNotEmpty ? items.first.id : null);
+          final activeZoneId = items.any((z) => z.id == _selectedZoneId)
+              ? _selectedZoneId
+              : (items.isNotEmpty ? items.first.id : null);
 
           return ListView(
             key: listOnly ? const Key('floorplan-accessible-list') : null,
@@ -492,7 +491,8 @@ class _FloorplanZoneCell extends StatelessWidget {
                 ),
               ),
               // Quatro cantos de selecao (nunca visto) quando selecionada
-              if (selected) const Positioned.fill(child: LuminaCornerBrackets()),
+              if (selected)
+                const Positioned.fill(child: LuminaCornerBrackets()),
             ],
           ),
         ),

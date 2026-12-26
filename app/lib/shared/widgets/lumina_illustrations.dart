@@ -119,7 +119,9 @@ class LuminaZoneFurniture extends StatelessWidget {
             : LuminaTokens.marfim,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
         border: Border.all(
-          color: isDark ? LuminaTokens.escuroBordaSuave : LuminaTokens.bordaSuave,
+          color: isDark
+              ? LuminaTokens.escuroBordaSuave
+              : LuminaTokens.bordaSuave,
         ),
       ),
       child: painter,
@@ -142,7 +144,9 @@ class LuminaZoneFurniturePainter extends CustomPainter {
 
     final ink = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
     final shadow = Paint()
-      ..color = LuminaTokens.azulPetroleo.withValues(alpha: isDark ? 0.35 : 0.16)
+      ..color = LuminaTokens.azulPetroleo.withValues(
+        alpha: isDark ? 0.35 : 0.16,
+      )
       ..style = PaintingStyle.fill;
     final stroke = Paint()
       ..color = ink.withValues(alpha: 0.78)
@@ -202,7 +206,10 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     canvas.drawRRect(rr, stroke);
 
     // 4 bicos com aro interior
-    final burnerFill = Paint()..color = LuminaTokens.azulPetroleo.withValues(alpha: isDark ? 0.65 : 0.85);
+    final burnerFill = Paint()
+      ..color = LuminaTokens.azulPetroleo.withValues(
+        alpha: isDark ? 0.65 : 0.85,
+      );
     final burnerAccent = Paint()..color = LuminaTokens.ambar;
     final positions = [
       Offset(rect.left + rect.width * 0.30, rect.top + rect.height * 0.30),
@@ -353,8 +360,14 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     );
     canvas.drawRRect(duvetRR, stroke);
     canvas.drawLine(
-      Offset(duvetRect.left + u * 0.04, duvetRect.top + duvetRect.height * 0.22),
-      Offset(duvetRect.right - u * 0.04, duvetRect.top + duvetRect.height * 0.22),
+      Offset(
+        duvetRect.left + u * 0.04,
+        duvetRect.top + duvetRect.height * 0.22,
+      ),
+      Offset(
+        duvetRect.right - u * 0.04,
+        duvetRect.top + duvetRect.height * 0.22,
+      ),
       stroke,
     );
   }
@@ -442,7 +455,10 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     final leafPaint = Paint()..color = LuminaTokens.turquesa;
     for (int i = 0; i < 6; i++) {
       final a = i * math.pi / 3;
-      final lc = Offset(c.dx + math.cos(a) * u * 0.16, c.dy + math.sin(a) * u * 0.16);
+      final lc = Offset(
+        c.dx + math.cos(a) * u * 0.16,
+        c.dy + math.sin(a) * u * 0.16,
+      );
       canvas.drawCircle(lc, u * 0.11, leafPaint);
       canvas.drawCircle(lc, u * 0.11, stroke);
     }
@@ -678,7 +694,9 @@ class _LumaWelcomePainter extends CustomPainter {
     canvas.drawOval(
       rug,
       Paint()
-        ..color = (isDark ? LuminaTokens.escuroMentaSuave : LuminaTokens.mentaSuave),
+        ..color = (isDark
+            ? LuminaTokens.escuroMentaSuave
+            : LuminaTokens.mentaSuave),
     );
 
     // Vaso domestico a direita
@@ -695,19 +713,35 @@ class _LumaWelcomePainter extends CustomPainter {
     final leafLight = Paint()..color = LuminaTokens.turquesa;
     final leafDeep = Paint()..color = LuminaTokens.verdeProfundo;
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.61, h * 0.42), width: w * 0.14, height: h * 0.28),
+      Rect.fromCenter(
+        center: Offset(w * 0.61, h * 0.42),
+        width: w * 0.14,
+        height: h * 0.28,
+      ),
       leafLight,
     );
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.73, h * 0.40), width: w * 0.14, height: h * 0.30),
+      Rect.fromCenter(
+        center: Offset(w * 0.73, h * 0.40),
+        width: w * 0.14,
+        height: h * 0.30,
+      ),
       leafDeep,
     );
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.67, h * 0.32), width: w * 0.13, height: h * 0.30),
+      Rect.fromCenter(
+        center: Offset(w * 0.67, h * 0.32),
+        width: w * 0.13,
+        height: h * 0.30,
+      ),
       leafLight,
     );
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.67, h * 0.32), width: w * 0.13, height: h * 0.30),
+      Rect.fromCenter(
+        center: Offset(w * 0.67, h * 0.32),
+        width: w * 0.13,
+        height: h * 0.30,
+      ),
       stroke,
     );
 
@@ -735,7 +769,11 @@ class _LumaWelcomePainter extends CustomPainter {
 
     // Olhos e sorriso da Luma
     final eyePaint = Paint()..color = LuminaTokens.azulPetroleo;
-    canvas.drawCircle(starCenter.translate(-h * 0.06, -h * 0.02), 2.1, eyePaint);
+    canvas.drawCircle(
+      starCenter.translate(-h * 0.06, -h * 0.02),
+      2.1,
+      eyePaint,
+    );
     canvas.drawCircle(starCenter.translate(h * 0.06, -h * 0.02), 2.1, eyePaint);
     final smile = Rect.fromCenter(
       center: starCenter.translate(0, h * 0.03),

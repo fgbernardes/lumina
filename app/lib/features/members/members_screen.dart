@@ -560,39 +560,42 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 child: Column(
-                children: [
-                  if (isSelf)
-                    SwitchListTile(
-                      key: const Key('members-my-ranking'),
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(t.membersShowInRanking),
-                      subtitle: Text(t.membersShowInRankingHint),
-                      value: member.showInRanking,
-                      onChanged: _busy ? null : _setRanking,
-                    ),
-                  if (canEdit) ...[
-                    SwitchListTile(
-                      key: Key('members-see-expenses-${member.userId}'),
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(t.membersSeeExpenses),
-                      value: member.canSeeExpenses,
-                      onChanged: _busy ? null : (v) => _set(expenses: v),
-                    ),
-                    SwitchListTile(
-                      key: Key('members-see-tasks-${member.userId}'),
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(t.membersSeeOthersTasks),
-                      value: member.canSeeOthersTasks,
-                      onChanged: _busy ? null : (v) => _set(tasks: v),
-                    ),
+                  children: [
+                    if (isSelf)
+                      SwitchListTile(
+                        key: const Key('members-my-ranking'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(t.membersShowInRanking),
+                        subtitle: Text(t.membersShowInRankingHint),
+                        value: member.showInRanking,
+                        onChanged: _busy ? null : _setRanking,
+                      ),
+                    if (canEdit) ...[
+                      SwitchListTile(
+                        key: Key('members-see-expenses-${member.userId}'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(t.membersSeeExpenses),
+                        value: member.canSeeExpenses,
+                        onChanged: _busy ? null : (v) => _set(expenses: v),
+                      ),
+                      SwitchListTile(
+                        key: Key('members-see-tasks-${member.userId}'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(t.membersSeeOthersTasks),
+                        value: member.canSeeOthersTasks,
+                        onChanged: _busy ? null : (v) => _set(tasks: v),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
               ),
             ),
           ],

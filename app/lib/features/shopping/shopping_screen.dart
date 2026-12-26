@@ -468,11 +468,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
     Widget buildSubtitleWithBadge(Widget badge) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ?subtitle,
-        const SizedBox(height: 6),
-        badge,
-      ],
+      children: [?subtitle, const SizedBox(height: 6), badge],
     );
 
     if (kind == _TileKind.cancelled) {
