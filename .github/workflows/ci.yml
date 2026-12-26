@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**']
   pull_request:
 
 permissions:
@@ -35,6 +35,58 @@ jobs:
       - run: flutter test
         env:
           TZ: Europe/Lisbon
+
+  build:
+    name: Flutter build Web + APK debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Build Web release (sem segredos nem deploy)
+        run: >
+          flutter build web --release --base-href /
+          --dart-define=SUPABASE_URL=https://example.supabase.co
+          --dart-define=SUPABASE_ANON_KEY=dummy-ci-key
+      - name: Build APK debug (sem segredos nem deploy)
+        run: >
+          flutter build apk --debug
+          --dart-define=SUPABASE_URL=https://example.supabase.co
+          --dart-define=SUPABASE_ANON_KEY=dummy-ci-key
+      # Chave descartável, criada e deitada fora aqui: prova que a versão release
+      # usa android/key.properties e o identificador certo. Não é a definitiva.
+      - name: Build APK release assinado com uma chave descartável
+        run: |
+          PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$PASS"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.p12" -storetype PKCS12 \
+            -storepass "$PASS" -alias ci -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Lumina CI descartavel"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci.p12" "$PASS" "$PASS" > android/key.properties
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=SUPABASE_URL=https://example.supabase.co \
+            --dart-define=SUPABASE_ANON_KEY=dummy-ci-key
+          rm android/key.properties
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
+          grep -q "CN=Lumina CI descartavel" "$RUNNER_TEMP/cert.txt"
+          "$TOOLS/aapt2" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt" | head -1
+          grep -q "package: name='pt.indole.lumina'" "$RUNNER_TEMP/badging.txt"
 
   supabase:
     name: Supabase migrações + pgTAP

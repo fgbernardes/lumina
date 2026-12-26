@@ -1,0 +1,80 @@
+name: App num Android simulado
+
+# Usa um Supabase local e uma chave de teste: não toca na produção nem precisa
+# de segredos.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/android/**'
+      - 'app/tool/android_emulador/**'
+      - 'app/lib/core/config/**'
+      - 'app/lib/core/router/**'
+      - 'app/lib/features/auth/**'
+      - 'app/pubspec.lock'
+      - '.github/workflows/android-emulador.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  percurso:
+    name: Convite, conta, email e sessão
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TESTE: app/tool/android_emulador
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Supabase local
+        run: |
+          (cd backend && supabase init --with-intellij-settings=false --with-vscode-settings=false)
+          python3 $TESTE/preparar.py config
+          (cd backend && supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null)
+          python3 $TESTE/preparar.py dados
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - name: Compilar o APK release para o simulador
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          flutter build apk --release --target-platform android-x64 \
+            --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
+            --dart-define=SUPABASE_ANON_KEY="$(jq -r .publica tool/android_emulador/dados.json)" \
+            --dart-define=WEB_BASE_URL=https://lumina.indole.pt
+      - name: Ligar a aceleração do simulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 $TESTE/testar.py app/build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-android
+          path: app/tool/android_emulador/capturas
+          if-no-files-found: ignore
+          retention-days: 14

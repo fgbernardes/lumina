@@ -195,7 +195,7 @@ class ExpensesRepository {
     return (cents as num).toInt();
   }
 
-  /// Pessoas elegíveis para acertar contas no espaço (`settlement_people`, 0036).
+  /// Pessoas elegíveis para acertar contas no espaço (`settlement_people`, 0037).
   Future<List<SettlementPerson>> listSettlementPeople(String spaceId) async {
     final rows = await _rpc.rpc(
       'settlement_people',

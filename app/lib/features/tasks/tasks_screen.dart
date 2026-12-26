@@ -57,15 +57,16 @@ class TasksScreen extends ConsumerWidget {
     WidgetRef ref,
     String spaceId,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateTaskDialog(spaceId: spaceId),
     );
     if (created == true) {
-      ref.invalidate(tasksForSpaceProvider(spaceId));
-      ref.invalidate(myDashboardProvider(spaceId));
-      ref.invalidate(spaceDashboardProvider(spaceId));
+      container.invalidate(tasksForSpaceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
     }
   }
 
@@ -172,18 +173,24 @@ class _TaskListState extends ConsumerState<_TaskList> {
   };
 
   Future<void> _complete(Task task) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (!_busy.add(task.id)) return;
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
-      await ref.read(tasksRepositoryProvider).markDone(task.id);
-      ref.invalidate(tasksForSpaceProvider(widget.spaceId));
-      ref.invalidate(myDashboardProvider(widget.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.spaceId));
-    } catch (_) {
+      await container.read(tasksRepositoryProvider).markDone(task.id);
+      container.invalidate(tasksForSpaceProvider(widget.spaceId));
+      container.invalidate(myDashboardProvider(widget.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.spaceId));
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(t.tasksCompleteError)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.tasksCompleteError),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy.remove(task.id));
@@ -298,8 +305,10 @@ class _TaskListState extends ConsumerState<_TaskList> {
                     LuminaProgressBar(
                       completed: done.length,
                       total: todo.length + done.length,
-                      label:
-                          '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                      label: t.tasksProgress(
+                        done.length,
+                        todo.length + done.length,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
@@ -315,7 +324,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 ),
               ),
               LuminaLumaBanner(
-                message: 'Verifica a lista de compras antes de começar.',
+                message: t.tasksLumaTip,
                 onTap: () =>
                     GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
               ),

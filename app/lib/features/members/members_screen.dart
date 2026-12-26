@@ -14,6 +14,7 @@ import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
+import '../../shared/widgets/lumina_back_button.dart';
 
 /// Membros do espaço atual e, para um admin, convites pendentes.
 class MembersScreen extends ConsumerStatefulWidget {
@@ -29,6 +30,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   Future<void> _invite(String spaceId) async {
     if (_inviting) return;
     setState(() => _inviting = true);
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     try {
       final role = await showDialog<SpaceRole>(
@@ -36,10 +38,10 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         builder: (_) => const _CreateInviteRoleDialog(),
       );
       if (role == null || !mounted) return;
-      final invite = await ref
+      final invite = await container
           .read(spaceInvitesRepositoryProvider)
           .create(spaceId: spaceId, role: role);
-      ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
+      container.invalidate(pendingInvitesForSpaceProvider(spaceId));
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -67,7 +69,10 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     void toSpaces() => GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     if (spaceId == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(t.navMembers)),
+        appBar: AppBar(
+          leading: const LuminaBackButton(),
+          title: Text(t.navMembers),
+        ),
         body: _Message(
           text: t.dashNoSpace,
           action: t.dashChooseSpace,
@@ -81,6 +86,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     );
     return Scaffold(
       appBar: AppBar(
+        leading: const LuminaBackButton(),
         title: Text(t.navMembers),
         actions: [
           if (isAdmin)
@@ -97,7 +103,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   }
 }
 
-class _MembersBody extends ConsumerWidget {
+class _MembersBody extends ConsumerStatefulWidget {
   const _MembersBody({
     required this.spaceId,
     required this.myId,
@@ -108,7 +114,37 @@ class _MembersBody extends ConsumerWidget {
   final bool isAdmin;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MembersBody> createState() => _MembersBodyState();
+}
+
+class _MembersBodyState extends ConsumerState<_MembersBody> {
+  bool _leaving = false;
+
+  /// Lê o saldo antes de abrir o diálogo: sem esta trava, dois toques
+  /// seguidos abriam dois.
+  Future<void> _leave(List<SpaceMember> items) async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    final myId = widget.myId;
+    try {
+      await _leaveSpace(
+        context,
+        ref,
+        widget.spaceId,
+        isOwner: items.any((m) => m.userId == myId && m.isOwner),
+        others: [
+          for (final m in items)
+            if (m.userId != myId) m,
+        ],
+      );
+    } finally {
+      if (mounted) setState(() => _leaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _MembersBody(:spaceId, :myId, :isAdmin) = widget;
     final t = AppLocalizations.of(context);
     final list = ref.watch(spaceMembersForSpaceProvider(spaceId));
     return RefreshIndicator(
@@ -180,16 +216,7 @@ class _MembersBody extends ConsumerWidget {
                 key: const Key('members-leave-space'),
                 icon: const Icon(Icons.exit_to_app),
                 label: Text(t.membersLeaveSpace),
-                onPressed: () => _leaveSpace(
-                  context,
-                  ref,
-                  spaceId,
-                  isOwner: items.any((m) => m.userId == myId && m.isOwner),
-                  others: [
-                    for (final m in items)
-                      if (m.userId != myId) m,
-                  ],
-                ),
+                onPressed: _leaving ? null : () => _leave(items),
               ),
             ],
           );
@@ -223,11 +250,12 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   bool _busy = false;
 
   Future<void> _set({bool? expenses, bool? tasks}) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await ref
+      await container
           .read(spaceMembersRepositoryProvider)
           .setVisibility(
             widget.spaceId,
@@ -235,7 +263,7 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
             canSeeExpenses: expenses,
             canSeeOthersTasks: tasks,
           );
-      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      container.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -255,22 +283,25 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     BuildContext context,
     SpaceMember member,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) =>
           _AdjustPointsDialog(spaceId: widget.spaceId, member: member),
     );
-    if (ok == true && context.mounted) {
-      ref.invalidate(myPointsEventsProvider(widget.spaceId));
-      ref.invalidate(myDashboardProvider(widget.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+    if (ok != true) return;
+    container.invalidate(myPointsEventsProvider(widget.spaceId));
+    container.invalidate(myDashboardProvider(widget.spaceId));
+    container.invalidate(spaceDashboardProvider(widget.spaceId));
+    if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.membersAdjustSuccess)));
     }
   }
 
   Future<void> _changeRole(SpaceMember member, SpaceRole nextRole) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final name = memberDisplayName(member, t.dashUnknownMember);
     final promoting = nextRole == SpaceRole.admin;
@@ -297,10 +328,13 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref
+      await container
           .read(spaceMembersRepositoryProvider)
           .setRole(widget.spaceId, member.userId, nextRole);
-      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      container.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      // Despromover um admin caduca os convites pendentes (0025).
+      container.invalidate(pendingInvitesForSpaceProvider(widget.spaceId));
+      container.invalidate(mySpacesProvider);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.membersRoleUpdated)));
@@ -319,6 +353,7 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   }
 
   Future<void> _removeMember(SpaceMember member) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final name = memberDisplayName(member, t.dashUnknownMember);
     final ok = await showDialog<bool>(
@@ -342,10 +377,11 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref
+      await container
           .read(spaceMembersRepositoryProvider)
           .removeMember(widget.spaceId, member.userId);
-      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      container.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      container.invalidate(pendingInvitesForSpaceProvider(widget.spaceId));
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.membersRemoved)));
@@ -373,15 +409,16 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   }
 
   Future<void> _setRanking(bool show) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await ref
+      await container
           .read(spaceMembersRepositoryProvider)
           .setMyRanking(widget.spaceId, show: show);
-      ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
-      ref.invalidate(spaceDashboardProvider(widget.spaceId));
+      container.invalidate(spaceMembersForSpaceProvider(widget.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -550,7 +587,7 @@ class _PendingInvites extends ConsumerWidget {
               ListTile(
                 key: Key('members-invite-${i.id}'),
                 contentPadding: EdgeInsets.zero,
-                title: SelectableText(i.token),
+                title: SelectionArea(child: Text(i.token)),
                 subtitle: Text(
                   '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
                 ),
@@ -594,17 +631,21 @@ class _InviteCreatedDialog extends StatelessWidget {
         children: [
           Text(t.membersInviteHint),
           const SizedBox(height: 12),
-          SelectableText(
-            invite.token,
-            key: const Key('members-invite-token'),
-            style: Theme.of(context).textTheme.titleMedium,
+          SelectionArea(
+            child: Text(
+              invite.token,
+              key: const Key('members-invite-token'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
           if (httpLink != null) ...[
             const SizedBox(height: 8),
-            SelectableText(
-              httpLink,
-              key: const Key('members-invite-http-link'),
-              style: Theme.of(context).textTheme.bodySmall,
+            SelectionArea(
+              child: Text(
+                httpLink,
+                key: const Key('members-invite-http-link'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ],
         ],
@@ -806,6 +847,7 @@ Future<void> _confirmTransferOwnership(
   String spaceId,
   SpaceMember member,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
   final name = memberDisplayName(member, t.dashUnknownMember);
   final ok = await showDialog<bool>(
@@ -832,11 +874,11 @@ Future<void> _confirmTransferOwnership(
   );
   if (ok != true || !context.mounted) return;
   try {
-    await ref
+    await container
         .read(spaceMembersRepositoryProvider)
         .transferOwnership(spaceId: spaceId, newOwnerUserId: member.userId);
-    ref.invalidate(spaceMembersForSpaceProvider(spaceId));
-    ref.invalidate(mySpacesProvider);
+    container.invalidate(spaceMembersForSpaceProvider(spaceId));
+    container.invalidate(mySpacesProvider);
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.membersTransferSuccess)));
@@ -918,6 +960,7 @@ Future<void> _leaveSpace(
   required bool isOwner,
   required List<SpaceMember> others,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
   if (isOwner) {
     // Não chama a saída: o dono tem de passar a posse primeiro.
@@ -926,7 +969,7 @@ Future<void> _leaveSpace(
   }
   int balanceCents = 0;
   try {
-    final dash = await ref.read(myDashboardProvider(spaceId).future);
+    final dash = await container.read(myDashboardProvider(spaceId).future);
     balanceCents = dash.balanceCents;
   } catch (_) {
     // Se o painel não carregar, deixa prosseguir com a confirmação normal.
@@ -969,9 +1012,9 @@ Future<void> _leaveSpace(
   );
   if (confirmed != true || !context.mounted) return;
   try {
-    await ref.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
-    await ref.read(currentSpaceProvider.notifier).select(null);
-    ref.invalidate(mySpacesProvider);
+    await container.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
+    await container.read(currentSpaceProvider.notifier).select(null);
+    container.invalidate(mySpacesProvider);
     if (context.mounted) {
       GoRouter.maybeOf(context)?.go(AppRoutes.spaces);
     }
@@ -989,6 +1032,7 @@ Future<void> _revokeInvite(
   WidgetRef ref,
   SpaceInvite invite,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
   final ok = await showDialog<bool>(
     context: context,
@@ -1010,10 +1054,10 @@ Future<void> _revokeInvite(
   );
   if (ok != true || !context.mounted) return;
   try {
-    await ref
+    await container
         .read(spaceInvitesRepositoryProvider)
         .revoke(spaceId: invite.spaceId, inviteId: invite.id);
-    ref.invalidate(pendingInvitesForSpaceProvider(invite.spaceId));
+    container.invalidate(pendingInvitesForSpaceProvider(invite.spaceId));
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.membersInviteRevoked)));

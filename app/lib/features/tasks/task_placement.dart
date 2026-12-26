@@ -35,8 +35,9 @@ class TaskPlacementFields extends ConsumerWidget {
           DropdownButtonFormField<String?>(
             key: const Key('task-zone'),
             // O valor tem de mudar depois de escolher a zona.
+            // Uma zona entretanto apagada aparece como «sem zona».
             // ignore: deprecated_member_use
-            value: zoneId,
+            value: zones.any((z) => z.id == zoneId) ? zoneId : null,
             decoration: InputDecoration(labelText: t.tasksZone),
             items: [
               DropdownMenuItem<String?>(value: null, child: Text(t.dashNoZone)),
@@ -72,7 +73,7 @@ class TaskPlacementFields extends ConsumerWidget {
                     firstDate: DateTime(now.year - 2),
                     lastDate: DateTime(now.year + 5),
                   );
-                  if (picked != null) onDueAt(picked);
+                  if (picked != null && context.mounted) onDueAt(picked);
                 },
         ),
       ],

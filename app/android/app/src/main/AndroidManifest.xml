@@ -4,7 +4,8 @@
     <application
         android:label="Lumina"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -37,16 +38,16 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
-                    android:scheme="com.culturagratis.lumina"
+                    android:scheme="pt.indole.lumina"
                     android:host="login-callback"/>
             </intent-filter>
-            <!-- Convite: com.culturagratis.lumina://invite/<código> -->
+            <!-- Convite: pt.indole.lumina://invite/<código> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
-                    android:scheme="com.culturagratis.lumina"
+                    android:scheme="pt.indole.lumina"
                     android:host="invite"/>
             </intent-filter>
         </activity>
@@ -65,6 +66,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- url_launcher: abrir ligações https (ex.: política de privacidade)
+             em Android 11 ou superior -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

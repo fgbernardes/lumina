@@ -4,7 +4,7 @@ Alvos: Android, iOS e Web. Estrutura conforme `docs/estrutura.md`.
 
 ## Primeira vez
 
-As pastas de plataforma (`android/`, `ios/`, `web/`) já estão versionadas. O identificador da app é `com.culturagratis.lumina` (domínio do Filipe; orçamento zero). Basta:
+As pastas de plataforma (`android/`, `ios/`, `web/`) já estão versionadas. O identificador da app é `pt.indole.lumina` (segue o domínio lumina.indole.pt). Basta:
 
 ```sh
 cd app

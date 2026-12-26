@@ -22,7 +22,7 @@ class Settlement {
   final String? createdBy;
 }
 
-/// Pessoa elegível para acertar contas no espaço (`settlement_people`, 0036).
+/// Pessoa elegível para acertar contas no espaço (`settlement_people`, 0037).
 /// `displayName` é nulo quando a conta foi apagada.
 class SettlementPerson {
   const SettlementPerson({required this.id, required this.displayName});

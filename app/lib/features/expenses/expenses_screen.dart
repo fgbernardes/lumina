@@ -94,16 +94,17 @@ class ExpensesScreen extends ConsumerWidget {
     WidgetRef ref,
     String spaceId,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateExpenseDialog(spaceId: spaceId),
     );
     if (created == true) {
-      ref.invalidate(expensesForSpaceProvider(spaceId));
-      ref.invalidate(myBalanceProvider(spaceId));
-      ref.invalidate(myDashboardProvider(spaceId));
-      ref.invalidate(spaceDashboardProvider(spaceId));
+      container.invalidate(expensesForSpaceProvider(spaceId));
+      container.invalidate(myBalanceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
     }
   }
 
@@ -112,17 +113,18 @@ class ExpensesScreen extends ConsumerWidget {
     WidgetRef ref,
     String spaceId,
   ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final created = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _CreateSettlementDialog(spaceId: spaceId),
     );
     if (created == true) {
-      ref.invalidate(settlementsForSpaceProvider(spaceId));
-      ref.invalidate(settlementPeopleForSpaceProvider(spaceId));
-      ref.invalidate(myBalanceProvider(spaceId));
-      ref.invalidate(myDashboardProvider(spaceId));
-      ref.invalidate(spaceDashboardProvider(spaceId));
+      container.invalidate(settlementsForSpaceProvider(spaceId));
+      container.invalidate(settlementPeopleForSpaceProvider(spaceId));
+      container.invalidate(myBalanceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
     }
   }
 
@@ -156,6 +158,9 @@ class ExpensesScreen extends ConsumerWidget {
           tooltip: t.actionRefresh,
           onPressed: () {
             ref.invalidate(expensesForSpaceProvider(spaceId));
+            ref.invalidate(settlementsForSpaceProvider(spaceId));
+            ref.invalidate(myBalanceProvider(spaceId));
+            ref.invalidate(spaceMembersForSpaceProvider(spaceId));
             ref.invalidate(spaceDashboardProvider(spaceId));
           },
         ),
@@ -209,6 +214,7 @@ class _ExpensesBody extends ConsumerWidget {
     ).forEach((id, name) => names.putIfAbsent(id, () => name));
 
     Future<void> confirmDeleteExpense(Expense expense) async {
+      final container = ProviderScope.containerOf(context, listen: false);
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -229,11 +235,11 @@ class _ExpensesBody extends ConsumerWidget {
       );
       if (ok != true || !context.mounted) return;
       try {
-        await ref.read(expenseStoreProvider).deleteExpense(expense.id);
-        ref.invalidate(expensesForSpaceProvider(spaceId));
-        ref.invalidate(myBalanceProvider(spaceId));
-        ref.invalidate(myDashboardProvider(spaceId));
-        ref.invalidate(spaceDashboardProvider(spaceId));
+        await container.read(expenseStoreProvider).deleteExpense(expense.id);
+        container.invalidate(expensesForSpaceProvider(spaceId));
+        container.invalidate(myBalanceProvider(spaceId));
+        container.invalidate(myDashboardProvider(spaceId));
+        container.invalidate(spaceDashboardProvider(spaceId));
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -248,6 +254,7 @@ class _ExpensesBody extends ConsumerWidget {
     }
 
     Future<void> confirmDeleteSettlement(Settlement settlement) async {
+      final container = ProviderScope.containerOf(context, listen: false);
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -268,11 +275,13 @@ class _ExpensesBody extends ConsumerWidget {
       );
       if (ok != true || !context.mounted) return;
       try {
-        await ref.read(expenseStoreProvider).deleteSettlement(settlement.id);
-        ref.invalidate(settlementsForSpaceProvider(spaceId));
-        ref.invalidate(myBalanceProvider(spaceId));
-        ref.invalidate(myDashboardProvider(spaceId));
-        ref.invalidate(spaceDashboardProvider(spaceId));
+        await container
+            .read(expenseStoreProvider)
+            .deleteSettlement(settlement.id);
+        container.invalidate(settlementsForSpaceProvider(spaceId));
+        container.invalidate(myBalanceProvider(spaceId));
+        container.invalidate(myDashboardProvider(spaceId));
+        container.invalidate(spaceDashboardProvider(spaceId));
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -390,9 +399,7 @@ class _ExpensesBody extends ConsumerWidget {
                         onDeleteSettlement: confirmDeleteSettlement,
                       ),
                       const SizedBox(height: 8),
-                      const LuminaLumaBanner(
-                        message: 'Regista o acerto quando receberes ou pagares o dinheiro.',
-                      ),
+                      LuminaLumaBanner(message: t.expensesSettleLumaTip),
                     ],
                   ),
                 ),
@@ -540,6 +547,7 @@ Future<bool?> showCreateExpenseDialog(
   String? shoppingItemId,
   String? taskId,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final created = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -551,10 +559,10 @@ Future<bool?> showCreateExpenseDialog(
     ),
   );
   if (created == true) {
-    ref.invalidate(expensesForSpaceProvider(spaceId));
-    ref.invalidate(myBalanceProvider(spaceId));
-    ref.invalidate(myDashboardProvider(spaceId));
-    ref.invalidate(spaceDashboardProvider(spaceId));
+    container.invalidate(expensesForSpaceProvider(spaceId));
+    container.invalidate(myBalanceProvider(spaceId));
+    container.invalidate(myDashboardProvider(spaceId));
+    container.invalidate(spaceDashboardProvider(spaceId));
   }
   return created;
 }
@@ -639,7 +647,8 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
       firstDate: DateTime(2000),
       lastDate: ref.read(clockProvider)(),
     );
-    if (picked != null) setState(() => _spentAt = picked);
+    if (picked == null || !mounted) return;
+    setState(() => _spentAt = picked);
   }
 
   List<ExpenseParticipant>? _participants() {
@@ -716,11 +725,11 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
             taskId: widget.taskId,
           );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.expensesCreateError;
+          _error = friendlyErrorMessage(t, e, fallback: t.expensesCreateError);
         });
       }
     }
@@ -1163,11 +1172,11 @@ class _CreateSettlementDialogState
             amountCents: amount,
           );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = t.expensesSettleError;
+          _error = friendlyErrorMessage(t, e, fallback: t.expensesSettleError);
         });
       }
     }

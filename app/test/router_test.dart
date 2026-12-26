@@ -51,7 +51,7 @@ void main() {
     });
 
     test('deep link de convite reescreve-se para /invite/<código>', () {
-      final uri = Uri.parse('com.culturagratis.lumina://invite/tok-xyz');
+      final uri = Uri.parse('pt.indole.lumina://invite/tok-xyz');
       expect(
         authRedirect(loggedIn: false, location: '/tok-xyz', uri: uri),
         '/invite/tok-xyz',

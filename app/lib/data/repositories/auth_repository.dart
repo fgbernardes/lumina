@@ -44,7 +44,8 @@ abstract class AuthRepository {
   String? get userEmail => null;
   Stream<void> authChanges();
 
-  /// Contas externas ligadas no Supabase. Vazio se não der para saber.
+  /// Contas externas ligadas no Supabase. Lança se não der para saber, para
+  /// se voltar a perguntar em vez de esconder os botões até reabrir a app.
   Future<Set<SocialProvider>> enabledSocialProviders();
 
   /// Abre a página da conta externa. A sessão chega depois por [authChanges].
@@ -54,10 +55,13 @@ abstract class AuthRepository {
   /// Erro do último regresso de uma conta externa. Só se lê uma vez.
   AuthFailure? takeCallbackFailure();
   Future<void> signIn({required String email, required String password});
+
+  /// [from] é o convite a que se volta ao confirmar o email, se houver.
   Future<SignUpOutcome> signUp({
     required String email,
     required String password,
     required String displayName,
+    String? from,
   });
   Future<void> resetPassword({required String email});
   Future<void> updatePassword({required String password});
@@ -91,6 +95,7 @@ class UnconfiguredAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? from,
   }) => Future.error(const AuthError(AuthFailure.notConfigured));
   @override
   Future<void> resetPassword({required String email}) =>
@@ -160,19 +165,16 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<Set<SocialProvider>> enabledSocialProviders() async {
-    try {
-      final res = await _http
-          .get(
-            Uri.parse('${Env.supabaseUrl}/auth/v1/settings'),
-            headers: {'apikey': Env.supabaseAnonKey},
-          )
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return const {};
-      return socialProvidersFromSettings(jsonDecode(res.body));
-    } catch (_) {
-      // Sem resposta fica só a entrada por email.
-      return const {};
+    final res = await _http
+        .get(
+          Uri.parse('${Env.supabaseUrl}/auth/v1/settings'),
+          headers: {'apikey': Env.supabaseAnonKey},
+        )
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) {
+      throw http.ClientException('auth settings: ${res.statusCode}');
     }
+    return socialProvidersFromSettings(jsonDecode(res.body));
   }
 
   @override
@@ -182,7 +184,7 @@ class SupabaseAuthRepository implements AuthRepository {
         final opened = await _auth.signInWithOAuth(switch (provider) {
           SocialProvider.google => OAuthProvider.google,
           SocialProvider.spotify => OAuthProvider.spotify,
-        }, redirectTo: authSocialRedirectTo(from: from));
+        }, redirectTo: authReturnTo(from: from));
         if (!opened) throw const AuthError(AuthFailure.socialFailed);
       });
 
@@ -197,12 +199,13 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
     required String displayName,
+    String? from,
   }) => _guard(() async {
     final res = await _auth.signUp(
       email: email,
       password: password,
       data: {'display_name': displayName},
-      emailRedirectTo: authEmailRedirectTo(),
+      emailRedirectTo: authReturnTo(from: from),
     );
     // O perfil é criado na BD pelo trigger on_auth_user_created (0008).
     return res.session == null

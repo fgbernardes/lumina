@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/gen/app_localizations.dart';
 import 'lumina_tokens.dart';
 
 enum LuminaLogoVariant { symbol, horizontal, full }
@@ -647,7 +648,7 @@ class LuminaSkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'A carregar',
+      label: AppLocalizations.of(context).loadingLabel,
       child: ListView.separated(
         padding: const EdgeInsets.all(LuminaSpacing.md),
         physics: const NeverScrollableScrollPhysics(),
@@ -673,19 +674,15 @@ class LuminaSkeletonList extends StatelessWidget {
 
 /// Botao explicito «Atualizar» com alvo tátil minimo de 48x48 dp (ADR-051).
 class LuminaRefreshButton extends StatelessWidget {
-  const LuminaRefreshButton({
-    super.key,
-    required this.onPressed,
-    this.tooltip = 'Atualizar',
-  });
+  const LuminaRefreshButton({super.key, required this.onPressed, this.tooltip});
 
   final VoidCallback onPressed;
-  final String tooltip;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: tooltip,
+      tooltip: tooltip ?? AppLocalizations.of(context).actionRefresh,
       onPressed: onPressed,
       constraints: const BoxConstraints(
         minWidth: LuminaTokens.touchMin,

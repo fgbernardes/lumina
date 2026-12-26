@@ -633,6 +633,9 @@
   "privacyEu": "Os dados da Lumina ficam na União Europeia, na região eu-west-1 do fornecedor.",
   "privacyRls": "Cada espaço está isolado dos outros. O acesso às linhas na base de dados segue políticas RLS: só os membros vêem o que é do seu espaço. Algumas coisas, como as propostas da Luma, só os administradores as vêem.",
   "privacyEncryption": "O fornecedor cifra os dados em repouso. Não há cifra ponta a ponta: quem opera a infra-estrutura técnica pode, em princípio, aceder aos dados.",
+  "privacyPolicy": "Política de privacidade",
+  "privacyPolicyError": "Não deu para abrir a política. Está em {url}.",
+  "@privacyPolicyError": {"placeholders": {"url": {"type": "String"}}},
   "privacyExport": "Já podes exportar os teus dados em JSON abaixo. O ecrã para apagar a conta diretamente na app ainda não está disponível nesta versão.",
   "privacyExportAction": "Exportar os meus dados",
   "privacyExportCopy": "Copiar JSON",
@@ -715,5 +718,61 @@
         "type": "int"
       }
     }
-  }
+  },
+  "loadingLabel": "A carregar",
+  "dashOverdueBadge": "{count} em atraso",
+  "@dashOverdueBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashOpenBadge": "{count, plural, one {1 aberta} other {{count} abertas}}",
+  "@dashOpenBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashTodoBadge": "{count} por fazer",
+  "@dashTodoBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashLumaTipShopping": "Começa pela lista de compras.",
+  "dashLumaTipFair": "A Luma ajuda a distribuir tarefas de forma justa.",
+  "dashLumaTipSpace": "Consulta a Luma para sugestões de distribuição no espaço.",
+  "shoppingProgress": "{total, plural, one {{done} de 1 artigo comprado} other {{done} de {total} artigos comprados}}",
+  "@shoppingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingLumaTip": "Confirma a compra antes de registares a despesa.",
+  "shoppingBadgeCancelled": "Cancelado",
+  "shoppingBadgeBought": "Comprado",
+  "shoppingBadgeNeeded": "Falta",
+  "tasksProgress": "{total, plural, one {{done} de 1 tarefa concluída} other {{done} de {total} tarefas concluídas}}",
+  "@tasksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksLumaTip": "Verifica a lista de compras antes de começar.",
+  "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro."
 }

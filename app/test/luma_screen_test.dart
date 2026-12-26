@@ -217,15 +217,16 @@ void main() {
 
   testWidgets('admin vê a lista vazia e pede uma proposta', (tester) async {
     final luma = FakeLumaStore();
-    await _pump(tester, luma: luma);
+    // Semana da mudança para a hora de inverno em Lisboa (25/10/2026).
+    final now = DateTime(2026, 10, 22, 12);
+    await _pump(tester, luma: luma, clock: () => now);
     await tester.pump();
     expect(find.byKey(const Key('luma-empty')), findsOneWidget);
     await tester.tap(find.byKey(const Key('luma-propose')));
     await tester.pump();
     await tester.pump();
-    final today = DateTime.now();
-    final start = DateTime(today.year, today.month, today.day);
-    final end = start.add(const Duration(days: 6));
+    final start = DateTime(now.year, now.month, now.day);
+    final end = DateTime(start.year, start.month, start.day + 6);
     expect(
       luma.calls,
       contains('propose:s1:${formatIsoDate(start)}:${formatIsoDate(end)}'),

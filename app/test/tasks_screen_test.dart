@@ -221,8 +221,7 @@ void main() {
   });
 
   testWidgets('mostra zona e prazo na lista', (tester) async {
-    // Prazo relativo a hoje, para o teste não depender da data de execução.
-    final now = DateTime.now();
+    final now = DateTime(2026, 12, 1, 10);
     final due = taskDueOn(DateTime(now.year, now.month, now.day + 3));
     await _pump(
       tester,
@@ -241,6 +240,7 @@ void main() {
           displayName: 'Ana',
         ),
       ]),
+      clock: () => now,
     );
     await tester.pump();
     expect(find.byKey(const Key('task-meta-t1')), findsOneWidget);
