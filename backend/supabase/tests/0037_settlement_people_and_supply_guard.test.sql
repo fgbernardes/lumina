@@ -1,4 +1,4 @@
--- 0036: testes pgTAP para K1 (settlement_people) e K2 (guarda em task_supplies confirmadas)
+-- 0037: testes pgTAP para K1 (settlement_people) e K2 (guarda em task_supplies confirmadas)
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(25);

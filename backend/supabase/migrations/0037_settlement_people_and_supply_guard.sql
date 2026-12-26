@@ -1,4 +1,4 @@
--- 0036: correções K1 e K2 da revisão de 25/12/2026
+-- 0037: correções K1 e K2 da revisão de 25/12/2026
 --
 -- K1: public.settlement_people(p_space uuid) devolve apenas ex-membros que
 --   partilharam despesas ou acertos com o utilizador autenticado nesse espaço,
