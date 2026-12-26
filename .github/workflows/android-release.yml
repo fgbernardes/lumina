@@ -1,0 +1,90 @@
+name: APK Android assinado
+
+# Só corre à mão, a partir do main, e espera pela aprovação do Filipe no
+# ambiente android-release. A keystore e a palavra-passe vivem nesse ambiente.
+# As ações de terceiros estão presas a um commit porque correm ao lado da chave.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+
+jobs:
+  apk:
+    name: APK release assinado
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: android-release
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Preparar a assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Faltam segredos no ambiente android-release."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lumina.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=lumina\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/lumina.p12" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" \
+            > android/key.properties
+      - name: Compilar
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          case "$SUPABASE_ANON_KEY" in
+            "") echo "::error::Falta a chave pública do Supabase no ambiente."; exit 1 ;;
+            sb_secret_*) echo "::error::Essa é a chave secreta. Usa a pública."; exit 1 ;;
+          esac
+          flutter build apk --release --target-platform android-arm64 \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=SUPABASE_URL=https://eyksbutypmiavtmfodsf.supabase.co \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=WEB_BASE_URL=https://lumina.indole.pt
+      - name: Apagar a chave da máquina
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/lumina.p12"
+      - name: Confirmar a assinatura e o identificador
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
+          grep -Eq 'certificate DN:.*CN=Lumina(,|$)' "$RUNNER_TEMP/cert.txt"
+          "$TOOLS/aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='pt.indole.lumina'" "$RUNNER_TEMP/badging.txt"
+          mv "$APK" "$RUNNER_TEMP/lumina-$GITHUB_RUN_NUMBER.apk"
+          {
+            echo "### lumina-$GITHUB_RUN_NUMBER.apk"
+            echo '```'
+            grep 'SHA-256' "$RUNNER_TEMP/cert.txt"
+            sha256sum "$RUNNER_TEMP/lumina-$GITHUB_RUN_NUMBER.apk" | cut -d' ' -f1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lumina-apk
+          path: ${{ runner.temp }}/lumina-*.apk
+          if-no-files-found: error
+          retention-days: 30
