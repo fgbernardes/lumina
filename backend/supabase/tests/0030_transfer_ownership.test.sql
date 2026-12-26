@@ -41,7 +41,7 @@ select ok(coalesce(has_function_privilege('authenticated', to_regprocedure('publ
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.prosecdef
               and has_function_privilege('authenticated', p.oid, 'execute')),
-  21, 'Passam a ser 21 as funções SECURITY DEFINER de API/RLS executáveis por authenticated');
+  22, 'Passam a ser 22 as funções SECURITY DEFINER de API/RLS executáveis por authenticated');
 
 -- Espaço principal: A owner/admin, B admin convidado, C membro, D ex-membro
 -- Outro espaço: E owner/admin, F membro
