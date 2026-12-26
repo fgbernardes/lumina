@@ -181,6 +181,7 @@ def percurso(apk):
             break
         time.sleep(1)
     assert "chrome" in frente or "browser" in frente, frente
+    time.sleep(5)  # O navegador ainda está a abrir.
     captura("7-google")
     passo("O botão do Google abre o navegador")
 
