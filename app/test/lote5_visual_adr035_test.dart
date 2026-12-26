@@ -151,8 +151,8 @@ void main() {
 
       expect(lightFill, const Color(0xFF00796B));
       expect(lightTrack, const Color(0xFFCBDAD7));
-      expect(darkFill, const Color(0xFF64E5D2));
-      expect(darkTrack, const Color(0xFF41595B));
+      expect(darkFill, const Color(0xFF00BFA6));
+      expect(darkTrack, const Color(0xFF16272B));
 
       expect(_contrast(lightFill, lightTrack), greaterThanOrEqualTo(3.5));
       expect(_contrast(darkFill, darkTrack), greaterThanOrEqualTo(4.5));

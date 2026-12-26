@@ -11,6 +11,9 @@ import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/luma.dart';
 import '../../domain/models/space_member.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import 'luma_rule_form.dart';
 
@@ -369,31 +372,96 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final assignees = <String, int>{};
+    for (final item in proposal.items) {
+      final name = nameOf(item.assigneeId);
+      assignees[name] = (assignees[name] ?? 0) + 1;
+    }
+    final people = assignees.entries.toList();
+
     return Card(
       key: Key('luma-proposal-${proposal.id}'),
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ListTile(
-              title: Text(
-                proposalPeriodLine(t, proposal.periodStart, proposal.periodEnd),
-              ),
-              subtitle: Text(proposalStatusLabel(t, proposal.status)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        proposalPeriodLine(
+                          t,
+                          proposal.periodStart,
+                          proposal.periodEnd,
+                        ),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        proposalStatusLabel(t, proposal.status),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (proposal.items.isNotEmpty)
+                  Container(
+                    key: Key('luma-proposal-reward-${proposal.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: LuminaTokens.ambar,
+                      borderRadius: BorderRadius.circular(LuminaRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: LuminaTokens.azulPetroleo,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '+${proposal.items.length * 10} pts',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: LuminaTokens.azulPetroleo,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
+            if (people.length >= 2) ...[
+              const SizedBox(height: 12),
+              _ProposalPeopleGrid(people: people),
+            ],
+            const SizedBox(height: 6),
             if (proposal.items.isEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
                 child: Text(t.lumaNoItems),
               )
             else
               for (final item in proposal.items)
                 ListTile(
                   key: Key('luma-item-${item.id}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   dense: true,
+                  leading: LuminaMemberAvatar(
+                    name: nameOf(item.assigneeId),
+                    size: 32,
+                  ),
                   title: Text(
                     proposalItemLine(
                       t,
@@ -420,6 +488,58 @@ class _ProposalCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Grelha equilibrada de avatares na proposta da Luma (3 colunas quando ha 3+ pessoas).
+class _ProposalPeopleGrid extends StatelessWidget {
+  const _ProposalPeopleGrid({required this.people});
+
+  final List<MapEntry<String, int>> people;
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = people.length >= 3 ? 3 : people.length;
+    final rows = <List<MapEntry<String, int>>>[];
+    for (int i = 0; i < people.length; i += cols) {
+      rows.add(people.sublist(i, (i + cols).clamp(0, people.length)));
+    }
+    final theme = Theme.of(context);
+    return Column(
+      key: const Key('luma-proposal-avatars-grid'),
+      children: [
+        for (final row in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                for (final entry in row)
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LuminaMemberAvatar(name: entry.key, size: 40),
+                        const SizedBox(height: 4),
+                        Text(
+                          entry.key,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                for (int pad = row.length; pad < cols; pad++)
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -579,28 +699,84 @@ class _RulesTab extends ConsumerWidget {
                 Builder(
                   builder: (context) {
                     String? zoneName;
+                    ZoneKind? zoneKind;
                     for (final z in zones) {
                       if (z.id == rule.zoneId) {
                         zoneName = zoneLabel(t, z.name);
+                        zoneKind = z.kind;
                         break;
                       }
                     }
-                    return ListTile(
-                      key: Key('luma-rule-${rule.id}'),
-                      title: Text(rule.title),
-                      subtitle: Text(_subtitle(t, rule, zoneName)),
-                      trailing: IconButton(
-                        key: Key('luma-rule-delete-${rule.id}'),
-                        tooltip: t.lumaRuleDelete,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _deleteRule(context, ref, rule),
-                      ),
-                      onTap: () => showLumaRuleForm(
-                        context,
-                        ref,
-                        spaceId: spaceId,
-                        members: members,
-                        rule: rule,
+                    final rulePeople = <String>[
+                      if (rule.mode == AssignmentMode.fixed &&
+                          rule.fixedUserId != null)
+                        _nameOf(t, rule.fixedUserId),
+                      if (rule.mode == AssignmentMode.rotation)
+                        for (final rm in rule.membersInOrder)
+                          _nameOf(t, rm.userId),
+                    ];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: LuminaCard(
+                        padding: EdgeInsets.zero,
+                        onTap: () => showLumaRuleForm(
+                          context,
+                          ref,
+                          spaceId: spaceId,
+                          members: members,
+                          rule: rule,
+                        ),
+                        child: ListTile(
+                          key: Key('luma-rule-${rule.id}'),
+                          leading: LuminaZoneFurniture(
+                            kind: zoneKind ?? ZoneKind.other,
+                            size: 42,
+                            showBackdrop: true,
+                          ),
+                          title: Text(
+                            rule.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 2),
+                              Text(_subtitle(t, rule, zoneName)),
+                              if (rulePeople.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    for (final person in rulePeople.take(4))
+                                      LuminaMemberAvatar(
+                                        name: person,
+                                        size: 26,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                key: Key('luma-rule-edit-${rule.id}'),
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              IconButton(
+                                key: Key('luma-rule-delete-${rule.id}'),
+                                tooltip: t.lumaRuleDelete,
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () =>
+                                    _deleteRule(context, ref, rule),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },

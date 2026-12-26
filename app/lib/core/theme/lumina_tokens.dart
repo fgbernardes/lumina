@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Tokens visuais oficiais da Lumina 1.0 (Kit Visual 1.0 / tokens.json).
+/// Tokens visuais oficiais da Lumina 1.0 (paleta fechada a 26/12/2026).
 /// Verificados para contraste WCAG 2.2 AA (ADR-034, ADR-035).
 class LuminaTokens {
   const LuminaTokens._();
@@ -9,7 +9,7 @@ class LuminaTokens {
   static const String fontDisplay = 'Nunito';
   static const String fontBody = 'Inter';
 
-  // Paleta principal e marca (tokens.json)
+  // Paleta principal e marca (6 cores oficiais)
   static const Color verdeProfundo = Color(0xFF00796B);
   static const Color turquesa = Color(0xFF00BFA6);
   static const Color azulPetroleo = Color(0xFF263D42);
@@ -23,10 +23,10 @@ class LuminaTokens {
   static const Color azul = verdeProfundo;
   static const Color mel = ambar;
 
-  // Tema claro (tokens.json -> themes.claro)
+  // Tema claro
   static const Color fundoClaro = marfim;
   static const Color superficie = Color(0xFFFFFFFF);
-  static const Color superficieSuave = Color(0xFFF1F5F4);
+  static const Color superficieSuave = Color(0xFFF1EFE8);
   static const Color mentaSuave = Color(0xFFE2F6F1);
   static const Color borda = Color(0xFF647A7B);
   static const Color bordaSuave = Color(0xFFCBDAD7);
@@ -36,61 +36,61 @@ class LuminaTokens {
   static const Color trilhoProgresso = Color(0xFFCBDAD7);
   static const Color desativado = Color(0xFFDCE5E3);
   static const Color sobreDesativado = Color(0xFF44595B);
-  static const Color focoClaro = Color(0xFF253C8B);
+  static const Color focoClaro = verdeProfundo;
 
-  // Semanticas WCAG 2.2 AA (claro)
-  static const Color sucessoFundo = Color(0xFFE2F6F1);
-  static const Color sucessoTexto = Color(0xFF116745);
+  // Semanticas WCAG 2.2 AA (claro, dentro da paleta oficial)
+  static const Color sucessoFundo = mentaSuave;
+  static const Color sucessoTexto = verdeProfundo;
 
-  static const Color avisoFundo = Color(0xFFFFF0DB);
-  static const Color avisoTexto = Color(0xFF794300);
+  static const Color avisoFundo = ambar;
+  static const Color avisoTexto = azulPetroleo;
 
   static const Color erroFundo = Color(0xFFFCE9ED);
   static const Color erroTexto = Color(0xFFA02038);
 
-  static const Color infoFundo = Color(0xFFE6EEFA);
-  static const Color infoTexto = Color(0xFF244E91);
+  static const Color infoFundo = lavanda;
+  static const Color infoTexto = azulPetroleo;
 
-  static const Color neutroFundo = Color(0xFFEBF0EF);
+  static const Color neutroFundo = Color(0xFFEBE8DF);
   static const Color neutroTexto = azulPetroleo;
 
-  // Divisoes (tokens.json)
+  // Divisoes (derivacoes suaves da paleta oficial)
   static const Color divisaoQuarto = Color(0xFFE6DDF8);
   static const Color divisaoBanho = Color(0xFFBEECE6);
   static const Color divisaoSala = Color(0xFFFFE3B5);
   static const Color divisaoCozinha = Color(0xFFC7F8F1);
 
-  // Tema escuro (tokens.json -> themes.escuro)
-  static const Color escuroFundo = Color(0xFF101D20);
-  static const Color escuroSuperficie = Color(0xFF172A2D);
-  static const Color escuroCartao = Color(0xFF1E3337);
-  static const Color escuroSuperficieSuave = Color(0xFF223E40);
-  static const Color escuroBorda = Color(0xFF91ACAA);
-  static const Color escuroBordaSuave = Color(0xFF334B4D);
-  static const Color escuroPrimario = Color(0xFF64E5D2);
+  // Tema escuro (base Azul petroleo #263D42, texto Marfim #F7F5EF, destaque Verde Lumina #00BFA6)
+  static const Color escuroFundo = azulPetroleo;
+  static const Color escuroSuperficie = Color(0xFF1E3237);
+  static const Color escuroCartao = Color(0xFF1B2E33);
+  static const Color escuroSuperficieSuave = Color(0xFF2F4A50);
+  static const Color escuroBorda = Color(0xFF9FB5B3);
+  static const Color escuroBordaSuave = Color(0xFF3A545A);
+  static const Color escuroPrimario = turquesa;
   static const Color escuroOnPrimario = Color(0xFF102E30);
   static const Color escuroTextoPrimario = marfim;
-  static const Color escuroTextoSecundario = Color(0xFFC3D6D4);
-  static const Color escuroMentaSuave = Color(0xFF223E40);
+  static const Color escuroTextoSecundario = Color(0xFFD8E3DF);
+  static const Color escuroMentaSuave = Color(0xFF1D4441);
   static const Color progressoPreenchimentoEscuro = escuroPrimario;
-  static const Color escuroTrilho = Color(0xFF41595B);
-  static const Color escuroDesativado = Color(0xFF334B4D);
-  static const Color escuroSobreDesativado = Color(0xFFD1DEDB);
-  static const Color focoEscuro = Color(0xFFD6C1FF);
+  static const Color escuroTrilho = Color(0xFF16272B);
+  static const Color escuroDesativado = Color(0xFF344F55);
+  static const Color escuroSobreDesativado = Color(0xFFD8E3DF);
+  static const Color focoEscuro = lavanda;
 
-  static const Color escuroSucessoFundo = Color(0xFF143528);
-  static const Color escuroSucessoTexto = Color(0xFF82E7AE);
+  static const Color escuroSucessoFundo = Color(0xFF163331);
+  static const Color escuroSucessoTexto = turquesa;
 
-  static const Color escuroAvisoFundo = Color(0xFF3B2810);
-  static const Color escuroAvisoTexto = Color(0xFFFFB86B);
+  static const Color escuroAvisoFundo = ambar;
+  static const Color escuroAvisoTexto = azulPetroleo;
 
   static const Color escuroErroFundo = Color(0xFF421A22);
   static const Color escuroErroTexto = Color(0xFFFF9B9F);
 
-  static const Color escuroInfoFundo = Color(0xFF182F52);
-  static const Color escuroInfoTexto = Color(0xFFA8CBFF);
+  static const Color escuroInfoFundo = lavanda;
+  static const Color escuroInfoTexto = azulPetroleo;
 
-  // Acessibilidade e layout (tokens.json)
+  // Acessibilidade e layout
   static const double touchMin = 48;
   static const double focusWidth = 3;
   static const double railBreakpoint = 1024;

@@ -40,7 +40,7 @@ class LuminaLogo extends StatelessWidget {
           Icon(
             Icons.auto_awesome,
             size: height * 0.75,
-            color: LuminaTokens.turquesa,
+            color: Theme.of(context).colorScheme.primary,
           ),
           if (variant != LuminaLogoVariant.symbol) ...[
             const SizedBox(width: 6),
@@ -217,10 +217,13 @@ class LuminaStatusBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: fg),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -262,7 +265,7 @@ class LuminaSectionHeader extends StatelessWidget {
                     width: 44,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: LuminaTokens.turquesa,
+                      color: theme.colorScheme.primary,
                       borderRadius: BorderRadius.circular(LuminaRadius.pill),
                     ),
                   ),
@@ -367,6 +370,7 @@ class LuminaStatTile extends StatelessWidget {
               child: Text(
                 value,
                 maxLines: 1,
+                textAlign: TextAlign.right,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontFamily: LuminaTokens.fontDisplay,
                   fontWeight: FontWeight.w700,
@@ -388,11 +392,13 @@ class LuminaProgressBar extends StatelessWidget {
     required this.completed,
     required this.total,
     required this.label,
+    this.labelWeight = FontWeight.w700,
   });
 
   final int completed;
   final int total;
   final String label;
+  final FontWeight labelWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -411,8 +417,10 @@ class LuminaProgressBar extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
+            color: labelWeight == FontWeight.w700
+                ? theme.colorScheme.onSurface
+                : theme.colorScheme.onSurfaceVariant,
+            fontWeight: labelWeight,
           ),
         ),
         const SizedBox(height: 8),
