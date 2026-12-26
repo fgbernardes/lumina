@@ -61,17 +61,21 @@ void main() {
     );
   });
 
-  test('_redirects serve a política antes do fallback da app', () {
-    final rules = File('web/_redirects').readAsLinesSync();
+  test('_redirects serve as páginas legais e não tem o fallback da app', () {
+    final rules = File('web/_redirects')
+        .readAsLinesSync()
+        .where((r) => r.trim().isNotEmpty)
+        .toList();
     final path = Uri.parse(kPrivacyPolicyUrl).path;
-    final fallback = rules.indexWhere((r) => r.startsWith('/* '));
-    expect(fallback, greaterThan(0));
-    for (final from in [path, '$path/']) {
-      // O destino não leva .html: o Cloudflare redireciona /privacidade.html
-      // para /privacidade e a regra entrava em ciclo.
-      final rule = rules.indexOf('$from $path 200');
-      expect(rule, isNonNegative, reason: from);
-      expect(rule, lessThan(fallback), reason: from);
+    // O fallback /* /index.html 200 saiu: o modo SPA do Worker já o serve e o
+    // Wrangler rejeita essa linha nos deploys diretos.
+    expect(rules.where((r) => r.startsWith('/* ')), isEmpty);
+    for (final page in [path, '/termos']) {
+      for (final from in [page, '$page/']) {
+        // O destino não leva .html: o Cloudflare redireciona /privacidade.html
+        // para /privacidade e a regra entrava em ciclo.
+        expect(rules, contains('$from $page 200'), reason: from);
+      }
     }
   });
 
