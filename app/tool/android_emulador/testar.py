@@ -140,10 +140,8 @@ def percurso(apk):
     passo("A app abre no ecrã de entrada")
 
     abre(f"{APP}://invite/{DADOS['convite']}")
-    espera("Entrar")
-    if any("Entrar para aceitar" in n[0] for n in ecra()):
-        toca(espera("Entrar para aceitar"))
-    passo("A ligação de convite abre a app")
+    toca(espera("Entrar para aceitar"))
+    passo("A ligação de convite abre o convite")
 
     toca(espera("Criar conta"))
     for i, valor in enumerate(["Convidado", EMAIL, "so-para-teste-2"]):
