@@ -82,5 +82,6 @@ jobs:
         if: always()
         run: |
           cd app/tool/android_emulador/capturas || exit 0
-          for f in *.png; do convert "$f" -resize 400x -quality 60 j.jpg; echo "IMG $f $(base64 -w0 j.jpg)"; done
+          pip install -q --break-system-packages pillow
+          for f in *.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((400,900));i.save('j.jpg',quality=60)" "$f"; echo "IMG $f $(base64 -w0 j.jpg)"; done
           grep -a "flutter\|AndroidRuntime" logcat.txt | tail -40 || true

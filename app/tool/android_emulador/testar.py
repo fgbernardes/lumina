@@ -66,6 +66,17 @@ def espera(texto, segundos=60):
     raise AssertionError(f"Não apareceu «{texto}». No ecrã: {vistos}")
 
 
+def espera_campos(quantos, segundos=30):
+    """Espera por [quantos] campos de texto. Os nomes deles não vêm no ecrã."""
+    fim = time.time() + segundos
+    while time.time() < fim:
+        campos = [n for n in ecra() if n[1] == "android.widget.EditText"]
+        if len(campos) == quantos:
+            return campos
+        time.sleep(1)
+    raise AssertionError(f"Esperava {quantos} campos, há {len(campos)}.")
+
+
 def toca(no):
     shell("input tap {} {}".format(*no[2]))
     time.sleep(1)
@@ -135,11 +146,8 @@ def percurso(apk):
     passo("A ligação de convite abre a app")
 
     toca(espera("Criar conta"))
-    espera("Nome")
     for i, valor in enumerate(["Convidado", EMAIL, "so-para-teste-2"]):
-        campos = [n for n in ecra() if n[1] == "android.widget.EditText"]
-        assert len(campos) == 3, f"Esperava 3 campos, há {len(campos)}"
-        toca(campos[i])
+        toca(espera_campos(3)[i])
         shell(f"input text {valor}")
     captura("2-criar-conta")
     toca(espera("Criar conta"))
