@@ -446,6 +446,7 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 ## Branch `feat/platforms` (pastas Android, iOS e Web)
 - Geradas com `flutter create --platforms android,ios,web --org pt.lumina --project-name lumina .` (Flutter 3.47.9), a org que já estava no `app/README.md`. `lib/`, `test/`, `pubspec.yaml`, `pubspec.lock` e `analysis_options.yaml` ficaram iguais (o `test/widget_test.dart` de exemplo foi apagado).
+- **Atualização de 26/12/2026:** o identificador e o esquema das ligações passam a `pt.indole.lumina` (decisão do Filipe). As referências abaixo ao nome antigo são históricas. Passos no `docs/RELEASE.md`.
 - Identificador: `com.culturagratis.lumina` (Android `applicationId`/`namespace`/pacote Kotlin e iOS `PRODUCT_BUNDLE_IDENTIFIER`). Decisão de 2026-11-28: é o domínio do Filipe (culturagratis.com) e não há orçamento para outro. O nome visível continua "Lumina".
 - Nome visível "Lumina" em Android (`android:label`), iOS (`CFBundleDisplayName`, `CFBundleName`) e Web (`<title>`, `apple-mobile-web-app-title`, manifest).
 - Locale pt-PT: `CFBundleDevelopmentRegion` e `CFBundleLocalizations` no `Info.plist`, `developmentRegion`/`knownRegions` no projeto Xcode, `lang="pt-PT"` no `index.html` e `lang` no `manifest.json`.

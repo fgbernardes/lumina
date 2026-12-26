@@ -17,7 +17,7 @@ Nunca coloques chaves reais em código, ficheiros `.env` comitados nem no GitHub
 
 - `SUPABASE_URL`: endereço HTTPS do projeto Supabase (ex.: `https://<ref>.supabase.co`)
 - `SUPABASE_ANON_KEY`: chave pública `anon` do projeto Supabase
-- `WEB_BASE_URL` (opcional, R-48): URL base HTTPS onde a versão Web está alojada (ex.: `https://lumina.indole.pt`). Quando definido, o ecrã de convite mostra e copia também a ligação `https://<host>/invite/<código>`. Sem esta variável, usa o esquema da app `com.culturagratis.lumina://invite/<código>`. Só aceita `https://` ou `http://localhost` / `http://127.0.0.1`.
+- `WEB_BASE_URL` (opcional, R-48): URL base HTTPS onde a versão Web está alojada (ex.: `https://lumina.indole.pt`). Quando definido, o ecrã de convite mostra e copia também a ligação `https://<host>/invite/<código>`. Sem esta variável, usa o esquema da app `pt.indole.lumina://invite/<código>`. Só aceita `https://` ou `http://localhost` / `http://127.0.0.1`.
 
 ## 4. Compilar para Android (APK)
 Dentro da pasta `app/`:
@@ -46,8 +46,16 @@ O ficheiro final fica em `app/build/app/outputs/flutter-apk/app-release.apk`.
 - SHA-256: `e8de0ac0cca52cadb3927085bfdbcd1e327516587d3fb8b4422cb279ad06ac48`
 
 ### Assinatura: debug vs keystore definitiva (ADR-027)
-- Atualmente o `buildType release` em `app/android/app/build.gradle.kts` usa `signingConfigs.getByName("debug")` para permitir testes locais imediatos.
-- Quando avançares para assinatura definitiva, gera a keystore **localmente** no teu computador (fora do Git e fora do Google Drive) e referencia-a via `android/key.properties` (ignorado no `.gitignore`).
+- Sem `app/android/key.properties`, o `buildType release` usa a chave de debug. Serve só para testes: um APK assim não deve ser distribuído.
+- Com `app/android/key.properties`, usa a keystore definitiva. O ficheiro tem `storeFile` (caminho absoluto ou relativo a `app/android/`), `storePassword`, `keyAlias` e `keyPassword`. Se faltar algum, o build para com erro.
+- A keystore é gerada **localmente** (fora do Git e fora do Google Drive). `key.properties`, `*.jks` e `*.keystore` estão no `app/android/.gitignore`. Perder a keystore ou a palavra-passe obriga toda a gente a desinstalar a app para receber versões novas.
+- Para confirmar quem assinou um APK: `apksigner verify --print-certs app-release.apk`.
+
+### Mudança do identificador para `pt.indole.lumina` (26/12/2026)
+1. No Supabase (Authentication > URL Configuration), acrescentar `pt.indole.lumina://login-callback` aos Redirect URLs, sem tirar o antigo.
+2. Só depois distribuir o APK novo. Sem o passo 1, a entrada com o Google e os emails não voltam à app Android. A Web não é afetada.
+3. O Android trata a app nova como outra app: desinstalar a antiga e entrar de novo.
+4. Depois de testar a entrada no APK novo, tirar `com.culturagratis.lumina://login-callback`.
 
 ## 5. Compilar para Web (SPA)
 Dentro da pasta `app/`:

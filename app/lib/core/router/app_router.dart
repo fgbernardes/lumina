@@ -54,7 +54,7 @@ class AppRoutes {
 /// se vier `?from=/invite/...`, senão vai para o arranque.
 /// Rotas removidas da 1.0 (`/onboarding` e `/admin-panel`) redirecionam
 /// para `/auth` (sem sessão) ou `/start` (com sessão).
-/// O deep link `com.culturagratis.lumina://invite/<código>` reescreve-se
+/// O deep link `pt.indole.lumina://invite/<código>` reescreve-se
 /// para `/invite/<código>`.
 String? authRedirect({
   required bool loggedIn,

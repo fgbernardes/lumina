@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Identificador da app (Android applicationId, iOS bundle id e esquema de
-/// deep link). Escolhido porque culturagratis.com é o domínio do Filipe.
-const kAppId = 'com.culturagratis.lumina';
+/// deep link). Decisão de 26/12/2026: segue o domínio da app, lumina.indole.pt.
+const kAppId = 'pt.indole.lumina';
 
 /// Deep link usado no email de confirmação (e noutros callbacks de auth).
 const kAppAuthRedirectUri = '$kAppId://login-callback';
