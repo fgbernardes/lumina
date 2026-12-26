@@ -299,8 +299,10 @@ class _TaskListState extends ConsumerState<_TaskList> {
                     LuminaProgressBar(
                       completed: done.length,
                       total: todo.length + done.length,
-                      label:
-                          '${done.length} de ${todo.length + done.length} tarefas concluídas',
+                      label: t.tasksProgress(
+                        done.length,
+                        todo.length + done.length,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
@@ -316,7 +318,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 ),
               ),
               LuminaLumaBanner(
-                message: 'Verifica a lista de compras antes de começar.',
+                message: t.tasksLumaTip,
                 onTap: () =>
                     GoRouter.maybeOf(context)?.push(AppRoutes.shopping),
               ),

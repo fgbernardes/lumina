@@ -327,8 +327,10 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                     LuminaProgressBar(
                       completed: bought.length,
                       total: needed.length + bought.length,
-                      label:
-                          '${bought.length} de ${needed.length + bought.length} artigos comprados',
+                      label: t.shoppingProgress(
+                        bought.length,
+                        needed.length + bought.length,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
@@ -344,7 +346,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 ),
               ),
               LuminaLumaBanner(
-                message: 'Confirma a compra antes de registares a despesa.',
+                message: t.shoppingLumaTip,
                 onTap: () =>
                     GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
               ),
@@ -469,8 +471,8 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           title: Text(item.name),
           subtitle: subtitle,
           trailing: buildTrailing(
-            const LuminaStatusBadge(
-              label: 'Cancelado',
+            LuminaStatusBadge(
+              label: t.shoppingBadgeCancelled,
               icon: Icons.block,
               tone: LuminaBadgeTone.neutral,
             ),
@@ -501,7 +503,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         subtitle: subtitle,
         trailing: buildTrailing(
           LuminaStatusBadge(
-            label: isBought ? 'Comprado' : 'Falta',
+            label: isBought ? t.shoppingBadgeBought : t.shoppingBadgeNeeded,
             icon: isBought
                 ? Icons.check_circle_outline
                 : Icons.shopping_cart_outlined,

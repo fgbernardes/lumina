@@ -567,7 +567,7 @@ class _PendingInvites extends ConsumerWidget {
               ListTile(
                 key: Key('members-invite-${i.id}'),
                 contentPadding: EdgeInsets.zero,
-                title: SelectableText(i.token),
+                title: SelectionArea(child: Text(i.token)),
                 subtitle: Text(
                   '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
                 ),
@@ -611,17 +611,21 @@ class _InviteCreatedDialog extends StatelessWidget {
         children: [
           Text(t.membersInviteHint),
           const SizedBox(height: 12),
-          SelectableText(
-            invite.token,
-            key: const Key('members-invite-token'),
-            style: Theme.of(context).textTheme.titleMedium,
+          SelectionArea(
+            child: Text(
+              invite.token,
+              key: const Key('members-invite-token'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
           if (httpLink != null) ...[
             const SizedBox(height: 8),
-            SelectableText(
-              httpLink,
-              key: const Key('members-invite-http-link'),
-              style: Theme.of(context).textTheme.bodySmall,
+            SelectionArea(
+              child: Text(
+                httpLink,
+                key: const Key('members-invite-http-link'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ],
         ],

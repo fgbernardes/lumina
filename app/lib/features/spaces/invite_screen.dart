@@ -76,11 +76,13 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
             ),
             const SizedBox(height: 16),
             if (_token.isNotEmpty)
-              SelectableText(
-                _token,
-                key: const Key('invite-token'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+              SelectionArea(
+                child: Text(
+                  _token,
+                  key: const Key('invite-token'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),

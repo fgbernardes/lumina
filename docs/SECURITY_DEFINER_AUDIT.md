@@ -95,3 +95,10 @@ Os achados **F2** (`spaces.created_by` editável por admin convidado via `UPDATE
 
 - A migração `0030_transfer_ownership.sql` acrescenta `public.transfer_ownership(uuid, uuid)`, `SECURITY DEFINER` com `search_path = public`, `EXECUTE` revogado a `public` e `anon` e dado só a `authenticated`. Passam a ser 21 as funções `SECURITY DEFINER` de API/RLS executáveis por `authenticated` (eram 20 no topo da cadeia até à `0029`). O teste `0023_security_definer_hardening.test.sql` foi atualizado para 21; a migração `0023` ficou intacta.
 - `SECURITY DEFINER` é necessário porque o `guard_owner` impede qualquer escrita direta de `relationship = 'owner'`. A função verifica a sessão e que quem chama é o owner atual antes de abrir a janela `lumina.owner_handover = 'on'`, que fecha logo a seguir às duas atualizações.
+
+## Atualização a 26/12/2026 (até à migração `0036`)
+
+- Lido numa base local com `0001` a `0036`: 35 funções `SECURITY DEFINER` em `public`, todas com `search_path = public` e nenhuma executável por `anon`. São 21 de API/RLS, executáveis por `authenticated`, e 14 de trigger/internas, que ninguém chama pela API.
+- **Face à tabela da secção 2 (19 funções)** entraram duas: `export_my_data()` (`0027`), que devolve só os dados de quem chama, e `transfer_ownership(uuid, uuid)` (`0030`).
+- **Face à lista da secção 3 (12 funções)** entraram duas: `expire_invites_on_admin_leave()` (`0025`) e `validate_floorplan()` (`0033`).
+- Os textos das secções 1 a 3 ficam como registo de 23/12/2026. Várias destas funções foram redefinidas depois (por exemplo, `accept_invite` na `0033`): vale sempre a última definição nas migrações.

@@ -77,7 +77,9 @@ flutter build web --release --base-href / \
 
 - **URLs limpos (R-46):** a app ativa `usePathUrlStrategy()` na Web, sem `#` nos endereços (ex.: `/auth`, `/invite/<código>`).
 - **`--base-href`:** usa `/` na raiz do domínio ou `/subpasta/` se alojares num subcaminho.
-- **Fallback SPA (ADR-025, alojamento gratuito):** a pasta `app/web/` já inclui `_redirects` (`/* /index.html 200`, pronto para Cloudflare Pages / Netlify) e `404.html` (fallback para GitHub Pages). Ambos são copiados automaticamente para `app/build/web/`.
+- **Fallback SPA (ADR-025, alojamento gratuito):** a pasta `app/web/` já inclui `_redirects`, `_headers` e `404.html` (fallback para GitHub Pages), copiados automaticamente para `app/build/web/`. No `_redirects`, as linhas de `/privacidade` vêm antes de `/* /index.html 200`, que serve o Netlify e o Cloudflare Pages.
+- **Alojamento atual (Cloudflare Workers):** a regra `/* /index.html 200` é ignorada; quem abre as ligações diretas, como `/invite/<código>`, é o modo SPA do Worker. Cada carregamento do ZIP pelo painel desliga esse modo, que tem de ser reposto a seguir.
+- **`404.html` e subcaminhos:** o `404.html` volta sempre a `/`. Num subcaminho (`--base-href /subpasta/`) é preciso trocar esse endereço à mão antes de publicar.
 
 ## 6. Verificação local antes de lançar
 ```bash

@@ -714,5 +714,61 @@
         "type": "int"
       }
     }
-  }
+  },
+  "loadingLabel": "A carregar",
+  "dashOverdueBadge": "{count} em atraso",
+  "@dashOverdueBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashOpenBadge": "{count, plural, one {1 aberta} other {{count} abertas}}",
+  "@dashOpenBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashTodoBadge": "{count} por fazer",
+  "@dashTodoBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashLumaTipShopping": "Começa pela lista de compras.",
+  "dashLumaTipFair": "A Luma ajuda a distribuir tarefas de forma justa.",
+  "dashLumaTipSpace": "Consulta a Luma para sugestões de distribuição no espaço.",
+  "shoppingProgress": "{total, plural, one {{done} de 1 artigo comprado} other {{done} de {total} artigos comprados}}",
+  "@shoppingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingLumaTip": "Confirma a compra antes de registares a despesa.",
+  "shoppingBadgeCancelled": "Cancelado",
+  "shoppingBadgeBought": "Comprado",
+  "shoppingBadgeNeeded": "Falta",
+  "tasksProgress": "{total, plural, one {{done} de 1 tarefa concluída} other {{done} de {total} tarefas concluídas}}",
+  "@tasksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksLumaTip": "Verifica a lista de compras antes de começar.",
+  "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro."
 }

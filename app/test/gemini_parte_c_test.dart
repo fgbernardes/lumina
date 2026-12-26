@@ -203,8 +203,11 @@ void main() {
         repo.dispose();
       });
       c.listen(socialProvidersProvider, (_, _) {});
-      await Future<void>.delayed(const Duration(seconds: 1));
-      expect(c.read(socialProvidersProvider).value, {SocialProvider.google});
+      // O future só acaba quando a nova tentativa responde: não há espera fixa.
+      expect(await c.read(socialProvidersProvider.future), {
+        SocialProvider.google,
+      });
+      expect(calls, 2);
     });
   });
 
