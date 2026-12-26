@@ -116,7 +116,7 @@ String inviteShareLink(String token, {String baseUrl = kWebBaseUrl}) =>
     inviteHttpLink(token, baseUrl: baseUrl) ??
     '$kAppId://invite/${Uri.encodeComponent(token)}';
 
-/// Converte `com.culturagratis.lumina://invite/codigo` (ou o path
+/// Converte `pt.indole.lumina://invite/codigo` (ou o path
 /// interno `/invite/<código>`) na rota da app. Devolve null se não for convite.
 String? inviteRouteFromUri(Uri uri) {
   if (uri.host == 'invite') {

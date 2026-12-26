@@ -28,10 +28,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.culturagratis.lumina</string>
+			<string>pt.indole.lumina</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.culturagratis.lumina</string>
+				<string>pt.indole.lumina</string>
 			</array>
 		</dict>
 	</array>

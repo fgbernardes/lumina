@@ -66,6 +66,27 @@ jobs:
           flutter build apk --debug
           --dart-define=SUPABASE_URL=https://example.supabase.co
           --dart-define=SUPABASE_ANON_KEY=dummy-ci-key
+      # Chave descartável, criada e deitada fora aqui: prova que a versão release
+      # usa android/key.properties e o identificador certo. Não é a definitiva.
+      - name: Build APK release assinado com uma chave descartável
+        run: |
+          PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$PASS"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.p12" -storetype PKCS12 \
+            -storepass "$PASS" -alias ci -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Lumina CI descartavel"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=ci\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/ci.p12" "$PASS" "$PASS" > android/key.properties
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=SUPABASE_URL=https://example.supabase.co \
+            --dart-define=SUPABASE_ANON_KEY=dummy-ci-key
+          rm android/key.properties
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$TOOLS/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
+          grep -q "CN=Lumina CI descartavel" "$RUNNER_TEMP/cert.txt"
+          "$TOOLS/aapt2" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt" | head -1
+          grep -q "package: name='pt.indole.lumina'" "$RUNNER_TEMP/badging.txt"
 
   supabase:
     name: Supabase migrações + pgTAP

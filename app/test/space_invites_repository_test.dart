@@ -42,14 +42,12 @@ void main() {
 
   test('inviteRouteFromUri mapeia o esquema da app e o path interno', () {
     expect(
-      inviteRouteFromUri(Uri.parse('com.culturagratis.lumina://invite/abc123')),
+      inviteRouteFromUri(Uri.parse('pt.indole.lumina://invite/abc123')),
       '/invite/abc123',
     );
     expect(inviteRouteFromUri(Uri.parse('/invite/abc123')), '/invite/abc123');
     expect(
-      inviteRouteFromUri(
-        Uri.parse('com.culturagratis.lumina://login-callback'),
-      ),
+      inviteRouteFromUri(Uri.parse('pt.indole.lumina://login-callback')),
       isNull,
     );
     expect(inviteRouteFromUri(Uri.parse('/tasks')), isNull);
@@ -61,11 +59,11 @@ void main() {
     'normalizeInviteToken extrai o código de ligações e valida esquemas',
     () {
       expect(
-        normalizeInviteToken('com.culturagratis.lumina://invite/abc123'),
+        normalizeInviteToken('pt.indole.lumina://invite/abc123'),
         'abc123',
       );
       expect(
-        normalizeInviteToken('  com.culturagratis.lumina://invite/abc123  '),
+        normalizeInviteToken('  pt.indole.lumina://invite/abc123  '),
         'abc123',
       );
       expect(
@@ -78,10 +76,7 @@ void main() {
       expect(normalizeInviteToken('javascript://invite/abc123'), '');
       expect(normalizeInviteToken('ftp://invite/abc123'), '');
       expect(normalizeInviteToken('https://culturagratis.com/tasks'), '');
-      expect(
-        isInviteTokenValid('com.culturagratis.lumina://invite/abc123'),
-        isTrue,
-      );
+      expect(isInviteTokenValid('pt.indole.lumina://invite/abc123'), isTrue);
       expect(isInviteTokenValid('javascript://invite/abc123'), isFalse);
     },
   );
@@ -132,7 +127,7 @@ void main() {
       // Sem WEB_BASE_URL mantém esquema da app
       expect(
         inviteShareLink(token, baseUrl: ''),
-        'com.culturagratis.lumina://invite/$token',
+        'pt.indole.lumina://invite/$token',
       );
     });
   });

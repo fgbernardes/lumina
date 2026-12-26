@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('space-accept-token')),
-      '  com.culturagratis.lumina://invite/tok-link  ',
+      '  pt.indole.lumina://invite/tok-link  ',
     );
     await tester.tap(find.byKey(const Key('space-accept-submit')));
     await tester.pumpAndSettle();

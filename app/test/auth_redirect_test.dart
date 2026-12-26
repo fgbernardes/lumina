@@ -5,10 +5,10 @@ void main() {
   test('no Android e no iOS o redirect é o deep link da app', () {
     expect(
       authEmailRedirectTo(isWeb: false),
-      'com.culturagratis.lumina://login-callback',
+      'pt.indole.lumina://login-callback',
     );
-    expect(kAppId, 'com.culturagratis.lumina');
-    expect(kAppAuthRedirectUri, 'com.culturagratis.lumina://login-callback');
+    expect(kAppId, 'pt.indole.lumina');
+    expect(kAppAuthRedirectUri, 'pt.indole.lumina://login-callback');
   });
 
   test('na web o redirect é o origin atual', () {
