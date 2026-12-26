@@ -63,7 +63,11 @@ class TasksScreen extends ConsumerWidget {
       barrierDismissible: false,
       builder: (_) => _CreateTaskDialog(spaceId: spaceId),
     );
-    if (created == true) container.invalidate(tasksForSpaceProvider(spaceId));
+    if (created == true) {
+      container.invalidate(tasksForSpaceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
+    }
   }
 
   @override
@@ -176,6 +180,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
     try {
       await container.read(tasksRepositoryProvider).markDone(task.id);
       container.invalidate(tasksForSpaceProvider(widget.spaceId));
+      container.invalidate(myDashboardProvider(widget.spaceId));
+      container.invalidate(spaceDashboardProvider(widget.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -375,6 +381,18 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final busy = _busy.contains(task.id);
     final isDone = kind == _TileKind.done;
     final inProgress = task.status == TaskStatus.inProgress;
+    final myId = ref.watch(authRepositoryProvider).userId;
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
+    final isAdmin = members.any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    final canComplete = canCompleteTask(
+      task: task,
+      userId: myId,
+      isAdmin: isAdmin,
+    );
     return LuminaCard(
       padding: EdgeInsets.zero,
       borderColor: isDone ? LuminaTokens.turquesa : null,
@@ -383,7 +401,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
         leading: Checkbox(
           key: Key('task-check-${task.id}'),
           value: isDone,
-          onChanged: isDone || busy ? null : (_) => _complete(task),
+          onChanged: isDone || busy || !canComplete
+              ? null
+              : (_) => _complete(task),
         ),
         title: Text(
           task.title,

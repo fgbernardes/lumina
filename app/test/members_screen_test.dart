@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -634,5 +636,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(members.transferCalls.single.newOwnerUserId, 'u2');
     expect(members.leaveCalls, isEmpty);
+  });
+
+  testWidgets(
+    'W8: botão Convidar fica bloqueado durante a gravação sem duplicar',
+    (tester) async {
+      final gate = Completer<void>();
+      final invites = FakeSpaceInvites()..createGate = gate;
+      await _pump(tester, invites: invites);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('members-invite')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-create-confirm')));
+      await tester.pump();
+
+      final button = tester.widget<IconButton>(
+        find.byKey(const Key('members-invite')),
+      );
+      expect(button.onPressed, isNull);
+      await tester.tap(
+        find.byKey(const Key('members-invite')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(invites.calls.where((c) => c == 'create:s1').length, 1);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('members-invite-done')));
+      await tester.pumpAndSettle();
+      expect(invites.calls.where((c) => c == 'create:s1').length, 1);
+      final after = tester.widget<IconButton>(
+        find.byKey(const Key('members-invite')),
+      );
+      expect(after.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('W12: onRefresh com erro não deixa exceção por tratar', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers(_members);
+    await _pump(tester, members: members);
+    await tester.pumpAndSettle();
+    members.listError = Exception('SocketException: sem rede');
+    final indicator = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator),
+    );
+    await indicator.onRefresh();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 }

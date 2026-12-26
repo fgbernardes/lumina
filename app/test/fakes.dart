@@ -574,17 +574,21 @@ class FakeExpenseStore implements ExpenseStore {
   FakeExpenseStore({
     List<Expense>? items,
     List<Settlement>? settlements,
+    List<SettlementPerson>? settlementPeople,
     this.balance = 0,
   }) : items = [...?items],
-       settlements = [...?settlements];
+       settlements = [...?settlements],
+       settlementPeople = [...?settlementPeople];
   List<Expense> items;
   List<Settlement> settlements;
+  List<SettlementPerson> settlementPeople;
   int balance;
   String currentUserId = 'u1';
   Object? listError;
   Object? createError;
   Object? balanceError;
   Object? settleListError;
+  Object? settlePeopleError;
   Object? settleCreateError;
   Completer<void>? gate;
   final calls = <String>[];
@@ -651,6 +655,14 @@ class FakeExpenseStore implements ExpenseStore {
     if (gate != null) await gate!.future;
     if (balanceError != null) throw balanceError!;
     return balance;
+  }
+
+  @override
+  Future<List<SettlementPerson>> listSettlementPeople(String spaceId) async {
+    calls.add('settlementPeople:$spaceId');
+    if (gate != null) await gate!.future;
+    if (settlePeopleError != null) throw settlePeopleError!;
+    return List<SettlementPerson>.from(settlementPeople);
   }
 
   @override
@@ -801,6 +813,7 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
   Object? createError;
   Object? revokeError;
   Object? acceptError;
+  Completer<void>? createGate;
   final calls = <String>[];
   final revokedTokens = <String>{};
   int _seq = 0;
@@ -820,6 +833,7 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
     SpaceRole role = SpaceRole.member,
   }) async {
     calls.add('create:$spaceId');
+    if (createGate != null) await createGate!.future;
     if (createError != null) throw createError!;
     _seq++;
     final invite = SpaceInvite(

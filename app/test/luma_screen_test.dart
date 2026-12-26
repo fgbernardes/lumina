@@ -409,4 +409,78 @@ void main() {
     expect(day('luma-start', '20/10/2026'), findsOneWidget);
     expect(day('luma-end', '26/10/2026'), findsOneWidget);
   });
+
+  testWidgets('W6: aprovar proposta da Luma invalida os dois painéis', (
+    tester,
+  ) async {
+    final luma = FakeLumaStore(proposals: [_pending]);
+    final rpc = FakeDashRpc()
+      ..responses['my_dashboard'] = {
+        'open_tasks': 0,
+        'overdue': 0,
+        'my_shopping_needed': 0,
+        'points_month': 0,
+        'balance_cents': 0,
+      }
+      ..responses['space_dashboard'] = {
+        'open_tasks': 0,
+        'overdue': 0,
+        'shopping_needed': 0,
+        'by_zone': <dynamic>[],
+        'points_total': 0,
+        'ranking': <dynamic>[],
+        'balances': <dynamic>[],
+      };
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const LumaScreen()),
+        auth: FakeAuth(signedIn: true),
+        members: FakeSpaceMembers(_members),
+        luma: luma,
+        rpc: rpc,
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(LumaScreen)),
+    );
+    await c.read(currentSpaceProvider.notifier).select('s1');
+    final mySub = c.listen(myDashboardProvider('s1'), (_, _) {});
+    final spaceSub = c.listen(spaceDashboardProvider('s1'), (_, _) {});
+    addTearDown(mySub.close);
+    addTearDown(spaceSub.close);
+    await c.read(myDashboardProvider('s1').future);
+    await c.read(spaceDashboardProvider('s1').future);
+    await tester.pumpAndSettle();
+
+    int count(String fn) => rpc.calls.where((x) => x == '$fn:s1').length;
+    expect(count('my_dashboard'), 1);
+    expect(count('space_dashboard'), 1);
+
+    await tester.tap(find.byKey(const Key('luma-approve-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('luma-approve-ok-p1')));
+    await tester.pumpAndSettle();
+    expect(count('my_dashboard'), 2);
+    expect(count('space_dashboard'), 2);
+  });
+
+  testWidgets(
+    'W12: onRefresh com erro em propostas não deixa exceção por tratar',
+    (tester) async {
+      final luma = FakeLumaStore(proposals: [_pending]);
+      await _pump(tester, luma: luma);
+      await tester.pumpAndSettle();
+      luma.listError = Exception('SocketException: sem rede');
+      final indicator = tester.widget<RefreshIndicator>(
+        find.byType(RefreshIndicator),
+      );
+      await indicator.onRefresh();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsOneWidget);
+    },
+  );
 }

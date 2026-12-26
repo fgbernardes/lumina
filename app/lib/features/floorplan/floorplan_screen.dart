@@ -160,10 +160,22 @@ class _FloorplanBody extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(floorplanForSpaceProvider(spaceId));
         ref.invalidate(zonesForSpaceProvider(spaceId));
-        await Future.wait([
-          ref.read(floorplanForSpaceProvider(spaceId).future),
-          ref.read(zonesForSpaceProvider(spaceId).future),
-        ]);
+        try {
+          await Future.wait([
+            ref.read(floorplanForSpaceProvider(spaceId).future),
+            ref.read(zonesForSpaceProvider(spaceId).future),
+          ]);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  friendlyErrorMessage(t, e, fallback: t.floorplanLoadError),
+                ),
+              ),
+            );
+          }
+        }
       },
       child: plan.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -693,6 +705,12 @@ Future<void> _editZoneDialog(
               await container
                   .read(floorplanRepositoryProvider)
                   .deleteZone(initial.id);
+              // As tarefas ficam sem zona e as regras da Luma são removidas (K3).
+              container.invalidate(tasksForSpaceProvider(spaceId));
+              container.invalidate(lumaRulesForSpaceProvider(spaceId));
+              container.invalidate(lumaProposalsForSpaceProvider(spaceId));
+              container.invalidate(myDashboardProvider(spaceId));
+              container.invalidate(spaceDashboardProvider(spaceId));
               await _reload(container, spaceId);
             },
     ),
@@ -829,6 +847,25 @@ class _ZoneDialogState extends State<_ZoneDialog> {
 
   Future<void> _delete() async {
     final t = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.floorplanZoneDeleteConfirmTitle),
+        content: Text(t.floorplanZoneDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            key: const Key('floorplan-zone-delete-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.floorplanZoneDeleteConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;

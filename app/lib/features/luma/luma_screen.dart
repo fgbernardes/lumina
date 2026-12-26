@@ -307,7 +307,26 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                 );
               }
               return RefreshIndicator(
-                onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+                onRefresh: () async {
+                  ref.invalidate(p);
+                  try {
+                    await ref.read(p.future);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            friendlyErrorMessage(
+                              t,
+                              e,
+                              fallback: t.lumaLoadError,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
                 child: ListView.builder(
                   itemCount: proposals.length,
                   itemBuilder: (context, i) {
@@ -511,7 +530,26 @@ class _RulesTab extends ConsumerWidget {
           start: ref.watch(clockProvider)(),
         );
         return RefreshIndicator(
-          onRefresh: () => ref.refresh(p.future).then<void>((_) {}),
+          onRefresh: () async {
+            ref.invalidate(p);
+            try {
+              await ref.read(p.future);
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      friendlyErrorMessage(
+                        t,
+                        e,
+                        fallback: t.lumaRulesLoadError,
+                      ),
+                    ),
+                  ),
+                );
+              }
+            }
+          },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [

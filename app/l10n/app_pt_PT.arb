@@ -134,6 +134,7 @@
   "dashBalances": "Saldos",
   "dashBalancesEmpty": "Ainda não há despesas.",
   "dashUnknownMember": "Membro",
+  "expensesRemovedMember": "Membro removido",
   "dashMemberYou": "{name} (tu)",
   "@dashMemberYou": {
     "placeholders": {
@@ -504,6 +505,9 @@
   "floorplanZoneHeight": "Altura",
   "floorplanZoneSave": "Guardar",
   "floorplanZoneDelete": "Apagar zona",
+  "floorplanZoneDeleteConfirmTitle": "Apagar esta zona?",
+  "floorplanZoneDeleteConfirmBody": "As tarefas ligadas a esta zona ficam sem zona e as regras da Luma associadas são removidas. Esta ação não pode ser anulada.",
+  "floorplanZoneDeleteConfirmAction": "Apagar zona",
   "floorplanZoneNameInvalid": "O nome tem de ter entre 1 e 60 caracteres.",
   "floorplanZoneBounds": "A zona não cabe na grelha.",
   "floorplanZoneOverlap": "Esta zona sobrepõe-se a outra.",

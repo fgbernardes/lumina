@@ -45,9 +45,11 @@ Map<String, String> _formerNamesFromBalances(
 List<_SettlePerson> _settlementPeople({
   required List<SpaceMember> members,
   required SpaceDashboard? dashboard,
+  required List<SettlementPerson> rpcPeople,
   required List<Expense> expenses,
   required List<Settlement> settlements,
   required String unknown,
+  required String removedMember,
 }) {
   final currentIds = {for (final m in members) m.userId};
   final people = [
@@ -65,17 +67,20 @@ List<_SettlePerson> _settlementPeople({
     return people;
   }
   final seen = <String>{};
-  void add(String id) {
+  void add(String id, String name) {
     if (currentIds.contains(id) || !seen.add(id)) return;
-    people.add(_SettlePerson(id, unknown));
+    people.add(_SettlePerson(id, name));
   }
 
+  for (final p in rpcPeople) {
+    add(p.id, p.displayName ?? removedMember);
+  }
   for (final e in expenses) {
-    add(e.paidBy);
+    add(e.paidBy, unknown);
   }
   for (final st in settlements) {
-    add(st.fromUser);
-    add(st.toUser);
+    add(st.fromUser, unknown);
+    add(st.toUser, unknown);
   }
   return people;
 }
@@ -116,6 +121,7 @@ class ExpensesScreen extends ConsumerWidget {
     );
     if (created == true) {
       container.invalidate(settlementsForSpaceProvider(spaceId));
+      container.invalidate(settlementPeopleForSpaceProvider(spaceId));
       container.invalidate(myBalanceProvider(spaceId));
       container.invalidate(myDashboardProvider(spaceId));
       container.invalidate(spaceDashboardProvider(spaceId));
@@ -293,14 +299,27 @@ class _ExpensesBody extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(expensesForSpaceProvider(spaceId));
         ref.invalidate(settlementsForSpaceProvider(spaceId));
+        ref.invalidate(settlementPeopleForSpaceProvider(spaceId));
         ref.invalidate(myBalanceProvider(spaceId));
         ref.invalidate(spaceMembersForSpaceProvider(spaceId));
-        await Future.wait([
-          ref.read(expensesForSpaceProvider(spaceId).future),
-          ref.read(settlementsForSpaceProvider(spaceId).future),
-          ref.read(myBalanceProvider(spaceId).future),
-          ref.read(spaceMembersForSpaceProvider(spaceId).future),
-        ]);
+        try {
+          await Future.wait([
+            ref.read(expensesForSpaceProvider(spaceId).future),
+            ref.read(settlementsForSpaceProvider(spaceId).future),
+            ref.read(myBalanceProvider(spaceId).future),
+            ref.read(spaceMembersForSpaceProvider(spaceId).future),
+          ]);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  friendlyErrorMessage(t, e, fallback: t.expensesLoadError),
+                ),
+              ),
+            );
+          }
+        }
       },
       child: list.when(
         loading: () => const LuminaSkeletonList(),
@@ -1184,26 +1203,44 @@ class _CreateSettlementDialogState
     final dashboardAsync = ref.watch(spaceDashboardProvider(spaceId));
     final expensesAsync = ref.watch(expensesForSpaceProvider(spaceId));
     final settlementsAsync = ref.watch(settlementsForSpaceProvider(spaceId));
-    final balance = ref.watch(myBalanceProvider(spaceId)).value;
+    final balanceAsync = ref.watch(myBalanceProvider(spaceId));
 
     // Espera pelo painel do espaço (nomes e saldos dos ex-membros). Se falhar,
-    // segue com as despesas e os acertos visíveis.
+    // segue com settlement_people e com as despesas e os acertos visíveis.
     final dashboardReady = dashboardAsync.hasValue || dashboardAsync.hasError;
     final dashboard = dashboardAsync.value;
     final balancesHidden =
         dashboardReady && (dashboard == null || dashboard.balances == null);
+    final rpcPeopleAsync = balancesHidden
+        ? ref.watch(settlementPeopleForSpaceProvider(spaceId))
+        : const AsyncValue<List<SettlementPerson>>.data(<SettlementPerson>[]);
     final listsReady =
         !balancesHidden ||
-        ((expensesAsync.hasValue || expensesAsync.hasError) &&
+        ((rpcPeopleAsync.hasValue || rpcPeopleAsync.hasError) &&
+            (expensesAsync.hasValue || expensesAsync.hasError) &&
             (settlementsAsync.hasValue || settlementsAsync.hasError));
     final ready = membersAsync.hasValue && dashboardReady && listsReady;
+    // W10: não pré-preencher com saldo antigo enquanto os dados recarregam.
+    final balanceStale =
+        balanceAsync.isLoading ||
+        balanceAsync.isRefreshing ||
+        balanceAsync.hasError ||
+        dashboardAsync.isLoading ||
+        dashboardAsync.isRefreshing ||
+        expensesAsync.isLoading ||
+        expensesAsync.isRefreshing ||
+        settlementsAsync.isLoading ||
+        settlementsAsync.isRefreshing;
+    final balance = balanceStale ? null : balanceAsync.value;
     final people = ready
         ? _settlementPeople(
             members: membersAsync.value ?? const <SpaceMember>[],
             dashboard: dashboard,
+            rpcPeople: rpcPeopleAsync.value ?? const <SettlementPerson>[],
             expenses: expensesAsync.value ?? const <Expense>[],
             settlements: settlementsAsync.value ?? const <Settlement>[],
             unknown: t.dashUnknownMember,
+            removedMember: t.expensesRemovedMember,
           )
         : const <_SettlePerson>[];
 
@@ -1233,7 +1270,15 @@ class _CreateSettlementDialogState
                         members.any(
                           (m) => m.userId == myId && m.role == SpaceRole.admin,
                         );
-                    _ensureDefaults(people, myId, balance, isAdmin);
+                    // K1: sem saldos visíveis, não pré-preencher nada.
+                    // W10: enquanto recarrega, não pré-preencher saldo antigo.
+                    if (!balancesHidden &&
+                        !balanceStale &&
+                        _from == null &&
+                        _to == null &&
+                        _amount.text.isEmpty) {
+                      _ensureDefaults(people, myId, balance, isAdmin);
+                    }
                     final fromPeople = isAdmin
                         ? people
                         : people.where((p) => p.userId != myId).toList();
@@ -1261,12 +1306,13 @@ class _CreateSettlementDialogState
                             DropdownButtonFormField<String>(
                               key: const Key('expenses-settle-to'),
                               // ignore: deprecated_member_use
-                              value: isAdmin ? _to : myId,
+                              value: (!isAdmin && !balancesHidden) ? myId : _to,
                               decoration: InputDecoration(
                                 labelText: t.expensesSettleTo,
                               ),
                               items: _items(t, toPeople, myId),
-                              onChanged: (!isAdmin || _busy)
+                              onChanged:
+                                  ((!isAdmin && !balancesHidden) || _busy)
                                   ? null
                                   : (v) => setState(() => _to = v),
                             ),
