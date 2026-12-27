@@ -2,10 +2,11 @@ import 'dart:math';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/models/plant.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../supabase_client.dart';
 
-/// Decoração das divisões da planta (0039).
+/// Decoração das divisões da planta (0039 e 0040).
 abstract class ZoneDecorationRepository {
   /// Por id da divisão. Uma divisão sem nada guardado não aparece.
   Future<Map<String, ZoneDecoration>> listForSpace(String spaceId);
@@ -13,6 +14,10 @@ abstract class ZoneDecorationRepository {
   /// Grava a decoração inteira de uma divisão e devolve a versão nova. Falha
   /// com conflito se alguém gravou desde a versão que [decoration] traz.
   Future<String> save(String zoneId, ZoneDecoration decoration);
+
+  /// Rega ou poda uma planta. Qualquer membro do espaço pode. O que ela ganha
+  /// com isso decide a base de dados, e vê-se ao ler outra vez.
+  Future<void> care(String objectId, PlantAction action);
 }
 
 class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
@@ -24,7 +29,8 @@ class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
   static const _cols =
       'id, '
       'zone_styles(floor_key, wall_color_key, updated_at), '
-      'zone_objects(id, catalog_key, x, y, rotation, sort_order, updated_at)';
+      'zone_objects(id, catalog_key, x, y, rotation, sort_order, colors, '
+      'updated_at, zone_plants(size, watered_at))';
 
   @override
   Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async =>
@@ -38,22 +44,46 @@ class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
         'save_zone_decoration',
         params: saveDecorationParams(zoneId, decoration),
       ) as String;
+
+  @override
+  Future<void> care(String objectId, PlantAction action) => _client
+      .from('zone_plants')
+      .update({'last_care': action.name})
+      .eq('object_id', objectId)
+      .select('object_id')
+      // Falha se a planta já não existir ou não for deste espaço.
+      .single();
 }
 
 Map<String, ZoneDecoration> decorationsFromRows(
-  List<Map<String, dynamic>> rows,
-) => {for (final row in rows) row['id'] as String: ?_decorationFromRow(row)};
+  List<Map<String, dynamic>> rows, {
+  DateTime? now,
+}) => {
+  for (final row in rows)
+    row['id'] as String: ?_decorationFromRow(row, now ?? DateTime.now()),
+};
 
-ZoneDecoration? _decorationFromRow(Map<String, dynamic> row) {
-  // O PostgREST devolve um objeto numa ligação de um para um e uma lista nas
-  // outras.
-  List<Map<String, dynamic>> related(String table) => switch (row[table]) {
-    final List<dynamic> list => list.cast<Map<String, dynamic>>(),
-    final Map<String, dynamic> one => [one],
-    _ => const [],
-  };
-  final style = related('zone_styles').firstOrNull;
-  final objects = related('zone_objects')
+/// O PostgREST devolve um objeto numa ligação de um para um e uma lista nas
+/// outras.
+List<Map<String, dynamic>> _related(Map<String, dynamic> row, String table) =>
+    switch (row[table]) {
+      final List<dynamic> list => list.cast<Map<String, dynamic>>(),
+      final Map<String, dynamic> one => [one],
+      _ => const [],
+    };
+
+PlantState? _plantFromRow(Map<String, dynamic>? row, DateTime now) =>
+    row == null
+    ? null
+    : PlantState.at(
+        now,
+        size: PlantSize.fromKey(row['size'] as String?),
+        wateredAt: DateTime.parse(row['watered_at'] as String),
+      );
+
+ZoneDecoration? _decorationFromRow(Map<String, dynamic> row, DateTime now) {
+  final style = _related(row, 'zone_styles').firstOrNull;
+  final objects = _related(row, 'zone_objects')
     ..sort((a, b) => _int(a['sort_order']).compareTo(_int(b['sort_order'])));
   if (style == null && objects.isEmpty) return null;
   return ZoneDecoration(
@@ -67,6 +97,8 @@ ZoneDecoration? _decorationFromRow(Map<String, dynamic> row) {
           x: _int(o['x']),
           y: _int(o['y']),
           rotation: _int(o['rotation']),
+          colors: {...?(o['colors'] as Map?)?.cast<String, String>()},
+          plant: _plantFromRow(_related(o, 'zone_plants').firstOrNull, now),
         ),
     ],
     version: [
@@ -102,6 +134,7 @@ Map<String, dynamic> saveDecorationParams(
         'y': o.y,
         'rotation': o.rotation,
         'sort_order': order,
+        'colors': o.colors,
       },
   ],
   'p_expected_updated_at': decoration.version,

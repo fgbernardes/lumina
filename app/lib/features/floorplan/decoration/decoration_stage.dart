@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../domain/models/zone_decoration.dart';
+import 'decor_art.dart';
 import 'decor_objects.dart';
 import 'decoration_draft.dart';
 
@@ -184,7 +185,7 @@ class _ObjectDragRecognizer extends PanGestureRecognizer {
 }
 
 class _StagePainter extends CustomPainter {
-  const _StagePainter({
+  _StagePainter({
     required this.room,
     required this.cell,
     required this.onDark,
@@ -195,7 +196,7 @@ class _StagePainter extends CustomPainter {
     required this.nameScaler,
     required this.focused,
     required this.focusColor,
-  });
+  }) : super(repaint: DecorArt.instance);
 
   final DecorRoom room;
   final double cell;

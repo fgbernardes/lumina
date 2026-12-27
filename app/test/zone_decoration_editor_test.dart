@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
+import 'package:lumina/domain/models/decor_parts.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
@@ -244,6 +245,87 @@ void main() {
       expect(furniture, findsNWidgets(before - 1));
       await tapKey(tester, 'decor-remove');
       expect(furniture, findsNWidgets(before));
+    });
+  });
+
+  group('cor', () {
+    testWidgets('muda a cor de uma parte, desfaz e guarda', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final home = AuditHousehold();
+      await _openEditor(tester, home);
+      await _place(tester, DecorItem.sofa);
+      await tapKey(tester, 'decor-color');
+      expect(find.text('Tecido: Cor de origem'), findsOneWidget);
+      expect(find.text('Almofadas: Cor de origem'), findsOneWidget);
+      final dot = await reveal(tester, 'decor-paint-fabric-color_lavender');
+      expect(tester.getSize(dot), const Size(48, 48));
+      await tapKey(tester, 'decor-paint-fabric-color_lavender');
+      expect(find.text('Tecido: Lavanda'), findsOneWidget);
+      expect(
+        tester.getSemantics(dot),
+        isSemantics(
+          label: 'Tecido: Lavanda',
+          isButton: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+      Map<DecorPart, DecorColor> paint() =>
+          _draft(tester).current.objects.single.paint;
+      expect(paint(), {DecorPart.fabric: DecorColor.lavender});
+      await tester.tap(find.text('Fechar'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'decor-undo');
+      expect(paint(), isEmpty);
+      await tapKey(tester, 'decor-redo');
+      await tapKey(tester, 'decor-save');
+      expect(home.decorations.saved.single.$2.objects.single.colors, {
+        'fabric': 'color_lavender',
+      });
+      semantics.dispose();
+    });
+
+    testWidgets('numa planta só o vaso muda de cor', (tester) async {
+      await _openEditor(tester, AuditHousehold());
+      await _place(tester, DecorItem.fern);
+      await tapKey(tester, 'decor-color');
+      expect(find.text('Vaso: Cor de origem'), findsOneWidget);
+      expect(find.textContaining(': Cor de origem'), findsOneWidget);
+      expect(
+        find.text('O vaso muda de cor. A folhagem fica como é.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a barra do objeto tem os cinco botões numa fila a 360', (
+      tester,
+    ) async {
+      await _openEditor(tester, AuditHousehold());
+      await _place(tester, DecorItem.chair);
+      final tops = {
+        for (final key in ['move', 'rotate', 'color', 'remove', 'done'])
+          tester.getTopLeft(find.byKey(Key('decor-$key'))).dy,
+      };
+      expect(tops, hasLength(1));
+    });
+
+    testWidgets('com letra um pouco maior a barra cabe em duas filas', (
+      tester,
+    ) async {
+      for (final height in [640.0, 720.0, 780.0, 850.0]) {
+        await openLumina(
+          tester,
+          AuditHousehold(),
+          size: Size(360, height),
+          textScale: 1.25,
+          route: AppRoutes.customizeZone('z-k'),
+        );
+        await _place(tester, DecorItem.chair);
+        await tapKey(tester, 'decor-move');
+        await tapKey(tester, 'decor-move-up');
+        expect(tester.takeException(), isNull, reason: '$height');
+        expect(await reveal(tester, 'decor-color'), findsOneWidget);
+      }
     });
   });
 
@@ -546,7 +628,7 @@ void main() {
   });
 
   group('catálogo', () {
-    testWidgets('tem os 38 objetos, com 3 colunas a 360 e a 1280', (
+    testWidgets('tem os 52 objetos, com 3 colunas a 360 e a 1280', (
       tester,
     ) async {
       for (final size in [commonPhone, webDesktop]) {
@@ -557,7 +639,7 @@ void main() {
               find.byKey(Key('decor-item-${item.key}'), skipOffstage: false),
             ),
         ];
-        expect(cards, hasLength(38));
+        expect(cards, hasLength(52));
         expect({for (final card in cards) card.left}, hasLength(3));
       }
     });

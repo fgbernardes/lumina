@@ -26,6 +26,8 @@ Testar em Android (360 dp) e Web, nos temas claro e escuro, com texto normal e e
 - [ ] **RF-13 (Gerir divisões):** criar, editar e apagar divisões como admin; confirmar que membro comum vê mas não altera.
 - [ ] **RF-14 (Acessibilidade da planta):** alternar para «Ver em lista acessível», confirmar divisões, contagem de tarefas em aberto e navegação por teclado/leitor de ecrã sem overflow a 1.5x.
 - [ ] **Personalizar uma divisão (ADR-054):** como admin, tocar numa divisão, «Personalizar divisão», mudar o chão e as paredes, adicionar, mover, rodar e retirar um objeto, desfazer e guardar. Confirmar que um membro comum vê a decoração e não vê o botão, e que sair com alterações pede confirmação. Precisa da migração `0039`.
+- [ ] **Mudar a cor (ADR-062):** no editor, escolher um objeto, «Cor», mudar uma parte, ver a prévia, desfazer e guardar. Confirmar que numa planta só o vaso muda. Precisa da migração `0040`.
+- [ ] **Regar e podar (ADR-063):** como membro comum, tocar numa divisão com plantas, regar e podar. Confirmar o estado e o tamanho por escrito, que uma planta jovem não se poda e que a lista de divisões diz quantas estão murchas. Precisa da migração `0040`.
 
 ## 4. Tarefas e Compras Ligadas (RF-15 a RF-21)
 - [ ] **RF-15 (Criar e editar tarefa):** em `/tasks`, criar tarefa com título, divisão, prazo, responsável e pontos (0 a 100); abrir detalhe e editar campos.

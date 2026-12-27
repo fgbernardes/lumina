@@ -194,6 +194,7 @@ class FloorplanGrid extends StatelessWidget {
     }
     final touch = _touchRect(visible, inner);
     final count = decoration.known.length;
+    final wilted = decoration.wiltedPlants;
     return Positioned.fromRect(
       rect: touch,
       child: Semantics(
@@ -205,6 +206,7 @@ class FloorplanGrid extends StatelessWidget {
           zoneKindLabel(t, z.kind),
           ?statusFor?.call(z),
           if (count > 0) t.decorObjectCount(count),
+          if (wilted > 0) t.plantWiltedCount(wilted),
         ].join(', '),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

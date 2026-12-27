@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
+import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/zone_decoration.dart';
+import '../../../shared/widgets/lumina_dialogs.dart';
 import '../floorplan_grid.dart';
 import '../zone_floor.dart';
 import 'decor_objects.dart';
 import 'decor_surfaces.dart';
 import 'decoration_draft.dart';
+import 'plant_care.dart';
 
 /// Fundo e contorno do que está escolhido: menta e verde profundo, com um
 /// visto ao lado, para a cor não estar sozinha.
@@ -515,16 +518,45 @@ class DecorWallChoices extends StatelessWidget {
   }
 }
 
-/// Mover, rodar, retirar e concluir, com as setas quando se está a mover.
+/// Mover, rodar, mudar a cor, retirar e concluir, com as setas quando se está a
+/// mover.
 class DecorObjectBar extends StatelessWidget {
   const DecorObjectBar({super.key, required this.draft});
 
   final DecorationDraft draft;
 
+  /// Largura de cada botão, pela ordem deles: a do nome, para caberem todos
+  /// numa fila só.
+  static List<double> _needs(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final style = Theme.of(context).textTheme.labelMedium;
+    final scaler = MediaQuery.textScalerOf(context);
+    return [
+      for (final name in [
+        t.decorMove,
+        t.decorRotate,
+        t.decorColorShort,
+        t.decorRemove,
+        t.decorDone,
+      ])
+        math.max(
+          LuminaTokens.touchMin,
+          luminaTextWidth(context, name, style, scaler) + 8,
+        ),
+    ];
+  }
+
+  /// Os botões cabem numa fila só em [width]? Se não, passam a duas ou três.
+  static bool fitsOneRow(BuildContext context, double width) {
+    final needs = _needs(context);
+    return needs.reduce((a, b) => a + b) +
+            (needs.length - 1) * LuminaSpacing.sm <=
+        width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final big = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final error = Theme.of(context).colorScheme.error;
     final buttons = [
       _button(
@@ -541,6 +573,14 @@ class DecorObjectBar extends StatelessWidget {
         Icons.rotate_90_degrees_cw_outlined,
         t.decorRotate,
         draft.rotate,
+      ),
+      _button(
+        context,
+        'decor-color',
+        Icons.palette_outlined,
+        t.decorColorShort,
+        () => openDecorColors(context, draft),
+        spoken: t.decorColor,
       ),
       _button(
         context,
@@ -562,7 +602,29 @@ class DecorObjectBar extends StatelessWidget {
       key: const Key('decor-object-bar'),
       spacing: LuminaSpacing.sm,
       children: [
-        _CardRows(columns: big ? 2 : 4, children: buttons),
+        LayoutBuilder(
+          builder: (context, box) {
+            final needs = _needs(context);
+            if (!fitsOneRow(context, box.maxWidth)) {
+              return _CardRows(
+                columns: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                    ? 2
+                    : 3,
+                children: buttons,
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: LuminaSpacing.sm,
+                children: [
+                  for (final (i, button) in buttons.indexed)
+                    Expanded(flex: needs[i].round(), child: button),
+                ],
+              ),
+            );
+          },
+        ),
         if (draft.moving)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -594,12 +656,13 @@ class DecorObjectBar extends StatelessWidget {
     VoidCallback onTap, {
     bool selected = false,
     Color? color,
+    String? spoken,
   }) {
     final tint = color ?? Theme.of(context).colorScheme.primary;
     return _ChoiceCard(
       key: Key(key),
       selected: selected,
-      label: label,
+      label: spoken ?? label,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -614,6 +677,174 @@ class DecorObjectBar extends StatelessWidget {
                 color: color ?? Theme.of(context).colorScheme.onSurface,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Abre as cores do objeto selecionado.
+Future<void> openDecorColors(BuildContext context, DecorationDraft draft) =>
+    openDialog<void>(context, builder: (_) => _DecorColorDialog(draft: draft));
+
+/// As cores do objeto selecionado, parte a parte (ADR-062). Cada toque muda
+/// logo a prévia e desfaz-se como os outros passos.
+class _DecorColorDialog extends StatelessWidget {
+  const _DecorColorDialog({required this.draft});
+
+  final DecorationDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: draft,
+      builder: (context, _) {
+        final object = draft.selected;
+        final item = object?.item;
+        if (object == null || item == null) return const SizedBox.shrink();
+        return LuminaFormDialog(
+          title: t.decorColor,
+          icon: Icons.palette_outlined,
+          children: [
+            MergeSemantics(
+              child: Row(
+                spacing: 12,
+                children: [
+                  DecorItemThumbnail.of(object, size: 88),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        Text(
+                          t.decorItemName(item.key),
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        Text(
+                          item.isPlant
+                              ? t.decorColorPlantHint
+                              : t.decorColorHint,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final part in item.parts) _part(context, t, object, part),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _part(
+    BuildContext context,
+    AppLocalizations t,
+    DecorObject object,
+    DecorPart part,
+  ) {
+    final current = object.paint[part];
+    final partName = t.decorPartName(part.name);
+    String nameOf(DecorColor? color) => t.decorColorName(color?.key ?? 'other');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: LuminaSpacing.sm,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            t.decorColorOf(partName, nameOf(current)),
+            key: Key('decor-part-${part.name}'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        Wrap(
+          spacing: LuminaSpacing.sm,
+          runSpacing: LuminaSpacing.sm,
+          children: [
+            for (final color in [null, ...part.palette])
+              _ColorDot(
+                key: Key(
+                  'decor-paint-${part.name}-${color?.key ?? 'original'}',
+                ),
+                color: color,
+                name: nameOf(color),
+                label: t.decorColorOf(partName, nameOf(color)),
+                selected: color == current,
+                onTap: () => draft.setColor(part, color),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma cor à escolha, num círculo de 48 dp. O nome aparece ao passar o rato e a
+/// cor escolhida está escrita por cima da fila.
+class _ColorDot extends StatelessWidget {
+  const _ColorDot({
+    super.key,
+    required this.color,
+    required this.name,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  /// Nulo é a cor de origem.
+  final DecorColor? color;
+  final String name;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = CircleBorder(
+      side: BorderSide(
+        color: selected ? _chosen(context).line : scheme.outline,
+        width: selected ? 3 : 1,
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Tooltip(
+        message: name,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: color == null ? scheme.surface : Color(color!.argb),
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                customBorder: shape,
+                child: SizedBox.square(
+                  dimension: LuminaTokens.touchMin,
+                  child: color == null
+                      ? Icon(
+                          Icons.format_color_reset_outlined,
+                          color: scheme.onSurface,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+            if (selected)
+              const Positioned(right: -4, top: -4, child: _ChosenMark()),
           ],
         ),
       ),
@@ -655,6 +886,7 @@ class DecorObjectList extends StatelessWidget {
     final misfit = draft.isMisfit(object);
     final details = [
       describeDecorPosition(t, draft.room, object),
+      if (object.plant case final plant?) describePlant(t, plant),
       if (misfit) t.decorDoesNotFit,
     ].join(', ');
     final name = t.decorItemName(object.catalogKey);
@@ -676,7 +908,7 @@ class DecorObjectList extends StatelessWidget {
               : BorderSide.none,
         ),
         tileColor: selected ? chosen.fill : null,
-        leading: DecorItemThumbnail(object.item!, size: 40),
+        leading: DecorItemThumbnail.of(object, size: 40),
         title: Text(name),
         subtitle: Text(details),
         trailing: misfit

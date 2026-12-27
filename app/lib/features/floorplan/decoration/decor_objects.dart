@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/lumina_tokens.dart';
+import '../../../domain/models/decor_parts.dart';
+import '../../../domain/models/plant.dart';
 import '../../../domain/models/zone_decoration.dart';
+import 'decor_art.dart';
 import 'decor_items_paint.dart';
 
 /// Cor dos contornos e dos nomes numa divisão: petróleo sobre chão claro,
@@ -38,7 +42,15 @@ void paintDecorObject(
     ..translate(center.dx, center.dy)
     ..rotate(object.rotation * math.pi / 180)
     ..translate(-item.width * cell / 2, -item.height * cell / 2);
-  paintDecorItem(canvas, item, cell: cell, ink: ink, rotation: object.rotation);
+  paintDecorItem(
+    canvas,
+    item,
+    cell: cell,
+    ink: ink,
+    rotation: object.rotation,
+    colors: object.paint,
+    plant: object.plant ?? PlantState.fresh,
+  );
   canvas.restore();
 }
 
@@ -94,13 +106,13 @@ void paintDecorWarning(Canvas canvas, Rect rect, Color color, Color backdrop) {
 /// Objetos de uma divisão. Os que deixaram de caber ficam desenhados, com
 /// contorno tracejado e aviso, até alguém os mover ou retirar.
 class DecorObjectsPainter extends CustomPainter {
-  const DecorObjectsPainter({
+  DecorObjectsPainter({
     required this.decoration,
     required this.room,
     required this.cell,
     required this.onDark,
     this.origin = Offset.zero,
-  });
+  }) : super(repaint: DecorArt.instance);
 
   final ZoneDecoration decoration;
   final DecorRoom room;
@@ -153,9 +165,23 @@ class DecorObjectsPainter extends CustomPainter {
 
 /// Miniatura de um objeto num quadrado de [size], sobre marfim nos dois temas.
 class DecorItemThumbnail extends StatelessWidget {
-  const DecorItemThumbnail(this.item, {super.key, this.size = 64});
+  const DecorItemThumbnail(
+    this.item, {
+    super.key,
+    this.size = 64,
+    this.colors = const {},
+    this.plant = PlantState.best,
+  });
+
+  /// Um objeto já colocado, com as cores e o estado dele.
+  DecorItemThumbnail.of(DecorObject object, {super.key, this.size = 64})
+    : item = object.item!,
+      colors = object.paint,
+      plant = object.plant ?? PlantState.fresh;
 
   final DecorItem item;
+  final Map<DecorPart, DecorColor> colors;
+  final PlantState plant;
   final double size;
 
   @override
@@ -166,14 +192,17 @@ class DecorItemThumbnail extends StatelessWidget {
       color: LuminaTokens.marfim,
       borderRadius: BorderRadius.circular(size < 48 ? 8 : LuminaRadius.sm),
     ),
-    child: CustomPaint(painter: _ThumbnailPainter(item)),
+    child: CustomPaint(painter: _ThumbnailPainter(item, colors, plant)),
   );
 }
 
 class _ThumbnailPainter extends CustomPainter {
-  const _ThumbnailPainter(this.item);
+  _ThumbnailPainter(this.item, this.colors, this.plant)
+    : super(repaint: DecorArt.instance);
 
   final DecorItem item;
+  final Map<DecorPart, DecorColor> colors;
+  final PlantState plant;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -187,10 +216,18 @@ class _ThumbnailPainter extends CustomPainter {
         (size.width - item.width * cell) / 2,
         (size.height - item.height * cell) / 2,
       );
-    paintDecorItem(canvas, item, cell: cell, ink: LuminaTokens.azulPetroleo);
+    paintDecorItem(
+      canvas,
+      item,
+      cell: cell,
+      ink: LuminaTokens.azulPetroleo,
+      colors: colors,
+      plant: plant,
+    );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_ThumbnailPainter old) => old.item != item;
+  bool shouldRepaint(_ThumbnailPainter old) =>
+      old.item != item || old.plant != plant || !mapEquals(old.colors, colors);
 }

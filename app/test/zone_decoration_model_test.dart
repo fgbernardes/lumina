@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/zone_decoration_repository.dart';
+import 'package:lumina/domain/models/decor_parts.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 
 DecorObject _object(
@@ -14,10 +16,13 @@ DecorObject _object(
   int rotation = 0,
 }) => DecorObject(id: id, catalogKey: item.key, x: x, y: y, rotation: rotation);
 
-/// Chaves de uma restrição `check (<coluna> in (...))` da migração 0039.
-Set<String> _sqlKeys(String column) {
-  final sql = File('../backend/supabase/migrations/0039_zone_decoration.sql')
-      .readAsStringSync();
+String _migration(String name) =>
+    File('../backend/supabase/migrations/$name.sql').readAsStringSync();
+
+final _sql0040 = _migration('0040_decor_colors_and_plants');
+
+/// Chaves de uma restrição `check (<coluna> in (...))` de uma migração.
+Set<String> _sqlKeys(String column, String sql) {
   final list = RegExp('check \\($column in \\(([^)]*)\\)\\)').firstMatch(sql)!;
   return {for (final m in RegExp(r"'(\w+)'").allMatches(list[1]!)) m[1]!};
 }
@@ -25,14 +30,62 @@ Set<String> _sqlKeys(String column) {
 void main() {
   group('catálogo', () {
     test('as listas da app e da base de dados são iguais', () {
-      expect(DecorItem.values, hasLength(38));
+      expect(DecorItem.values, hasLength(52));
+      final sql = _migration('0039_zone_decoration');
       expect({
         for (final i in DecorItem.values) i.key,
-      }, _sqlKeys('catalog_key'));
-      expect({for (final f in DecorFloor.values) f.key}, _sqlKeys('floor_key'));
+      }, _sqlKeys('catalog_key', _sql0040));
+      expect({
+        for (final f in DecorFloor.values) f.key,
+      }, _sqlKeys('floor_key', sql));
       expect({
         for (final w in DecorWall.values) w.key,
-      }, _sqlKeys('wall_color_key'));
+      }, _sqlKeys('wall_color_key', sql));
+    });
+
+    test('as partes e as cores são as da base de dados', () {
+      // Os ramos do `case` da função validate_decor_colors.
+      final branches = <String, List<String>>{};
+      for (final m in RegExp(
+        r"when new\.catalog_key (?:=|in) \(?((?:'\w+',?\s*)+)\)? then '\{([\w,]+)\}'",
+      ).allMatches(_sql0040)) {
+        for (final key in RegExp(r"'(\w+)'").allMatches(m[1]!)) {
+          branches[key[1]!] = m[2]!.split(',');
+        }
+      }
+      expect(branches, hasLength(18));
+      for (final item in DecorItem.values) {
+        expect(
+          {for (final part in item.parts) part.name},
+          (item.isPlant ? ['pot'] : branches[item.key] ?? ['body']).toSet(),
+          reason: item.key,
+        );
+      }
+      Set<String> colors(String name) =>
+          RegExp("$name constant text\\[\\] := '\\{([\\w,]+)\\}'")
+              .firstMatch(_sql0040)![1]!
+              .split(',')
+              .toSet();
+      for (final part in DecorPart.values) {
+        expect(
+          {for (final color in part.palette) color.key},
+          colors(part == DecorPart.wood ? 'v_wood' : 'v_any'),
+          reason: part.name,
+        );
+      }
+    });
+
+    test('são plantas as chaves que começam por «plant», e só essas', () {
+      for (final item in DecorItem.values) {
+        expect(item.isPlant, item.key.startsWith('plant'), reason: item.key);
+      }
+      expect(DecorItem.values.where((i) => i.isPlant), hasLength(16));
+    });
+
+    test('todos os objetos mudam de cor em pelo menos uma parte', () {
+      for (final item in DecorItem.values) {
+        expect(item.parts, isNotEmpty, reason: item.key);
+      }
     });
 
     test('todos os objetos cabem na divisão mais pequena dos modelos', () {
@@ -285,6 +338,77 @@ void main() {
       expect(all['z3']!.wall, DecorWall.ink);
     });
 
+    test('lê as cores e o estado das plantas', () {
+      final now = DateTime.utc(2026, 12, 27, 12);
+      Map<String, dynamic> row(String id, String key, [Object? plant]) => {
+        'id': id,
+        'catalog_key': key,
+        'x': 500,
+        'y': 500,
+        'rotation': 0,
+        'sort_order': 0,
+        'updated_at': '2026-12-27T10:00:00+00:00',
+        'colors': {'pot': 'color_lavender'},
+        'zone_plants': plant,
+      };
+      final zone = decorationsFromRows([
+        {
+          'id': 'z1',
+          'zone_styles': null,
+          'zone_objects': [
+            row('regada', 'plant_fern', {
+              'size': 'large',
+              'watered_at': '2026-12-20T12:00:01+00:00',
+            }),
+            row('seca', 'plant_pot', {
+              'size': 'medium',
+              'watered_at': '2026-12-20T12:00:00+00:00',
+            }),
+            row('fogao', 'stove'),
+          ],
+        },
+      ], now: now)['z1']!;
+      DecorObject at(String id) => zone.objects.firstWhere((o) => o.id == id);
+      expect(at('regada').plant, const PlantState(size: PlantSize.large));
+      expect(
+        at('seca').plant,
+        const PlantState(size: PlantSize.medium, wilted: true),
+      );
+      expect(at('fogao').plant, isNull);
+      expect(at('regada').paint, {DecorPart.pot: DecorColor.lavender});
+      // Um fogão não tem vaso: a cor guarda-se, mas não se pinta.
+      expect(at('fogao').paint, isEmpty);
+      expect(zone.plants.map((o) => o.id), ['regada', 'seca']);
+      expect(zone.wiltedPlants, 1);
+    });
+
+    test('envia as cores e não perde as que ainda não conhece', () {
+      final sofa = DecorObject(
+        id: 'a',
+        catalogKey: 'sofa_2',
+        x: 1,
+        y: 2,
+        colors: const {'fabric': 'color_do_futuro', 'cushions': 'color_teal'},
+      );
+      expect(sofa.paint, {DecorPart.cushions: DecorColor.teal});
+      List<dynamic> sent(DecorObject object) =>
+          saveDecorationParams(
+                'z1',
+                ZoneDecoration(objects: [object]),
+              )['p_objects']
+              as List;
+      expect(sent(sofa).single['colors'], sofa.colors);
+      final painted = sofa
+          .withColor(DecorPart.cushions, null)
+          .withColor(DecorPart.fabric, DecorColor.amber);
+      expect(sent(painted).single['colors'], {'fabric': 'color_amber'});
+      expect(painted, isNot(sofa));
+    });
+
+    test('a sede das plantas é a da base de dados', () {
+      expect(_sql0040, contains("interval '${plantThirst.inDays} days'"));
+    });
+
     test('envia a lista completa, com a ordem e a versão lida', () {
       expect(
         saveDecorationParams(
@@ -310,6 +434,7 @@ void main() {
               'y': 500,
               'rotation': 0,
               'sort_order': 0,
+              'colors': <String, String>{},
             },
             {
               'id': 'a',
@@ -318,6 +443,7 @@ void main() {
               'y': 900,
               'rotation': 270,
               'sort_order': 1,
+              'colors': <String, String>{},
             },
           ],
           'p_expected_updated_at': 'v7',

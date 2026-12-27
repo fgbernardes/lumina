@@ -19,6 +19,7 @@ import '../../shared/widgets/lumina_back_button.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
+import 'decoration/plant_care.dart';
 import 'floorplan_grid.dart';
 
 export 'floorplan_grid.dart' show zoneFill;
@@ -298,7 +299,7 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                     t,
                     z,
                     statusLabelFor(z),
-                    decorated[z.id]?.known.length ?? 0,
+                    decorated[z.id] ?? ZoneDecoration.none,
                   ),
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -354,13 +355,21 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
   }
 }
 
-String _zoneSubtitle(AppLocalizations t, Zone z, String status, int objects) {
+String _zoneSubtitle(
+  AppLocalizations t,
+  Zone z,
+  String status,
+  ZoneDecoration decoration,
+) {
+  final objects = decoration.known.length;
+  final wilted = decoration.wiltedPlants;
   final name = zoneLabel(t, z.name).trim().toLowerCase();
   final kind = zoneKindLabel(t, z.kind).trim().toLowerCase();
   return [
     if (name != kind) zoneKindLabel(t, z.kind),
     status,
     if (objects > 0) t.decorObjectCount(objects),
+    if (wilted > 0) t.plantWiltedCount(wilted),
   ].join(' · ');
 }
 
@@ -719,6 +728,13 @@ Future<void> _editZoneDialog(
     barrierDismissible: false,
     builder: (ctx) => _ZoneDialog(
       decorated: _hasDecoration(container, spaceId, initial.id),
+      hasPlants:
+          container
+              .read(zoneDecorationsForSpaceProvider(spaceId))
+              .value?[initial.id]
+              ?.plants
+              .isNotEmpty ??
+          false,
       onCustomize: isNew || router == null
           ? null
           : () => router.go(AppRoutes.customizeZone(initial.id)),
@@ -789,6 +805,7 @@ class _ZoneDialog extends StatefulWidget {
     this.onDelete,
     this.onCustomize,
     this.decorated = false,
+    this.hasPlants = false,
   });
   final Floorplan plan;
   final List<Zone> existing;
@@ -803,6 +820,9 @@ class _ZoneDialog extends StatefulWidget {
 
   /// A divisão tem chão, cor ou objetos que se perdem ao apagá-la.
   final bool decorated;
+
+  /// A divisão tem plantas para regar e podar.
+  final bool hasPlants;
 
   @override
   State<_ZoneDialog> createState() => _ZoneDialogState();
@@ -960,6 +980,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
       submitLabel: t.floorplanZoneSave,
       onSubmit: _save,
       children: [
+        if (widget.hasPlants) _plants(),
         TextField(
           key: const Key('floorplan-zone-name'),
           controller: _name,
@@ -1012,6 +1033,9 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     );
   }
 
+  Widget _plants() =>
+      PlantCareList(spaceId: widget.initial.spaceId, zoneId: widget.initial.id);
+
   Widget _number(String key, TextEditingController controller, String label) =>
       Expanded(
         child: TextField(
@@ -1035,6 +1059,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
       title: zoneLabel(t, zone.name),
       icon: Icons.grid_view_rounded,
       children: [
+        if (widget.hasPlants) _plants(),
         Column(
           children: [
             fact(t.floorplanZoneKind, zoneKindLabel(t, zone.kind)),

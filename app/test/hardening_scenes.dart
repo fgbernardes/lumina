@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -46,9 +47,10 @@ AuditHousehold _fullHousehold() => AuditHousehold();
 AuditHousehold _emptyHousehold() => AuditHousehold(full: false);
 AuditHousehold _memberHousehold() => AuditHousehold(role: SpaceRole.member);
 
-/// Uma divisão com chão, cor e objetos, e um sofá que deixou de caber.
-AuditHousehold _decoratedHousehold() =>
-    AuditHousehold()
+/// Uma divisão com chão, cor, objetos e duas plantas, e um móvel por cima de
+/// outro.
+AuditHousehold _decoratedHousehold({SpaceRole role = SpaceRole.admin}) =>
+    AuditHousehold(role: role)
       ..decorations.byZone['z-k'] = ZoneDecoration(
         floorKey: 'floor_tile_mint',
         wallColorKey: 'wall_lavender_night',
@@ -56,6 +58,21 @@ AuditHousehold _decoratedHousehold() =>
           DecorObject(id: 'o1', catalogKey: 'stove', x: 100, y: 100),
           DecorObject(id: 'o2', catalogKey: 'dining_table', x: 600, y: 600),
           DecorObject(id: 'o3', catalogKey: 'fridge', x: 500, y: 500),
+          DecorObject(
+            id: 'p1',
+            catalogKey: 'plant_monstera',
+            x: 900,
+            y: 100,
+            plant: PlantState(size: PlantSize.large, wilted: true),
+          ),
+          DecorObject(
+            id: 'p2',
+            catalogKey: 'plant_monstera',
+            x: 900,
+            y: 300,
+            colors: {'pot': 'color_lavender'},
+            plant: PlantState.fresh,
+          ),
         ],
         version: 'v1',
       );
@@ -732,6 +749,30 @@ final auditOverlays = <AuditScene>[
       if (find.byKey(const Key('decor-open-list')).evaluate().isEmpty) return;
       await tapKey(tester, 'decor-open-list');
     },
+  ),
+  AuditScene(
+    'Personalizar: mudar a cor',
+    route: _editKitchen,
+    open: _taps([
+      'decor-item-bed_single',
+      'decor-add',
+      'decor-color',
+      'decor-paint-cushions-color_lavender',
+    ]),
+  ),
+  AuditScene(
+    'Planta: regar e podar',
+    route: AppRoutes.floorplan,
+    home: _decoratedHousehold,
+    open: _taps(['floorplan-item-z-k', 'plant-water-p1']),
+  ),
+  AuditScene(
+    'Planta: regar sem ser admin, com erro',
+    route: AppRoutes.floorplan,
+    home: () =>
+        _decoratedHousehold(role: SpaceRole.member)
+          ..decorations.careError = StateError('falha'),
+    open: _taps(['floorplan-item-z-k', 'plant-prune-p1']),
   ),
   AuditScene(
     'Personalizar: sair sem guardar',
