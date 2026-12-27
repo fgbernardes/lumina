@@ -1,0 +1,237 @@
+-- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0037).
+-- Cada restrição CHECK é posta à prova no valor que ainda passa e no primeiro
+-- que já não passa, e cada chave única com um repetido. Corre como dono das
+-- tabelas: o que segura aqui é a base de dados, mesmo que uma RPC se engane.
+--
+-- Ao criares uma restrição CHECK nova, junta à lista um valor recusado:
+-- a penúltima asserção falha enquanto houver uma por experimentar.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(114);
+
+-- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
+-- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
+create function pg_temp.limite(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute p_sql;
+  raise exception 'aceite' using errcode = 'LM001';
+exception
+  when sqlstate 'LM001' then return 'aceite';
+  when check_violation or unique_violation then
+    get stacked diagnostics v = constraint_name;
+    return v;
+end $$;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000051a1', 'ana51@test.pt',   '{"display_name":"Ana"}'),
+  ('00000000-0000-0000-0000-0000000051b1', 'bruno51@test.pt', '{"display_name":"Bruno"}');
+insert into spaces (id, name, created_by) values
+  ('00000000-0000-0000-0000-000000005101', 'Casa 51', '00000000-0000-0000-0000-0000000051a1'),
+  ('00000000-0000-0000-0000-000000005102', 'Garagem 51', '00000000-0000-0000-0000-0000000051a1');
+insert into space_members (space_id, user_id) values
+  ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051b1');
+insert into floorplans (id, space_id) values
+  ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101');
+insert into floorplan_templates (id, space_id, name_key, space_kind) values
+  ('00000000-0000-0000-0000-000000005112', '00000000-0000-0000-0000-000000005101', 'modelo.casa', 'house');
+insert into tasks (id, space_id, title, created_by) values
+  ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', 'Limpar', '00000000-0000-0000-0000-0000000051a1');
+insert into task_supplies (id, task_id, space_id, name) values
+  ('00000000-0000-0000-0000-000000005131', '00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', 'Lixívia');
+insert into task_rules (id, space_id, title, recurrence) values
+  ('00000000-0000-0000-0000-000000005141', '00000000-0000-0000-0000-000000005101', 'Lixo', 'daily');
+insert into task_rule_members (rule_id, user_id, position) values
+  ('00000000-0000-0000-0000-000000005141', '00000000-0000-0000-0000-0000000051a1', 0);
+insert into expenses (id, space_id, title, amount_cents, paid_by) values
+  ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', 'Luz', 1000, '00000000-0000-0000-0000-0000000051a1');
+insert into space_invites (space_id, token, invited_by) values
+  ('00000000-0000-0000-0000-000000005101', 'codigo-51', '00000000-0000-0000-0000-0000000051a1');
+
+-- Modelos de comando: %s leva o valor a experimentar
+create temp table modelos (alvo text primary key, comando text) on commit drop;
+insert into modelos values
+  ('espaço.nome',       $$insert into spaces (name, created_by) values (%s, '00000000-0000-0000-0000-0000000051a1')$$),
+  ('perfil.nome',       $$update profiles set display_name = %s where id = '00000000-0000-0000-0000-0000000051b1'$$),
+  ('perfil.nascimento', $$update profiles set birth_date = %s where id = '00000000-0000-0000-0000-0000000051b1'$$),
+  ('perfil.género',     $$update profiles set gender = %s where id = '00000000-0000-0000-0000-0000000051b1'$$),
+  ('convite.relação',   $$insert into space_invites (space_id, relationship, invited_by) values ('00000000-0000-0000-0000-000000005101', %s, '00000000-0000-0000-0000-0000000051a1')$$),
+  ('convite.código',    $$insert into space_invites (space_id, token, invited_by) values ('00000000-0000-0000-0000-000000005102', %s, '00000000-0000-0000-0000-0000000051a1')$$),
+  -- O gatilho admin_visibility corrige o admin antes da restrição: desligado, sobra ela
+  ('membro.admin',      $$alter table space_members disable trigger admin_visibility; update space_members set role = 'admin', can_see_expenses = %s where user_id = '00000000-0000-0000-0000-0000000051b1'$$),
+  ('membro.tarefas',    $$alter table space_members disable trigger admin_visibility; update space_members set role = 'admin', can_see_others_tasks = %s where user_id = '00000000-0000-0000-0000-0000000051b1'$$),
+  ('membro.dono',       $$insert into space_members (space_id, user_id, relationship) values ('00000000-0000-0000-0000-000000005102', '00000000-0000-0000-0000-0000000051b1', %s)$$),
+  ('planta.espaço',     $$insert into floorplans (space_id) values (%s)$$),
+  ('planta.colunas',    $$update floorplans set grid_cols = %s where id = '00000000-0000-0000-0000-000000005111'$$),
+  ('planta.linhas',     $$update floorplans set grid_rows = %s where id = '00000000-0000-0000-0000-000000005111'$$),
+  ('zona.nome',         $$insert into zones (floorplan_id, space_id, name, x, y, width, height) values ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', %s, 0, 0, 1, 1)$$),
+  ('zona.cor',          $$insert into zones (floorplan_id, space_id, name, x, y, width, height, color) values ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', 0, 0, 1, 1, %s)$$),
+  ('zona.medidas',      $$insert into zones (floorplan_id, space_id, name, x, y, width, height) values ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', %s)$$),
+  ('modelo.medidas',    $$insert into floorplan_template_zones (template_id, name_key, kind, x, y, width, height) values ('00000000-0000-0000-0000-000000005112', 'zona.sala', 'living_room', %s)$$),
+  ('tarefa.título',     $$insert into tasks (space_id, title) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('tarefa.pontos',     $$insert into tasks (space_id, title, points) values ('00000000-0000-0000-0000-000000005101', 'Varrer', %s)$$),
+  ('material.nome',     $$insert into task_supplies (task_id, space_id, name) values ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', %s)$$),
+  ('material.quanto',   $$insert into task_supplies (task_id, space_id, name, quantity) values ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', 'Pano', %s)$$),
+  ('compra.nome',       $$insert into shopping_items (space_id, name) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('compra.quanto',     $$insert into shopping_items (space_id, name, quantity) values ('00000000-0000-0000-0000-000000005101', 'Leite', %s)$$),
+  ('compra.origem',     $$insert into shopping_items (space_id, name, source_supply_id) values ('00000000-0000-0000-0000-000000005101', 'Lixívia', '00000000-0000-0000-0000-000000005131'), ('00000000-0000-0000-0000-000000005101', 'Lixívia', %s)$$),
+  ('regra.título',      $$insert into task_rules (space_id, title, recurrence) values ('00000000-0000-0000-0000-000000005101', %s, 'daily')$$),
+  ('regra.pontos',      $$insert into task_rules (space_id, title, recurrence, points) values ('00000000-0000-0000-0000-000000005101', 'Regar', 'daily', %s)$$),
+  ('regra.repetição',   $$insert into task_rules (space_id, title, recurrence) values ('00000000-0000-0000-0000-000000005101', 'Regar', %s)$$),
+  ('regra.dia',         $$insert into task_rules (space_id, title, recurrence, weekday) values ('00000000-0000-0000-0000-000000005101', 'Regar', 'weekly', %s)$$),
+  ('regra.fixa',        $$insert into task_rules (space_id, title, recurrence, mode, fixed_user_id, active) values ('00000000-0000-0000-0000-000000005101', 'Regar', 'daily', 'fixed', %s)$$),
+  ('rotação.posição',   $$insert into task_rule_members (rule_id, user_id, position) values ('00000000-0000-0000-0000-000000005141', '00000000-0000-0000-0000-0000000051b1', %s)$$),
+  ('proposta.fim',      $$insert into luma_proposals (space_id, period_start, period_end) values ('00000000-0000-0000-0000-000000005101', '2026-12-10', %s)$$),
+  ('despesa.título',    $$insert into expenses (space_id, title, amount_cents, paid_by) values ('00000000-0000-0000-0000-000000005101', %s, 100, '00000000-0000-0000-0000-0000000051a1')$$),
+  ('despesa.valor',     $$insert into expenses (space_id, title, amount_cents, paid_by) values ('00000000-0000-0000-0000-000000005101', 'Gás', %s, '00000000-0000-0000-0000-0000000051a1')$$),
+  ('despesa.moeda',     $$insert into expenses (space_id, title, amount_cents, paid_by, currency) values ('00000000-0000-0000-0000-000000005101', 'Gás', 100, '00000000-0000-0000-0000-0000000051a1', %s)$$),
+  ('parte.valor',       $$insert into expense_shares (expense_id, space_id, user_id, amount_cents) values ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051b1', %s)$$),
+  ('parte.peso',        $$insert into expense_shares (expense_id, space_id, user_id, amount_cents, weight) values ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051b1', 0, %s)$$),
+  ('acerto.valor',      $$insert into settlements (space_id, from_user, to_user, amount_cents) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051b1', %s)$$),
+  ('acerto.para',       $$insert into settlements (space_id, from_user, amount_cents, to_user) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', 100, %s)$$);
+
+create temp table limites (
+  n int generated always as identity, alvo text references modelos, valor text,
+  esperado text, descricao text) on commit drop;
+insert into limites (alvo, valor, esperado, descricao) values
+  -- Espaços, perfis, membros e convites (0001, 0016, 0020, 0029)
+  ('espaço.nome', $$'C'$$,             'aceite',            'espaço: nome com 1 letra'),
+  ('espaço.nome', $$repeat('a', 80)$$, 'aceite',            'espaço: nome com 80 letras'),
+  ('espaço.nome', $$''$$,              'spaces_name_check', 'espaço: nome vazio'),
+  ('espaço.nome', $$repeat('a', 81)$$, 'spaces_name_check', 'espaço: nome com 81 letras'),
+  ('perfil.nome', $$repeat('a', 60)$$, 'aceite',                    'perfil: nome com 60 letras'),
+  ('perfil.nome', $$'   '$$,           'profiles_display_name_len', 'perfil: nome só com espaços'),
+  ('perfil.nome', $$repeat('a', 61)$$, 'profiles_display_name_len', 'perfil: nome com 61 letras'),
+  ('perfil.nascimento', $$null$$,             'aceite',                    'perfil: sem data de nascimento'),
+  ('perfil.nascimento', $$current_date$$,     'aceite',                    'perfil: nascer hoje'),
+  ('perfil.nascimento', $$current_date + 1$$, 'profiles_birth_date_check', 'perfil: nascer amanhã'),
+  ('perfil.género', $$repeat('a', 40)$$, 'aceite',                'perfil: género com 40 letras'),
+  ('perfil.género', $$repeat('a', 41)$$, 'profiles_gender_check', 'perfil: género com 41 letras'),
+  ('convite.relação', $$'tenant'$$, 'aceite',           'convite: para quem arrenda um quarto'),
+  ('convite.relação', $$'owner'$$,  'invite_not_owner', 'convite: para dono do espaço'),
+  ('convite.código', $$'codigo-51-b'$$, 'aceite',                  'convite: código novo'),
+  ('convite.código', $$'codigo-51'$$,   'space_invites_token_key', 'convite: código repetido noutro espaço'),
+  ('membro.admin',   $$true$$,  'aceite',                'membro: admin que vê as despesas'),
+  ('membro.admin',   $$false$$, 'admin_full_visibility', 'membro: admin que não vê as despesas'),
+  ('membro.tarefas', $$false$$, 'admin_full_visibility', 'membro: admin que não vê as tarefas dos outros'),
+  ('membro.dono', $$'tenant'$$, 'aceite',                      'membro: segunda pessoa no espaço'),
+  ('membro.dono', $$'owner'$$,  'space_members_one_owner_idx', 'membro: segundo dono no mesmo espaço'),
+  -- Planta, zonas e modelos (0002)
+  ('planta.espaço', $$'00000000-0000-0000-0000-000000005102'$$, 'aceite',                  'planta: primeira do espaço'),
+  ('planta.espaço', $$'00000000-0000-0000-0000-000000005101'$$, 'floorplans_space_id_key', 'planta: segunda do mesmo espaço'),
+  ('planta.colunas', '4',  'aceite',                     'planta: 4 colunas'),
+  ('planta.colunas', '48', 'aceite',                     'planta: 48 colunas'),
+  ('planta.colunas', '3',  'floorplans_grid_cols_check', 'planta: 3 colunas'),
+  ('planta.colunas', '49', 'floorplans_grid_cols_check', 'planta: 49 colunas'),
+  ('planta.linhas',  '4',  'aceite',                     'planta: 4 linhas'),
+  ('planta.linhas',  '48', 'aceite',                     'planta: 48 linhas'),
+  ('planta.linhas',  '3',  'floorplans_grid_rows_check', 'planta: 3 linhas'),
+  ('planta.linhas',  '49', 'floorplans_grid_rows_check', 'planta: 49 linhas'),
+  ('zona.nome', $$repeat('a', 60)$$, 'aceite',           'divisão: nome com 60 letras'),
+  ('zona.nome', $$''$$,              'zones_name_check', 'divisão: nome vazio'),
+  ('zona.nome', $$repeat('a', 61)$$, 'zones_name_check', 'divisão: nome com 61 letras'),
+  ('zona.cor', $$null$$,       'aceite',            'divisão: sem cor'),
+  ('zona.cor', $$'#00BFA6'$$,  'aceite',            'divisão: cor da paleta'),
+  ('zona.cor', $$'#00BFA'$$,   'zones_color_check', 'divisão: cor com 5 algarismos'),
+  ('zona.cor', $$'#00BFA6F'$$, 'zones_color_check', 'divisão: cor com 7 algarismos'),
+  ('zona.cor', $$'#00BFAG'$$,  'zones_color_check', 'divisão: cor com uma letra que não existe'),
+  ('zona.medidas', '0, 0, 1, 1',  'aceite',             'divisão: canto da planta, 1 por 1'),
+  ('zona.medidas', '-1, 0, 1, 1', 'zones_x_check',      'divisão: fora da planta à esquerda'),
+  ('zona.medidas', '0, -1, 1, 1', 'zones_y_check',      'divisão: fora da planta em cima'),
+  ('zona.medidas', '0, 0, 0, 1',  'zones_width_check',  'divisão: sem largura'),
+  ('zona.medidas', '0, 0, 1, 0',  'zones_height_check', 'divisão: sem altura'),
+  ('modelo.medidas', '0, 0, 1, 1',  'aceite',                                'modelo: divisão de 1 por 1 no canto'),
+  ('modelo.medidas', '-1, 0, 1, 1', 'floorplan_template_zones_x_check',      'modelo: divisão fora à esquerda'),
+  ('modelo.medidas', '0, -1, 1, 1', 'floorplan_template_zones_y_check',      'modelo: divisão fora em cima'),
+  ('modelo.medidas', '0, 0, 0, 1',  'floorplan_template_zones_width_check',  'modelo: divisão sem largura'),
+  ('modelo.medidas', '0, 0, 1, 0',  'floorplan_template_zones_height_check', 'modelo: divisão sem altura'),
+  -- Tarefas, materiais e compras (0003)
+  ('tarefa.título', $$'L'$$,              'aceite',             'tarefa: título com 1 letra'),
+  ('tarefa.título', $$repeat('a', 120)$$, 'aceite',             'tarefa: título com 120 letras'),
+  ('tarefa.título', $$''$$,               'tasks_title_check',  'tarefa: título vazio'),
+  ('tarefa.título', $$repeat('a', 121)$$, 'tasks_title_check',  'tarefa: título com 121 letras'),
+  ('tarefa.pontos', '0',                  'aceite',             'tarefa: 0 pontos'),
+  ('tarefa.pontos', '100',                'aceite',             'tarefa: 100 pontos'),
+  ('tarefa.pontos', '-1',                 'tasks_points_check', 'tarefa: pontos negativos'),
+  ('tarefa.pontos', '101',                'tasks_points_check', 'tarefa: 101 pontos'),
+  ('material.nome', $$repeat('a', 80)$$, 'aceite',                       'material: nome com 80 letras'),
+  ('material.nome', $$''$$,              'task_supplies_name_check',     'material: nome vazio'),
+  ('material.nome', $$repeat('a', 81)$$, 'task_supplies_name_check',     'material: nome com 81 letras'),
+  ('material.quanto', '0.01',            'aceite',                       'material: uma centésima'),
+  ('material.quanto', '0',               'task_supplies_quantity_check', 'material: quantidade zero'),
+  ('compra.nome', $$repeat('a', 80)$$, 'aceite',                        'compra: nome com 80 letras'),
+  ('compra.nome', $$''$$,              'shopping_items_name_check',     'compra: nome vazio'),
+  ('compra.nome', $$repeat('a', 81)$$, 'shopping_items_name_check',     'compra: nome com 81 letras'),
+  ('compra.quanto', '0.01',            'aceite',                        'compra: uma centésima'),
+  ('compra.quanto', '0',               'shopping_items_quantity_check', 'compra: quantidade zero'),
+  ('compra.quanto', '-1',              'shopping_items_quantity_check', 'compra: quantidade negativa'),
+  ('compra.origem', $$null$$,                                   'aceite',                              'compra: item sem material de origem'),
+  ('compra.origem', $$'00000000-0000-0000-0000-000000005131'$$, 'shopping_items_source_supply_id_key', 'compra: dois itens para o mesmo material'),
+  -- Regras e propostas da Luma (0006)
+  ('regra.título', $$repeat('a', 120)$$, 'aceite',                  'regra: título com 120 letras'),
+  ('regra.título', $$''$$,               'task_rules_title_check',  'regra: título vazio'),
+  ('regra.título', $$repeat('a', 121)$$, 'task_rules_title_check',  'regra: título com 121 letras'),
+  ('regra.pontos', '0',                  'aceite',                  'regra: 0 pontos'),
+  ('regra.pontos', '100',                'aceite',                  'regra: 100 pontos'),
+  ('regra.pontos', '-1',                 'task_rules_points_check', 'regra: pontos negativos'),
+  ('regra.pontos', '101',                'task_rules_points_check', 'regra: 101 pontos'),
+  ('regra.repetição', $$'daily'$$,   'aceite',                      'regra: todos os dias'),
+  ('regra.repetição', $$'weekly'$$,  'aceite',                      'regra: todas as semanas'),
+  ('regra.repetição', $$'monthly'$$, 'aceite',                      'regra: todos os meses'),
+  ('regra.repetição', $$'yearly'$$,  'task_rules_recurrence_check', 'regra: todos os anos não existe'),
+  ('regra.dia', '1', 'aceite',                   'regra: segunda-feira'),
+  ('regra.dia', '7', 'aceite',                   'regra: domingo'),
+  ('regra.dia', '0', 'task_rules_weekday_check', 'regra: dia 0 da semana'),
+  ('regra.dia', '8', 'task_rules_weekday_check', 'regra: dia 8 da semana'),
+  ('regra.fixa', $$'00000000-0000-0000-0000-0000000051b1', true$$, 'aceite',           'regra fixa: ativa e com pessoa'),
+  ('regra.fixa', $$null, false$$,                                  'aceite',           'regra fixa: parada e sem pessoa'),
+  ('regra.fixa', $$null, true$$,                                   'task_rules_check', 'regra fixa: ativa e sem pessoa'),
+  ('rotação.posição', '1', 'aceite',                                 'rotação: lugar livre'),
+  ('rotação.posição', '0', 'task_rule_members_rule_id_position_key', 'rotação: duas pessoas no mesmo lugar'),
+  ('proposta.fim', $$'2026-12-10'$$, 'aceite',               'proposta: começa e acaba no mesmo dia'),
+  ('proposta.fim', $$'2026-12-09'$$, 'luma_proposals_check', 'proposta: acaba antes de começar'),
+  -- Despesas, partes e acertos (0005, 0024)
+  ('despesa.título', $$repeat('a', 120)$$, 'aceite',                      'despesa: título com 120 letras'),
+  ('despesa.título', $$''$$,               'expenses_title_check',        'despesa: título vazio'),
+  ('despesa.título', $$repeat('a', 121)$$, 'expenses_title_check',        'despesa: título com 121 letras'),
+  ('despesa.valor', '1',                   'aceite',                      'despesa: 1 cêntimo'),
+  ('despesa.valor', '100000000',           'aceite',                      'despesa: 100000000 cêntimos (V1)'),
+  ('despesa.valor', '0',                   'expenses_amount_cents_check', 'despesa: 0 cêntimos'),
+  ('despesa.valor', '100000001',           'expenses_amount_max',         'despesa: 100000001 cêntimos (V1)'),
+  ('despesa.moeda', $$'EUR'$$, 'aceite',                'despesa: em euros'),
+  ('despesa.moeda', $$'USD'$$, 'expenses_currency_eur', 'despesa: noutra moeda'),
+  ('parte.valor', '0',    'aceite',                            'parte: 0 cêntimos, para quem não deve nada'),
+  ('parte.valor', '-1',   'expense_shares_amount_cents_check', 'parte: valor negativo'),
+  ('parte.peso',  '0.01', 'aceite',                            'parte: peso de uma centésima'),
+  ('parte.peso',  '0',    'expense_shares_weight_check',       'parte: peso zero'),
+  ('acerto.valor', '1',         'aceite',                         'acerto: 1 cêntimo'),
+  ('acerto.valor', '100000000', 'aceite',                         'acerto: 100000000 cêntimos (V1)'),
+  ('acerto.valor', '0',         'settlements_amount_cents_check', 'acerto: 0 cêntimos'),
+  ('acerto.valor', '100000001', 'settlements_amount_max',         'acerto: 100000001 cêntimos (V1)'),
+  ('acerto.para', $$'00000000-0000-0000-0000-0000000051b1'$$, 'aceite',            'acerto: entre duas pessoas'),
+  ('acerto.para', $$'00000000-0000-0000-0000-0000000051a1'$$, 'settlements_check', 'acerto: de alguém para si próprio');
+
+select is(pg_temp.limite(replace(m.comando, '%s', l.valor)), l.esperado, l.descricao)
+  from limites l join modelos m using (alvo) order by l.n;
+
+-- Nenhuma tentativa deixou rasto
+select is((select count(*)::int from tasks where space_id = '00000000-0000-0000-0000-000000005101')
+        + (select count(*)::int from expenses where space_id = '00000000-0000-0000-0000-000000005101'),
+  2, 'as tentativas aceites foram todas desfeitas');
+
+-- Lista fechada: nenhuma restrição fica por experimentar
+select is((select string_agg(c.conrelid::regclass || '.' || c.conname, ', ' order by c.conname)
+             from pg_constraint c
+            where c.connamespace = 'public'::regnamespace and c.contype = 'c'
+              and c.conname::text not in (select esperado from limites)),
+  null, 'todas as restrições CHECK têm um valor recusado neste ficheiro');
+select is((select string_agg(i.relname, ', ' order by i.relname)
+             from pg_index x
+             join pg_class i on i.oid = x.indexrelid
+             join pg_class t on t.oid = x.indrelid
+            where t.relnamespace = 'public'::regnamespace and x.indisunique and not x.indisprimary
+              and i.relname::text not in (select esperado from limites)),
+  null, 'todas as chaves únicas têm um repetido neste ficheiro');
+
+select * from finish();
+rollback;

@@ -1,0 +1,104 @@
+-- Reforço pré-1.0, parte 4: privilégios e funções, vistos como um todo.
+-- As listas são fechadas de propósito. Uma migração nova que crie uma função
+-- tem de a acrescentar aqui, à vista de quem revê: as regras do projeto
+-- proíbem EXECUTE a public e anon, e pedem search_path fixo.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(15);
+
+create temp view funcoes as
+  select p.oid, p.oid::regprocedure::text as nome, p.prosecdef as definer,
+         p.prorettype = 'trigger'::regtype as de_trigger,
+         coalesce(p.proconfig, '{}') as config
+    from pg_proc p where p.pronamespace = 'public'::regnamespace;
+create temp view tabelas as
+  select c.oid, c.relname::text as nome, c.relkind, c.relrowsecurity,
+         coalesce(c.reloptions, '{}') as opcoes
+    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm');
+
+-- =========================================================================
+-- 1. EXECUTE
+-- =========================================================================
+select is((select string_agg(nome, ', ' order by nome) from funcoes
+            where has_function_privilege('public', oid, 'execute')),
+  null, 'nenhuma função é executável por public');
+select is((select string_agg(nome, ', ' order by nome) from funcoes
+            where has_function_privilege('anon', oid, 'execute')),
+  null, 'nenhuma função é executável por anon');
+select is((select string_agg(nome, ', ' order by nome) from funcoes
+            where de_trigger and has_function_privilege('authenticated', oid, 'execute')),
+  null, 'nenhuma função de trigger é executável por authenticated');
+select set_eq(
+  $$ select nome from funcoes where has_function_privilege('authenticated', oid, 'execute') $$,
+  array[
+    'accept_invite(text)', 'adjust_points(uuid,uuid,integer,text)', 'apply_floorplan_template(uuid,uuid)',
+    'belongs_or_belonged(uuid,uuid)', 'can_see(uuid,text)',
+    'create_expense(uuid,text,bigint,uuid,split_method,jsonb,date,uuid,uuid)',
+    'create_space(text,space_kind)', 'delete_my_account()', 'export_my_data()',
+    'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
+    'my_balance(uuid)', 'my_dashboard(uuid)', 'my_profile()', 'replace_task_rule_members(uuid,uuid[])',
+    'set_my_ranking(uuid,boolean)', 'settlement_people(uuid)', 'space_dashboard(uuid)',
+    'transfer_ownership(uuid,uuid)', 'verify_task(uuid)'],
+  'authenticated executa só as funções da app e as que o RLS usa');
+
+-- =========================================================================
+-- 2. SECURITY DEFINER e search_path
+-- =========================================================================
+select is((select string_agg(nome, ', ' order by nome) from funcoes
+            where not config @> array['search_path=public']),
+  null, 'todas as funções têm search_path=public fixo, definer ou não');
+select set_eq(
+  $$ select nome from funcoes where definer and de_trigger $$,
+  array[
+    'cleanup_rules_on_leave()', 'clear_zone_responsible()', 'expire_invites_on_admin_leave()',
+    'handle_new_space()', 'handle_new_user()', 'handle_user_deleted()', 'reset_verification()',
+    'shopping_bought()', 'shopping_bought_sync()', 'sync_supply_to_shopping()',
+    'validate_floorplan()', 'validate_task()', 'validate_task_rule()', 'validate_zone()'],
+  'só os triggers que precisam de ver para lá do RLS são SECURITY DEFINER');
+select set_eq(
+  $$ select nome from funcoes where not definer and de_trigger $$,
+  array[
+    'admin_visibility()', 'ensure_admin_left()', 'guard_owner()', 'guard_shopping()',
+    'guard_task_insert()', 'guard_task_supply_update()', 'guard_task_supply_verified()',
+    'guard_task_update()', 'protect_task_assignment()', 'protect_task_points()'],
+  'as guardas correm com o papel de quem escreve, que é o que elas verificam');
+select set_eq(
+  $$ select nome from funcoes where not definer and not de_trigger $$,
+  array['replace_task_rule_members(uuid,uuid[])'],
+  'todas as RPCs são SECURITY DEFINER, menos a que o RLS já protege');
+
+-- =========================================================================
+-- 3. RLS e vistas
+-- =========================================================================
+select is((select string_agg(nome, ', ' order by nome) from tabelas
+            where relkind in ('r', 'p') and not relrowsecurity),
+  null, 'todas as tabelas têm RLS ligado');
+select is((select string_agg(t.nome, ', ' order by t.nome) from tabelas t
+            where t.relkind in ('r', 'p')
+              and not exists (select 1 from pg_policy p where p.polrelid = t.oid)),
+  null, 'todas as tabelas têm pelo menos uma política');
+select set_eq($$ select nome from tabelas where relkind in ('v', 'm') $$,
+  array['expense_balances', 'points_balance'], 'só existem as duas vistas conhecidas');
+select is((select string_agg(nome, ', ' order by nome) from tabelas
+            where relkind in ('v', 'm')
+              and not opcoes && array['security_invoker=true', 'security_invoker=on']),
+  null, 'as vistas leem com o papel de quem pergunta (security_invoker)');
+
+-- =========================================================================
+-- 4. Tabelas: anon a zeros e nada de TRUNCATE
+-- =========================================================================
+select is((select string_agg(nome || ' ' || privilegio, ', ' order by nome, privilegio)
+             from tabelas, unnest(array['select', 'insert', 'update', 'delete', 'truncate']) privilegio
+            where has_table_privilege('anon', oid, privilegio)
+               or (privilegio in ('select', 'insert', 'update') and has_any_column_privilege('anon', oid, privilegio))),
+  null, 'anon não lê nem escreve em nenhuma tabela ou vista');
+select is((select string_agg(nome, ', ' order by nome) from tabelas
+            where relkind in ('r', 'p') and has_table_privilege('authenticated', oid, 'truncate')),
+  null, 'authenticated não esvazia tabelas com TRUNCATE');
+select is((select string_agg(nome || ' ' || privilegio, ', ' order by nome, privilegio)
+             from tabelas, unnest(array['insert', 'update', 'delete']) privilegio
+            where relkind in ('v', 'm') and has_table_privilege('authenticated', oid, privilegio)),
+  null, 'authenticated não escreve nas vistas');
+
+select * from finish();
+rollback;

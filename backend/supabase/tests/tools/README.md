@@ -22,6 +22,7 @@ sed -e '1,2d' -e '/^select \* from finish();$/,$d' \
 Antes de confiar no resultado, confirma que nenhuma asserção ficou de fora:
 
 - A saída tem de começar por `1..N` e ter exatamente N linhas `ok`, sem `not ok` nem avisos do `finish()` (por exemplo "Looks like you planned N tests but ran M").
+- Exceção: a asserção a seguir a um `select todo(...)` é um defeito conhecido e sai como `not ok ... # TODO`. O `todo(` não é uma asserção e não leva prefixo.
 - Se aparecer uma asserção nova nos testes, lista as funções usadas e acrescenta-as ao padrão:
   `grep -ohE "^select [a-z_]+\(" backend/supabase/tests/*.test.sql | sort | uniq -c`
 
