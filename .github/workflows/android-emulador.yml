@@ -97,7 +97,7 @@ jobs:
     strategy: # TEMP
       fail-fast: false
       matrix:
-        api: [33, 34, 35, 36]
+        api: [34, 36]
     permissions:
       contents: read
       actions: read

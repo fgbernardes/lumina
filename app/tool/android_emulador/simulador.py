@@ -91,7 +91,7 @@ def passo(texto):
     print(f"OK  {texto}", flush=True)
 
 
-def instala(apk):
+def instala(apk, *opcoes):
     # O simulador acabado de arrancar é lento e o próprio Android abre avisos
     # («Pixel Launcher isn't responding») por cima da app. Os bloqueios da Lumina
     # continuam a contar: procuram-se no registo, no fim.
@@ -104,7 +104,7 @@ def instala(apk):
         " > /data/local/tmp/chrome-command-line"
     )
     shell("am set-debug-app --persistent com.android.chrome")
-    adb("install", "-r", apk)
+    adb("install", "-r", *opcoes, apk)
     adb("logcat", "-c")
 
 

@@ -75,8 +75,9 @@ def percurso(apk):
     assert volta.startswith(f"{RETORNO}?"), volta.split("?")[0]
     passo("A produção devolve a entrada com o Google à app, e não ao site")
 
-    print("Processadores:", shell("getprop ro.product.cpu.abilist").strip())
-    instala(apk)
+    # O APK só traz o motor da app para arm64, o processador dos telemóveis. O
+    # simulador é x86_64 mas sabe traduzir, desde que se lhe diga para o fazer.
+    instala(apk, "--abi", "arm64-v8a")
     abre_app()
     espera("Entrar na Lumina", 180)
     botao = espera("Continuar com o Google")
