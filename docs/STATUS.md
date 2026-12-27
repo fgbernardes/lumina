@@ -9,6 +9,20 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/pre-1-0-hardening-a11y-e2e-tests` (endurecimento antes da 1.0)
+- Branch a partir do `main` (`99a30d5`) a 27/12/2026, já com o `1c31532`. Sem migrações.
+- **Modo escuro e contraste:** todos os ecrãs, diálogos, menus e avisos revistos em claro e em escuro: texto com pelo menos 4,5:1, contornos e ícones com pelo menos 3:1, só com a paleta oficial. O turquesa não é cor de ação sobre fundos claros.
+- **Toque:** controlos com 48 dp. As ações de apagar passam para um menu do cartão e pedem confirmação. Exceção registada: a 320 px os dias do calendário têm 40 dp de largura (sete colunas); a data também se escreve à mão no mesmo diálogo.
+- **Teclado:** anel de foco visível em toda a app e ordem coerente. O menu lateral percorre-se inteiro antes do conteúdo.
+- **Tamanhos:** sem cortes nem transbordos a 320, 360 e 1280 px, com letra a 200% e com a barra do Android.
+- **Duplo clique:** cada ação que grava só segue uma vez. Um diálogo a fechar segura o segundo clique, que antes chegava ao ecrã de baixo.
+- **Conta:** «Guardar nome» só fica ativo quando o nome muda e não está vazio.
+- **Textos corrigidos:** apagar uma zona dizia que as regras da Luma eram removidas, mas ficam apenas sem zona. «Os teus dados» dizia que o ecrã de eliminar a conta não existia.
+- **Testes da app:** `hardening_*_test.dart` (108 cenários em 3 tamanhos, em claro e escuro, mais alvos, foco, letra grande e cores) e `e2e_*_test.dart` (fluxos completos com um servidor em memória que segue as regras da base de dados).
+- **Testes da base de dados:** 8 ficheiros `reforco_*.test.sql` com 408 asserções novas. Para medir a cobertura, estragaram-se de propósito 1475 regras, uma de cada vez: as que passavam sem ninguém dar por isso baixaram de pelo menos 405 para 113, e essas não têm efeito prático.
+- **Defeito encontrado, por corrigir:** a `verify_task` (`0022`) não trata bem as tarefas feitas sem responsável quando quem confirma não vê as tarefas dos outros. Gravidade baixa: só entre membros da mesma casa. Não se chega lá pelos ecrãs da app. Está em `reforco_07_regras.test.sql` como defeito conhecido (`todo`). A correção pede uma migração nova e fica à espera de decisão do Filipe.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 896 testes Flutter e 45 ficheiros pgTAP (1167 asserções) sem falhas, com o defeito acima assinalado.
+
 ## Branch `feat/visual-qa-and-sims-r2` (correções de Design QA e upgrades visuais The Sims R2)
 - Branch a partir do `main` (`2d3fde9`) a 26/12/2026. Apenas visual/UI, sem migrações e sem alterações de lógica de negócio ou RPCs.
 - **Design QA crítico:** Despesas substitui o botão flutuante por botão integrado no cartão de topo (alinhado com Tarefas e Compras, eliminando a sobreposição sobre o valor); menu de 3 pontos ancorado abaixo da barra superior (`PopupMenuPosition.under`) com borda e sombra definidas; Luma coloca Início e Fim lado a lado em 2 colunas com folga inferior acima da navegação.
@@ -467,8 +481,8 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 
 ## Branch `feat/tasks-list` (lista de tarefas)
 - `/tasks` deixa de ser placeholder. Com espaço escolhido: lista em "Por fazer" (`todo` e `in_progress`), "Feitas" (`done`) e "Canceladas" (`cancelled`, só leitura, só se houver itens). Com pelo menos uma tarefa, os cabeçalhos Por fazer e Feitas aparecem sempre (mesmo vazios). Lista vazia usa `tasksEmpty`.
-- Não há RPC de criar nem de concluir nas migrações 0001–0010. A app faz `select` / `insert` / `update` em `tasks`, sob RLS. O trigger `validate_task` preenche `created_by`, `conceived_by` e, ao passar a `done`, `completed_at` e `executed_by`. Sem migração nova.
-- Criar pede o título (1–120, validado na app antes da rede) via FAB; no `feat/task-zone` também se pode escolher zona e prazo. Concluir é a checkbox em Por fazer; feitas ficam só de leitura (não reabre). A UI não cancela. Sem pontos, verificação nem realtime. Os materiais estão no F1-B.
+- Não há RPC de criar nem de concluir nas migrações 0001 a 0010. A app faz `select` / `insert` / `update` em `tasks`, sob RLS. O trigger `validate_task` preenche `created_by`, `conceived_by` e, ao passar a `done`, `completed_at` e `executed_by`. Sem migração nova.
+- Criar pede o título (1 a 120, validado na app antes da rede) via FAB; no `feat/task-zone` também se pode escolher zona e prazo. Concluir é a checkbox em Por fazer; feitas ficam só de leitura (não reabre). A UI não cancela. Sem pontos, verificação nem realtime. Os materiais estão no F1-B.
 - O painel ganha um atalho para `/tasks` (ícone, `push`), senão a rota ficava sem entrada a partir do ecrã que a app abre.
 - Texto novo em `l10n/app_pt_PT.arb` (inclui `tasksSectionCancelled`). Estados de carregamento, erro ("Tentar outra vez"), vazio e puxar para atualizar. Sem retry automático do Riverpod.
 - Spec: `docs/superpowers/specs/2026-11-06-tasks-list-design.md`. Plano: `docs/superpowers/plans/2026-11-06-tasks-list.md`.
@@ -497,12 +511,12 @@ Execução via `execute_sql` do MCP com captura TAP adaptada (ver `backend/supab
 ## Branch `feat/shopping-list` (lista de compras)
 - `/shopping` deixa de ser placeholder. Com espaço escolhido: lista em "Por comprar" (`needed`), "Comprados" (`bought`) e "Cancelados" (`cancelled`, só leitura, só se houver itens). Com pelo menos um item, os cabeçalhos Por comprar e Comprados aparecem sempre (mesmo vazios). Lista vazia usa `shoppingEmpty`.
 - Sem migração nova. A app faz `select` / `insert` / `update` em `shopping_items`, sob RLS. O trigger `shopping_bought` preenche `bought_at` e `bought_by` ao passar a `bought`. Se o item veio de um material da tarefa, o trigger `shopping_bought_sync` limpa `is_missing`.
-- Criar pede só o nome (1–80, validado na app antes da rede) via FAB; a quantidade fica 1 por defeito. Marcar comprado é a checkbox em Por comprar; comprados ficam só de leitura. A UI não cancela. Os materiais da tarefa (ligação completa) ficam no incremento F1-B.
+- Criar pede só o nome (1 a 80, validado na app antes da rede) via FAB; a quantidade fica 1 por defeito. Marcar comprado é a checkbox em Por comprar; comprados ficam só de leitura. A UI não cancela. Os materiais da tarefa (ligação completa) ficam no incremento F1-B.
 - O painel ganha um atalho para `/shopping`.
 - Texto novo em `l10n/app_pt_PT.arb`. Sem retry automático do Riverpod.
 
 ## Branch `feat/task-materials` (materiais da tarefa)
-- Ao tocar numa tarefa em `/tasks`, abre o ecrã de materiais. Nas tarefas `todo` e `in_progress` pode-se acrescentar um material (nome 1–80) e ligar ou desligar «Em falta (vai para as compras)» (ligado por defeito). Feitas e canceladas são só de leitura.
+- Ao tocar numa tarefa em `/tasks`, abre o ecrã de materiais. Nas tarefas `todo` e `in_progress` pode-se acrescentar um material (nome 1 a 80) e ligar ou desligar «Em falta (vai para as compras)» (ligado por defeito). Feitas e canceladas são só de leitura.
 - Sem migração nova. `insert` / `update` em `task_supplies` sob RLS. O trigger `sync_supply_to_shopping` cria ou atualiza o item na lista quando `is_missing` passa a verdadeiro, e cancela-o (se ainda estiver `needed`) quando a falta é desmarcada. Marcar o item como comprado já limpava `is_missing` (F1-A).
 - Na lista de compras, um item com tarefa de origem mostra «Da tarefa: {título}» (select com `tasks!source_task_id(title)`). Se o id existir mas o título não for visível, mostra «De uma tarefa».
 - Texto novo em `l10n/app_pt_PT.arb`.
