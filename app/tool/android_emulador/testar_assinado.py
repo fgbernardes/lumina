@@ -89,7 +89,6 @@ def percurso(apk):
     time.sleep(15)
     captura("2-assinado-google")
     textos = "\n".join(n[0] for n in ecra())
-    print("Na página:", textos.split("\n")[:40])
     assert "accounts.google.com" in textos, "Não é a página do Google."
     assert "Error 400" not in textos and "Erro 400" not in textos, "Pedido recusado."
     passo("O botão abre a página verdadeira do Google, que aceita o pedido")

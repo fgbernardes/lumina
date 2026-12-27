@@ -74,13 +74,6 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: python3 $TESTE/testar.py app/build/app/outputs/flutter-apk/app-release.apk
-      - name: TEMP capturas no registo
-        if: always()
-        run: |
-          cd app/tool/android_emulador/capturas || exit 0
-          pip install -q --break-system-packages pillow
-          for f in *.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((400,900));i.save('j.jpg',quality=60)" "$f"; echo "IMG $f $(base64 -w0 j.jpg)"; done
-          grep -a "flutter\|AndroidRuntime" logcat.txt | tail -40 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -91,13 +84,9 @@ jobs:
 
   assinado:
     name: Botão do Google no APK assinado
-    # TEMP if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: # TEMP
-      fail-fast: false
-      matrix:
-        api: [34, 36]
     permissions:
       contents: read
       actions: read
@@ -124,23 +113,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           script: python3 $TESTE/testar_assinado.py apk/lumina.apk
-      - name: TEMP capturas no registo
-        if: always()
-        run: |
-          cd app/tool/android_emulador/capturas || exit 0
-          pip install -q --break-system-packages pillow
-          for f in *.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((400,900));i.save('j.jpg',quality=60)" "$f"; echo "IMG $f $(base64 -w0 j.jpg)"; done
-          grep -a "flutter\|AndroidRuntime" logcat.txt | tail -40 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: capturas-apk-assinado-${{ matrix.api }}
+          name: capturas-apk-assinado
           path: app/tool/android_emulador/capturas
           if-no-files-found: ignore
           retention-days: 14
