@@ -28,10 +28,16 @@ void main() {
       expect(find.text('filipe@indole.pt'), findsOneWidget);
       expect(find.text('Filipe'), findsOneWidget);
 
-      // Nome vazio recusado
+      final save = find.byKey(const Key('account-save'));
+      bool canSave() => tester.widget<FilledButton>(save).onPressed != null;
+
+      // Sem mudar o nome não há nada para guardar
+      expect(canSave(), isFalse);
+
+      // Nome vazio recusado: o campo diz porquê
       await tester.enterText(find.byKey(const Key('account-name')), '   ');
-      await tester.tap(find.byKey(const Key('account-save')));
       await tester.pump();
+      expect(canSave(), isFalse);
       expect(
         find.text('O nome tem de ter entre 1 e 60 caracteres.'),
         findsOneWidget,
@@ -42,8 +48,10 @@ void main() {
         find.byKey(const Key('account-name')),
         'Filipe Bernardes',
       );
-      await tester.tap(find.byKey(const Key('account-save')));
+      await tester.pump();
+      await tester.tap(save);
       await tester.pumpAndSettle();
+      expect(canSave(), isFalse);
       expect(account.saveCalls, ['Filipe Bernardes']);
       expect(account.displayName, 'Filipe Bernardes');
 

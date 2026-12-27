@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -105,27 +107,30 @@ class LuminaScaffold extends ConsumerWidget {
 
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 760;
-    final tightHeader =
-        !isWide && MediaQuery.textScalerOf(context).scale(14) >= 19;
+    final spaceNameRoom = isWide ? 168.0 : _phoneSpaceNameRoom(context, width);
 
     final appBar = AppBar(
-      titleSpacing: isWide ? null : 8,
+      titleSpacing: isWide ? null : _phoneTitleSpacing,
       title: Row(
         children: [
           if (!isWide) ...[
-            const LuminaLogo(variant: LuminaLogoVariant.symbol, height: 24),
-            const SizedBox(width: 6),
+            const LuminaLogo(
+              variant: LuminaLogoVariant.symbol,
+              height: _phoneLogoHeight,
+            ),
+            const SizedBox(width: _phoneLogoGap),
           ],
           Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
         ],
       ),
       actions: [
-        if (showSpaceChip && spaceName != null && !tightHeader)
+        if (showSpaceChip && spaceName != null)
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.only(right: _pillMargin),
             child: _SpacePill(
               name: spaceName,
               compact: !isWide,
+              nameRoom: spaceNameRoom,
               onTap: () => router?.go(AppRoutes.spaces),
             ),
           ),
@@ -141,32 +146,40 @@ class LuminaScaffold extends ConsumerWidget {
         floatingActionButton: floatingActionButton,
         body: Row(
           children: [
-            NavigationRail(
-              key: const Key('lumina-nav-rail'),
-              selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
-              onDestinationSelected: onSelect,
-              extended: width >= LuminaTokens.railBreakpoint,
-              minExtendedWidth: LuminaTokens.railWidth,
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: width >= LuminaTokens.railBreakpoint
-                    ? const LuminaLogo(
-                        variant: LuminaLogoVariant.horizontal,
-                        height: 30,
-                      )
-                    : const LuminaLogo(
-                        variant: LuminaLogoVariant.symbol,
-                        height: 32,
-                      ),
+            // Com o teclado percorre-se primeiro o menu todo e só depois o
+            // conteúdo, em vez de saltar entre os dois linha a linha.
+            FocusTraversalGroup(
+              child: NavigationRail(
+                key: const Key('lumina-nav-rail'),
+                selectedIndex: selectedIdx >= 0 ? selectedIdx : 0,
+                onDestinationSelected: onSelect,
+                extended: width >= LuminaTokens.railBreakpoint,
+                minExtendedWidth: LuminaTokens.railWidth,
+                // Numa janela baixa o menu desloca-se em vez de transbordar.
+                scrollable: true,
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: width >= LuminaTokens.railBreakpoint
+                      ? const LuminaLogo(
+                          variant: LuminaLogoVariant.horizontal,
+                          height: 30,
+                        )
+                      : const LuminaLogo(
+                          variant: LuminaLogoVariant.symbol,
+                          height: 32,
+                        ),
+                ),
+                destinations: [
+                  for (final item in items)
+                    NavigationRailDestination(
+                      // 44 dp do Flutter mais 4 para chegar aos 48.
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      icon: Icon(item.icon),
+                      selectedIcon: Icon(item.selectedIcon),
+                      label: Text(item.label),
+                    ),
+                ],
               ),
-              destinations: [
-                for (final item in items)
-                  NavigationRailDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.selectedIcon),
-                    label: Text(item.label),
-                  ),
-              ],
             ),
             VerticalDivider(
               width: 1,
@@ -175,7 +188,7 @@ class LuminaScaffold extends ConsumerWidget {
                   ? LuminaTokens.escuroBorda
                   : LuminaTokens.bordaSuave,
             ),
-            Expanded(child: body),
+            Expanded(child: FocusTraversalGroup(child: body)),
           ],
         ),
       );
@@ -184,78 +197,198 @@ class LuminaScaffold extends ConsumerWidget {
     return Scaffold(
       appBar: appBar,
       floatingActionButton: floatingActionButton,
-      body: body,
+      body: FocusTraversalGroup(child: body),
       bottomNavigationBar: selectedIdx >= 0
-          ? NavigationBar(
-              key: const Key('lumina-nav-bar'),
-              selectedIndex: selectedIdx,
-              onDestinationSelected: onSelect,
-              destinations: [
-                for (final item in items)
-                  NavigationDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.selectedIcon),
-                    label: item.label,
-                  ),
-              ],
+          ? FocusTraversalGroup(
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: _navLabelScale(context, width, items),
+                child: NavigationBar(
+                  key: const Key('lumina-nav-bar'),
+                  selectedIndex: selectedIdx,
+                  onDestinationSelected: onSelect,
+                  destinations: [
+                    for (final item in items)
+                      NavigationDestination(
+                        icon: Icon(item.icon),
+                        selectedIcon: Icon(item.selectedIcon),
+                        label: item.label,
+                      ),
+                  ],
+                ),
+              ),
             )
           : null,
     );
   }
+
+  static const double _phoneTitleSpacing = 8;
+  static const double _phoneLogoHeight = 24;
+  static const double _phoneLogoGap = 6;
+  static const double _pillMargin = 4;
+
+  /// Espaço que sobra para o nome do espaço no cabeçalho do telemóvel, depois
+  /// do logótipo, do título inteiro e dos botões. O título manda: sem isto lia-se
+  /// «Tar...» e «Lu...» num telemóvel estreito.
+  double _phoneSpaceNameRoom(BuildContext context, double width) {
+    final titleWidth = luminaTextWidth(
+      context,
+      title,
+      Theme.of(context).appBarTheme.titleTextStyle,
+      // A AppBar não deixa o título crescer mais do que isto.
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.34),
+    );
+    return width -
+        2 * _phoneTitleSpacing -
+        _phoneLogoHeight -
+        _phoneLogoGap -
+        titleWidth -
+        actions.length * LuminaTokens.touchMin -
+        _pillMargin -
+        _SpacePill.chromeWidth(compact: true);
+  }
+
+  /// Quanto podem crescer os nomes da barra de baixo sem que o mais comprido se
+  /// parta ao meio: com letra grande lia-se «Despes» numa linha e «as» na outra.
+  static double _navLabelScale(
+    BuildContext context,
+    double width,
+    List<_NavItem> items,
+  ) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium!.merge(
+      theme.navigationBarTheme.labelTextStyle?.resolve({WidgetState.selected}),
+    );
+    final widest = items
+        .map(
+          (i) => luminaTextWidth(context, i.label, style, TextScaler.noScaling),
+        )
+        .reduce(math.max);
+    return math.max(1, width / items.length / widest);
+  }
 }
 
+/// Separadores no cabeçalho de um ecrã. Repartem a largura entre si; quando a
+/// letra grande não deixa, passam a deslocar-se para o lado em vez de cortarem
+/// os nomes.
+class LuminaTabBar extends StatelessWidget implements PreferredSizeWidget {
+  const LuminaTabBar({super.key, required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kTextTabBarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).tabBarTheme.labelStyle;
+    final scaler = MediaQuery.textScalerOf(context);
+    final room =
+        MediaQuery.sizeOf(context).width / labels.length -
+        kTabLabelPadding.horizontal;
+    final fits = labels.every(
+      (label) => luminaTextWidth(context, label, style, scaler) <= room,
+    );
+    return TabBar(
+      isScrollable: !fits,
+      tabAlignment: fits ? null : TabAlignment.start,
+      tabs: [for (final label in labels) Tab(text: label)],
+    );
+  }
+}
+
+/// Atalho para trocar de espaço, com o nome do espaço atual. Quando o nome não
+/// cabe fica só o ícone, com o nome na dica e no leitor de ecrã.
 class _SpacePill extends StatelessWidget {
   const _SpacePill({
     required this.name,
     required this.onTap,
+    required this.nameRoom,
     this.compact = false,
   });
   final String name;
   final VoidCallback onTap;
+
+  /// Largura disponível para o nome.
+  final double nameRoom;
   final bool compact;
+
+  static const double _iconSize = 17;
+  static const double _iconGap = 4;
+
+  static const double _longestName = 136;
+
+  static double _sidePadding(bool compact) => compact ? 8 : 12;
+
+  /// Tudo o que a etiqueta gasta além do nome.
+  static double chromeWidth({required bool compact}) =>
+      _iconSize + _iconGap + 2 * _sidePadding(compact);
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: isDark ? LuminaTokens.escuroMentaSuave : LuminaTokens.mentaSuave,
-      borderRadius: BorderRadius.circular(LuminaRadius.pill),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(LuminaRadius.pill),
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    // Menos de quatro letras e reticências não se percebe.
+    final showName = nameRoom >= MediaQuery.textScalerOf(context).scale(14) * 4;
+    final label = AppLocalizations.of(context).spaceSwitch(name);
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: LuminaTokens.touchMin,
-            minHeight: LuminaTokens.touchMin,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 8 : 12,
-              vertical: 8,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.home_rounded,
-                  size: 17,
-                  color: isDark
-                      ? LuminaTokens.escuroSucessoTexto
-                      : LuminaTokens.verdeProfundo,
+        child: Material(
+          color: isDark
+              ? LuminaTokens.escuroMentaSuave
+              : LuminaTokens.mentaSuave,
+          borderRadius: BorderRadius.circular(LuminaRadius.pill),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(LuminaRadius.pill),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: LuminaTokens.touchMin,
+                minHeight: LuminaTokens.touchMin,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: _sidePadding(compact),
+                  vertical: 8,
                 ),
-                const SizedBox(width: 4),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: compact ? 136 : 168),
-                  child: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.home_rounded,
+                      size: showName ? _iconSize : 22,
+                      color: isDark
+                          ? LuminaTokens.escuroSucessoTexto
+                          : LuminaTokens.verdeProfundo,
                     ),
-                  ),
+                    if (showName) ...[
+                      const SizedBox(width: _iconGap),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: compact
+                              ? math.min(nameRoom, _longestName)
+                              : nameRoom,
+                        ),
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

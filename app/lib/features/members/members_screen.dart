@@ -17,7 +17,10 @@ import '../../domain/models/space_member.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
+import '../../shared/widgets/lumina_item_menu.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 
 /// Membros do espaço atual e, para um admin, convites pendentes.
 class MembersScreen extends ConsumerStatefulWidget {
@@ -36,8 +39,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     try {
-      final role = await showDialog<SpaceRole>(
-        context: context,
+      final role = await openDialog<SpaceRole>(
+        context,
         builder: (_) => const _CreateInviteRoleDialog(),
       );
       if (role == null || !mounted) return;
@@ -46,8 +49,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           .create(spaceId: spaceId, role: role);
       container.invalidate(pendingInvitesForSpaceProvider(spaceId));
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
+      await openDialog<void>(
+        context,
         builder: (_) => _InviteCreatedDialog(invite: invite),
       );
     } catch (e) {
@@ -74,11 +77,12 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       return Scaffold(
         appBar: AppBar(
           leading: const LuminaBackButton(),
-          title: Text(t.navMembers),
+          title: LuminaFitText(t.navMembers, oneLine: true),
         ),
-        body: _Message(
-          text: t.dashNoSpace,
-          action: t.dashChooseSpace,
+        body: LuminaEmptyState(
+          showLogo: true,
+          title: t.dashNoSpace,
+          actionLabel: t.dashChooseSpace,
           onAction: toSpaces,
         ),
       );
@@ -90,7 +94,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const LuminaBackButton(),
-        title: Text(t.navMembers),
+        title: LuminaFitText(t.navMembers, oneLine: true),
         actions: [
           if (isAdmin)
             IconButton(
@@ -150,6 +154,9 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
     final _MembersBody(:spaceId, :myId, :isAdmin) = widget;
     final t = AppLocalizations.of(context);
     final list = ref.watch(spaceMembersForSpaceProvider(spaceId));
+    // Ouvidos aqui em cima para ficarem em memória: ouvidos só na secção deles,
+    // voltavam a ser pedidos (e a lista saltava) sempre que ela saía do ecrã.
+    if (isAdmin) ref.watch(pendingInvitesForSpaceProvider(spaceId));
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(spaceMembersForSpaceProvider(spaceId));
@@ -173,32 +180,27 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
         }
       },
       child: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LuminaLoading(),
         error: (_, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 80),
-            _Message(
-              text: t.membersLoadError,
-              action: t.retry,
-              onAction: () =>
+            LuminaLoadError(
+              message: t.membersLoadError,
+              onRetry: () =>
                   ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
             ),
           ],
         ),
         data: (items) {
-          return ListView(
+          return LuminaPageList(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            top: LuminaSpacing.sm,
             children: [
               if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 24, bottom: 8),
-                  child: Text(
-                    t.membersEmpty,
-                    key: const Key('members-empty'),
-                    textAlign: TextAlign.center,
-                  ),
+                LuminaEmptyState(
+                  key: const Key('members-empty'),
+                  icon: Icons.group_outlined,
+                  title: t.membersEmpty,
                 )
               else
                 for (final m in items)
@@ -215,11 +217,13 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: const Key('members-leave-space'),
-                icon: const Icon(Icons.exit_to_app),
-                label: Text(t.membersLeaveSpace),
-                onPressed: _leaving ? null : () => _leave(items),
+              Center(
+                child: OutlinedButton.icon(
+                  key: const Key('members-leave-space'),
+                  icon: const Icon(Icons.exit_to_app),
+                  label: Text(t.membersLeaveSpace),
+                  onPressed: _leaving ? null : () => _leave(items),
+                ),
               ),
             ],
           );
@@ -282,14 +286,12 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     }
   }
 
-  Future<void> _openAdjustPoints(
-    BuildContext context,
-    SpaceMember member,
-  ) async {
+  Future<void> _openAdjustPoints(SpaceMember member) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
+    final ok = await openDialog<bool>(
+      context,
+      barrierDismissible: false,
       builder: (_) =>
           _AdjustPointsDialog(spaceId: widget.spaceId, member: member),
     );
@@ -297,7 +299,7 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     container.invalidate(myPointsEventsProvider(widget.spaceId));
     container.invalidate(myDashboardProvider(widget.spaceId));
     container.invalidate(spaceDashboardProvider(widget.spaceId));
-    if (context.mounted) {
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t.membersAdjustSuccess)));
     }
@@ -308,27 +310,14 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     final t = AppLocalizations.of(context);
     final name = memberDisplayName(member, t.dashUnknownMember);
     final promoting = nextRole == SpaceRole.admin;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(promoting ? t.membersPromoteTitle : t.membersDemoteTitle),
-        content: Text(
-          promoting ? t.membersPromoteBody(name) : t.membersDemoteBody(name),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('members-role-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(promoting ? t.membersPromote : t.membersDemote),
-          ),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: promoting ? t.membersPromoteTitle : t.membersDemoteTitle,
+      body: promoting ? t.membersPromoteBody(name) : t.membersDemoteBody(name),
+      confirmKey: const Key('members-role-confirm'),
+      confirmLabel: promoting ? t.membersPromote : t.membersDemote,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await container
@@ -359,25 +348,15 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     final name = memberDisplayName(member, t.dashUnknownMember);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.membersRemoveTitle),
-        content: Text(t.membersRemoveBody(name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('members-remove-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.membersRemove),
-          ),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: t.membersRemoveTitle,
+      body: t.membersRemoveBody(name),
+      confirmKey: const Key('members-remove-confirm'),
+      confirmLabel: t.membersRemove,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await container
@@ -403,6 +382,7 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   }
 
   Future<void> _transferOwnership(SpaceMember member) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await _confirmTransferOwnership(context, ref, widget.spaceId, member);
@@ -451,6 +431,33 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
         ? '${t.roleAdmin} · ${t.roleOwner}'
         : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember);
 
+    final adjustPoints = !widget.isAdmin
+        ? null
+        : Tooltip(
+            message: t.membersAdjustPoints,
+            child: OutlinedButton.icon(
+              key: Key('members-adjust-points-${member.userId}'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                side: BorderSide(
+                  color: isDark
+                      ? LuminaTokens.ambar
+                      : LuminaTokens.verdeProfundo,
+                  width: 1.2,
+                ),
+                foregroundColor: isDark
+                    ? LuminaTokens.ambar
+                    : LuminaTokens.verdeProfundo,
+              ),
+              onPressed: _busy ? null : () => _openAdjustPoints(member),
+              icon: const Icon(Icons.stars_rounded, size: 18),
+              label: Text(t.membersAdjustPointsShort),
+            ),
+          );
+
     return LuminaCard(
       key: Key('members-card-${member.userId}'),
       padding: const EdgeInsets.all(14),
@@ -459,110 +466,89 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
         key: Key('members-item-${member.userId}'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              LuminaMemberAvatar(
-                name: rawName,
-                seed: member.userId,
-                size: 46,
-                highlight: member.isOwner,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Num telemóvel, com o botão dos pontos ao lado, o nome partia
+              // a meio: aí o botão passa para baixo dele.
+              final letter = MediaQuery.textScalerOf(context).scale(1);
+              final roomy = constraints.maxWidth >= 400 * letter;
+              return Row(
+                crossAxisAlignment: roomy
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  // O nome vem logo a seguir em texto.
+                  ExcludeSemantics(
+                    child: LuminaMemberAvatar(
+                      name: rawName,
+                      seed: member.userId,
+                      size: 46,
+                      highlight: member.isOwner,
                     ),
-                    const SizedBox(height: 2),
-                    Text(roleText, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              if (widget.isAdmin)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Tooltip(
-                      message: t.membersAdjustPoints,
-                      child: OutlinedButton.icon(
-                        key: Key('members-adjust-points-${member.userId}'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(
-                            LuminaTokens.touchMin,
-                            LuminaTokens.touchMin,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          side: BorderSide(
-                            color: isDark
-                                ? LuminaTokens.ambar
-                                : LuminaTokens.verdeProfundo,
-                            width: 1.2,
-                          ),
-                          foregroundColor: isDark
-                              ? LuminaTokens.ambar
-                              : LuminaTokens.verdeProfundo,
                         ),
-                        onPressed: _busy
-                            ? null
-                            : () => _openAdjustPoints(context, member),
-                        icon: const Icon(Icons.stars_rounded, size: 18),
-                        label: Text(t.membersAdjustPointsShort),
-                      ),
-                    ),
-                    if (!member.isOwner)
-                      PopupMenuButton<String>(
-                        key: Key('members-actions-${member.userId}'),
-                        tooltip: t.membersActions,
-                        enabled: !_busy,
-                        onSelected: (action) {
-                          if (action == 'promote') {
-                            _changeRole(member, SpaceRole.admin);
-                          } else if (action == 'demote') {
-                            _changeRole(member, SpaceRole.member);
-                          } else if (action == 'remove') {
-                            _removeMember(member);
-                          } else if (action == 'transfer') {
-                            _transferOwnership(member);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (member.role == SpaceRole.member)
-                            PopupMenuItem(
-                              key: Key('members-promote-${member.userId}'),
-                              value: 'promote',
-                              child: Text(t.membersPromote),
-                            )
-                          else
-                            PopupMenuItem(
-                              key: Key('members-demote-${member.userId}'),
-                              value: 'demote',
-                              child: Text(t.membersDemote),
-                            ),
-                          if (widget.viewerIsOwner && !isSelf)
-                            PopupMenuItem(
-                              key: Key('members-transfer-${member.userId}'),
-                              value: 'transfer',
-                              child: Text(t.membersTransfer),
-                            ),
-                          if (!isSelf)
-                            PopupMenuItem(
-                              key: Key('members-remove-${member.userId}'),
-                              value: 'remove',
-                              child: Text(t.membersRemove),
-                            ),
+                        const SizedBox(height: 2),
+                        Text(roleText, style: theme.textTheme.bodySmall),
+                        if (!roomy && adjustPoints != null) ...[
+                          const SizedBox(height: LuminaSpacing.sm),
+                          adjustPoints,
                         ],
-                      ),
-                  ],
-                ),
-            ],
+                      ],
+                    ),
+                  ),
+                  if (roomy) ?adjustPoints,
+                  if (widget.isAdmin && !member.isOwner)
+                    LuminaItemMenu(
+                      key: Key('members-actions-${member.userId}'),
+                      itemName: rawName,
+                      enabled: !_busy,
+                      actions: [
+                        if (member.role == SpaceRole.member)
+                          LuminaMenuAction(
+                            key: Key('members-promote-${member.userId}'),
+                            icon: Icons.admin_panel_settings_outlined,
+                            label: t.membersPromote,
+                            onSelected: () =>
+                                _changeRole(member, SpaceRole.admin),
+                          )
+                        else
+                          LuminaMenuAction(
+                            key: Key('members-demote-${member.userId}'),
+                            icon: Icons.person_outline,
+                            label: t.membersDemote,
+                            onSelected: () =>
+                                _changeRole(member, SpaceRole.member),
+                          ),
+                        if (widget.viewerIsOwner && !isSelf)
+                          LuminaMenuAction(
+                            key: Key('members-transfer-${member.userId}'),
+                            icon: Icons.key_outlined,
+                            label: t.membersTransfer,
+                            onSelected: () => _transferOwnership(member),
+                          ),
+                        if (!isSelf)
+                          LuminaMenuAction(
+                            key: Key('members-remove-${member.userId}'),
+                            icon: Icons.person_remove_outlined,
+                            label: t.membersRemove,
+                            destructive: true,
+                            onSelected: () => _removeMember(member),
+                          ),
+                      ],
+                    ),
+                ],
+              );
+            },
           ),
           if (isSelf || canEdit) ...[
             const SizedBox(height: 10),
@@ -625,189 +611,255 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
   }
 }
 
-class _PendingInvites extends ConsumerWidget {
+class _PendingInvites extends ConsumerStatefulWidget {
   const _PendingInvites({required this.spaceId});
   final String spaceId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = AppLocalizations.of(context);
-    final value = ref.watch(pendingInvitesForSpaceProvider(spaceId));
-    return value.when(
-      loading: () => const SizedBox(height: 16),
-      error: (_, _) => ListTile(
-        key: const Key('members-invites-error'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.membersInvitesLoadError),
-        trailing: TextButton(
-          onPressed: () =>
-              ref.invalidate(pendingInvitesForSpaceProvider(spaceId)),
-          child: Text(t.retry),
-        ),
-      ),
-      data: (items) {
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 4),
-              child: Text(
-                t.membersInvites,
-                key: const Key('members-invites'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-            for (final i in items)
-              LuminaCard(
-                key: Key('members-invite-${i.id}'),
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? LuminaTokens.escuroMentaSuave
-                                : LuminaTokens.mentaSuave,
-                            borderRadius: BorderRadius.circular(
-                              LuminaRadius.sm,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.mail_outline_rounded,
-                            size: 20,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? LuminaTokens.turquesa
-                                : LuminaTokens.verdeProfundo,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                t.membersInviteCardTitle,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${i.role == SpaceRole.admin ? t.roleAdmin : t.roleMember} · ${t.membersInviteExpires(formatDay(i.expiresAt))}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: t.membersInviteCopyCode,
-                          onPressed: () => copyInviteCode(context, i.token),
-                          icon: const Icon(Icons.copy),
-                        ),
-                        IconButton(
-                          key: Key('members-invite-revoke-${i.id}'),
-                          tooltip: t.membersInviteRevoke,
-                          onPressed: () => _revokeInvite(context, ref, i),
-                          icon: const Icon(Icons.delete_outline),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? LuminaTokens.escuroSuperficie
-                            : LuminaTokens.marfim,
-                        borderRadius: BorderRadius.circular(LuminaRadius.sm),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            '${t.membersInviteCode}: ',
-                            style: Theme.of(context).textTheme.labelMedium,
-                          ),
-                          Expanded(
-                            child: SelectionArea(
-                              child: Text(
-                                i.token,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
+  ConsumerState<_PendingInvites> createState() => _PendingInvitesState();
 }
 
-class _InviteCreatedDialog extends StatelessWidget {
-  const _InviteCreatedDialog({required this.invite});
-  final SpaceInvite invite;
+class _PendingInvitesState extends ConsumerState<_PendingInvites> {
+  /// Convites a ser revogados: o botão deles fica desativado.
+  final _revoking = <String>{};
+
+  Future<void> _revoke(SpaceInvite invite) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final t = AppLocalizations.of(context);
+    final ok = await confirmAction(
+      context,
+      title: t.membersInviteRevokeTitle,
+      body: t.membersInviteRevokeBody,
+      confirmKey: const Key('members-invite-revoke-confirm'),
+      confirmLabel: t.membersInviteRevoke,
+      destructive: true,
+    );
+    if (!ok || !mounted || !_revoking.add(invite.id)) return;
+    setState(() {});
+    try {
+      await container
+          .read(spaceInvitesRepositoryProvider)
+          .revoke(spaceId: invite.spaceId, inviteId: invite.id);
+      container.invalidate(pendingInvitesForSpaceProvider(invite.spaceId));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.membersInviteRevoked)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              friendlyErrorMessage(t, e, fallback: t.membersInviteRevokeError),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _revoking.remove(invite.id));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final httpLink = inviteHttpLink(invite.token);
-    return AlertDialog(
-      title: Text(t.membersInviteTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+    final p = pendingInvitesForSpaceProvider(widget.spaceId);
+    return ref
+        .watch(p)
+        .when(
+          loading: () => const SizedBox(height: 16),
+          error: (_, _) => LuminaInlineError(
+            key: const Key('members-invites-error'),
+            message: t.membersInvitesLoadError,
+            onRetry: () => ref.invalidate(p),
+          ),
+          data: (items) => items.isEmpty
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LuminaSectionHeader(
+                      key: const Key('members-invites'),
+                      title: t.membersInvites,
+                    ),
+                    for (final i in items) _inviteCard(t, i),
+                  ],
+                ),
+        );
+  }
+
+  Widget _inviteCard(AppLocalizations t, SpaceInvite invite) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final role = invite.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
+    return LuminaCard(
+      key: Key('members-invite-${invite.id}'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          Text(t.membersInviteHint),
-          const SizedBox(height: 12),
-          SelectionArea(
-            child: Text(
-              invite.token,
-              key: const Key('members-invite-token'),
-              style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? LuminaTokens.escuroMentaSuave
+                      : LuminaTokens.mentaSuave,
+                  borderRadius: BorderRadius.circular(LuminaRadius.sm),
+                ),
+                child: Icon(
+                  Icons.mail_outline_rounded,
+                  size: 20,
+                  color: isDark
+                      ? LuminaTokens.turquesa
+                      : LuminaTokens.verdeProfundo,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.membersInviteCardTitle,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$role · ${t.membersInviteExpires(formatDay(invite.expiresAt))}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: Key('members-invite-revoke-${invite.id}'),
+                tooltip: t.membersInviteRevoke,
+                onPressed: _revoking.contains(invite.id)
+                    ? null
+                    : () => _revoke(invite),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? LuminaTokens.escuroSuperficie
+                  : LuminaTokens.marfim,
+              borderRadius: BorderRadius.circular(LuminaRadius.sm),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  '${t.membersInviteCode}: ',
+                  style: theme.textTheme.labelMedium,
+                ),
+                Expanded(
+                  child: SelectionArea(
+                    child: Text(
+                      invite.token,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: Key('members-invite-copy-${invite.id}'),
+                  tooltip: t.membersInviteCopyCode,
+                  onPressed: () => copyInviteCode(context, invite.token),
+                  icon: const Icon(Icons.copy),
+                ),
+              ],
             ),
           ),
-          if (httpLink != null) ...[
-            const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+class _InviteCreatedDialog extends StatefulWidget {
+  const _InviteCreatedDialog({required this.invite});
+  final SpaceInvite invite;
+
+  @override
+  State<_InviteCreatedDialog> createState() => _InviteCreatedDialogState();
+}
+
+class _InviteCreatedDialogState extends State<_InviteCreatedDialog> {
+  /// O aviso de que copiou aparece aqui dentro: uma barra ao fundo do ecrã
+  /// ficava por trás do diálogo.
+  String? _copied;
+
+  Future<void> _copy(String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) setState(() => _copied = message);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final token = widget.invite.token;
+    final httpLink = inviteHttpLink(token);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.membersInviteTitle),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Text(t.membersInviteHint),
+          SelectionArea(
+            child: Text(
+              token,
+              key: const Key('members-invite-token'),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          if (httpLink != null)
             SelectionArea(
               child: Text(
                 httpLink,
                 key: const Key('members-invite-http-link'),
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall,
               ),
             ),
-          ],
+          if (_copied != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _copied!,
+                key: const Key('members-invite-copied'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
         ],
       ),
       actions: [
         TextButton(
           key: const Key('members-invite-copy-code'),
-          onPressed: () => copyInviteCode(context, invite.token),
+          onPressed: () => _copy(token, t.membersInviteCopiedCode),
           child: Text(t.membersInviteCopyCode),
         ),
         TextButton(
           key: const Key('members-invite-copy-link'),
-          onPressed: () => copyInviteLink(context, invite.token),
+          onPressed: () =>
+              _copy(inviteShareLink(token), t.membersInviteCopiedLink),
           child: Text(t.membersInviteCopyLink),
         ),
         FilledButton(
           key: const Key('members-invite-done'),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => closeDialog(context),
           child: Text(t.close),
         ),
       ],
@@ -821,40 +873,6 @@ Future<void> copyInviteCode(BuildContext context, String token) async {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(t.membersInviteCopiedCode)));
-}
-
-Future<void> copyInviteLink(BuildContext context, String token) async {
-  final t = AppLocalizations.of(context);
-  await Clipboard.setData(ClipboardData(text: inviteShareLink(token)));
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(t.membersInviteCopiedLink)));
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.text,
-    required this.action,
-    required this.onAction,
-  });
-  final String text;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onAction, child: Text(action)),
-        ],
-      ),
-    ),
-  );
 }
 
 class _AdjustPointsDialog extends ConsumerStatefulWidget {
@@ -888,8 +906,9 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
   }
 
   Future<void> _save() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     final pts = _parsePoints(_points.text);
     if (pts == null) return;
     setState(() {
@@ -905,73 +924,49 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
             points: pts,
             note: _note.text.trim(),
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = friendlyErrorMessage(
-            t,
-            e,
-            fallback: t.membersAdjustError,
-          ),
-        );
+        setState(() {
+          _busy = false;
+          _error = friendlyErrorMessage(t, e, fallback: t.membersAdjustError);
+        });
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.membersAdjustPointsTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(memberDisplayName(widget.member, t.dashUnknownMember)),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('adjust-points-value'),
-              controller: _points,
-              keyboardType: const TextInputType.numberWithOptions(signed: true),
-              decoration: InputDecoration(
-                labelText: t.membersAdjustPointsField,
-              ),
-              validator: (v) =>
-                  _parsePoints(v) == null ? t.membersAdjustPointsInvalid : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('adjust-points-note'),
-              controller: _note,
-              maxLength: 200,
-              decoration: InputDecoration(labelText: t.membersAdjustNoteField),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? t.membersAdjustNoteRequired : null,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
+    return LuminaFormDialog(
+      title: t.membersAdjustPointsTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      errorKey: const Key('adjust-points-error'),
+      submitKey: const Key('adjust-points-save'),
+      submitLabel: t.membersAdjustSave,
+      onSubmit: _save,
+      children: [
+        Text(memberDisplayName(widget.member, t.dashUnknownMember)),
+        TextFormField(
+          key: const Key('adjust-points-value'),
+          controller: _points,
+          keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: InputDecoration(
+            labelText: t.membersAdjustPointsField,
+            helperText: t.membersAdjustPointsHelp,
+          ),
+          validator: (v) =>
+              _parsePoints(v) == null ? t.membersAdjustPointsInvalid : null,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('adjust-points-save'),
-          onPressed: _busy ? null : _save,
-          child: Text(t.membersAdjustSave),
+        TextFormField(
+          key: const Key('adjust-points-note'),
+          controller: _note,
+          maxLength: 200,
+          decoration: InputDecoration(labelText: t.membersAdjustNoteField),
+          validator: (v) =>
+              (v ?? '').trim().isEmpty ? t.membersAdjustNoteRequired : null,
         ),
       ],
     );
@@ -994,29 +989,16 @@ Future<void> _confirmTransferOwnership(
   final container = ProviderScope.containerOf(context, listen: false);
   final t = AppLocalizations.of(context);
   final name = memberDisplayName(member, t.dashUnknownMember);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.membersTransferTitle),
-      content: Text(
-        t.membersTransferBody(name),
-        key: const Key('members-transfer-body'),
-      ),
-      actions: [
-        TextButton(
-          key: const Key('members-transfer-cancel'),
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('members-transfer-confirm'),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(t.membersTransfer),
-        ),
-      ],
-    ),
+  final ok = await confirmAction(
+    context,
+    title: t.membersTransferTitle,
+    body: t.membersTransferBody(name),
+    bodyKey: const Key('members-transfer-body'),
+    cancelKey: const Key('members-transfer-cancel'),
+    confirmKey: const Key('members-transfer-confirm'),
+    confirmLabel: t.membersTransfer,
   );
-  if (ok != true || !context.mounted) return;
+  if (!ok || !context.mounted) return;
   try {
     await container
         .read(spaceMembersRepositoryProvider)
@@ -1049,9 +1031,10 @@ Future<void> _showOwnerMustTransfer(
   List<SpaceMember> others,
 ) async {
   final t = AppLocalizations.of(context);
-  final transfer = await showDialog<bool>(
-    context: context,
+  final transfer = await openDialog<bool>(
+    context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Text(t.membersLeaveOwnerTitle),
       content: Text(
         t.membersLeaveOwnerBody,
@@ -1060,13 +1043,13 @@ Future<void> _showOwnerMustTransfer(
       actions: [
         TextButton(
           key: const Key('members-leave-owner-close'),
-          onPressed: () => Navigator.of(ctx).pop(false),
+          onPressed: () => closeDialog(ctx, false),
           child: Text(t.close),
         ),
         if (others.isNotEmpty)
           FilledButton(
             key: const Key('members-leave-owner-transfer'),
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () => closeDialog(ctx, true),
             child: Text(t.membersTransfer),
           ),
       ],
@@ -1077,8 +1060,8 @@ Future<void> _showOwnerMustTransfer(
   if (others.length == 1) {
     target = others.single;
   } else {
-    target = await showDialog<SpaceMember>(
-      context: context,
+    target = await openDialog<SpaceMember>(
+      context,
       builder: (ctx) => SimpleDialog(
         key: const Key('members-leave-owner-pick'),
         title: Text(t.membersLeaveOwnerPick),
@@ -1086,8 +1069,12 @@ Future<void> _showOwnerMustTransfer(
           for (final m in others)
             SimpleDialogOption(
               key: Key('members-leave-owner-pick-${m.userId}'),
-              onPressed: () => Navigator.of(ctx).pop(m),
-              child: Text(memberDisplayName(m, t.dashUnknownMember)),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              onPressed: () => closeDialog(ctx, m),
+              child: _PickableMember(
+                name: memberDisplayName(m, t.dashUnknownMember),
+                seed: m.userId,
+              ),
             ),
         ],
       ),
@@ -1095,6 +1082,26 @@ Future<void> _showOwnerMustTransfer(
   }
   if (target == null || !context.mounted) return;
   await _confirmTransferOwnership(context, ref, spaceId, target);
+}
+
+class _PickableMember extends StatelessWidget {
+  const _PickableMember({required this.name, required this.seed});
+  final String name;
+  final String seed;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 36),
+    child: Row(
+      spacing: 12,
+      children: [
+        ExcludeSemantics(
+          child: LuminaMemberAvatar(name: name, seed: seed, size: 36),
+        ),
+        Expanded(child: Text(name)),
+      ],
+    ),
+  );
 }
 
 Future<void> _leaveSpace(
@@ -1119,42 +1126,19 @@ Future<void> _leaveSpace(
     // Se o painel não carregar, deixa prosseguir com a confirmação normal.
   }
   if (!context.mounted) return;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogCtx) => AlertDialog(
-      title: Text(t.membersLeaveTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t.membersLeaveBody),
-          if (balanceCents != 0) ...[
-            const SizedBox(height: 12),
-            Text(
-              t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
-              key: const Key('members-leave-balance-warning'),
-              style: TextStyle(
-                color: Theme.of(dialogCtx).colorScheme.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogCtx).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('members-leave-confirm'),
-          onPressed: () => Navigator.of(dialogCtx).pop(true),
-          child: Text(t.membersLeaveConfirm),
-        ),
-      ],
-    ),
+  final confirmed = await confirmAction(
+    context,
+    title: t.membersLeaveTitle,
+    body: t.membersLeaveBody,
+    warning: balanceCents == 0
+        ? null
+        : t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
+    warningKey: const Key('members-leave-balance-warning'),
+    confirmKey: const Key('members-leave-confirm'),
+    confirmLabel: t.membersLeaveConfirm,
+    destructive: true,
   );
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
   try {
     await container.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
     await container.read(currentSpaceProvider.notifier).select(null);
@@ -1168,54 +1152,6 @@ Future<void> _leaveSpace(
         ? t.membersLeaveLastAdmin
         : friendlyErrorMessage(t, e, fallback: t.membersLeaveError);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-}
-
-Future<void> _revokeInvite(
-  BuildContext context,
-  WidgetRef ref,
-  SpaceInvite invite,
-) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final t = AppLocalizations.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.membersInviteRevokeTitle),
-      content: Text(t.membersInviteRevokeBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('members-invite-revoke-confirm'),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(t.membersInviteRevoke),
-        ),
-      ],
-    ),
-  );
-  if (ok != true || !context.mounted) return;
-  try {
-    await container
-        .read(spaceInvitesRepositoryProvider)
-        .revoke(spaceId: invite.spaceId, inviteId: invite.id);
-    container.invalidate(pendingInvitesForSpaceProvider(invite.spaceId));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t.membersInviteRevoked)));
-    }
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            friendlyErrorMessage(t, e, fallback: t.membersInviteRevokeError),
-          ),
-        ),
-      );
-    }
   }
 }
 
@@ -1233,34 +1169,27 @@ class _CreateInviteRoleDialogState extends State<_CreateInviteRoleDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.membersInvite),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(t.membersInviteRoleLabel),
-          const SizedBox(height: 12),
-          SegmentedButton<SpaceRole>(
-            key: const Key('members-invite-role'),
-            segments: [
-              ButtonSegment(value: SpaceRole.member, label: Text(t.roleMember)),
-              ButtonSegment(value: SpaceRole.admin, label: Text(t.roleAdmin)),
-            ],
-            selected: {_role},
-            onSelectionChanged: (s) => setState(() => _role = s.first),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('members-invite-create-confirm'),
-          onPressed: () => Navigator.of(context).pop(_role),
-          child: Text(t.membersInviteCreateConfirm),
+    return LuminaFormDialog(
+      title: t.membersInvite,
+      submitKey: const Key('members-invite-create-confirm'),
+      submitLabel: t.membersInviteCreateConfirm,
+      onSubmit: () => closeDialog(context, _role),
+      children: [
+        Text(t.membersInviteRoleLabel),
+        SegmentedButton<SpaceRole>(
+          key: const Key('members-invite-role'),
+          // Um por baixo do outro quando a letra é grande e o ecrã estreito.
+          direction:
+              MediaQuery.sizeOf(context).width >=
+                  MediaQuery.textScalerOf(context).scale(16) * 12
+              ? Axis.horizontal
+              : Axis.vertical,
+          segments: [
+            ButtonSegment(value: SpaceRole.member, label: Text(t.roleMember)),
+            ButtonSegment(value: SpaceRole.admin, label: Text(t.roleAdmin)),
+          ],
+          selected: {_role},
+          onSelectionChanged: (s) => setState(() => _role = s.first),
         ),
       ],
     );

@@ -13,6 +13,7 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../privacy/privacy_policy_link.dart';
 
@@ -103,6 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   );
 
   Future<void> _signInWith(SocialProvider provider) async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     final from = _inviteFrom;
     setState(() {
@@ -147,7 +149,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Future<void> _submit() async {
     if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -257,8 +259,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _openResetPassword() async {
     final t = AppLocalizations.of(context);
-    final sent = await showDialog<bool>(
-      context: context,
+    final sent = await openDialog<bool>(
+      context,
       builder: (_) => _ResetPasswordDialog(
         initialEmail: _email.text.trim(),
         showTechnicalDiagnostics: _showTechnical,
@@ -285,110 +287,115 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return Scaffold(
       backgroundColor: isDark ? LuminaTokens.escuroFundo : LuminaTokens.marfim,
       body: SafeArea(
-        child: Stack(
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  LuminaSpacing.lg,
-                  // Espaço para os botões de tema no canto superior direito.
-                  _themeToggleClearance,
-                  LuminaSpacing.lg,
-                  LuminaSpacing.md,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight:
-                        constraints.maxHeight -
-                        _themeToggleClearance -
-                        LuminaSpacing.md,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            // Os botões de tema deslocam-se com o resto, para nunca taparem o
+            // formulário num telemóvel baixo ou com letra grande.
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    LuminaSpacing.lg,
+                    // Espaço para os botões de tema no canto superior direito.
+                    _themeToggleClearance,
+                    LuminaSpacing.lg,
+                    LuminaSpacing.md,
                   ),
-                  child: Center(
-                    child: isDesktop
-                        ? ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 940),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  flex: 5,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      right: 40,
-                                      bottom:
-                                          constraints.maxHeight >=
-                                              _brandBottomSpaceMinHeight
-                                          ? _brandBottomSpace
-                                          : 0,
-                                    ),
-                                    child: _DesktopBrandColumn(t: t),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 5,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 440,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Text(
-                                          t.signInTitle,
-                                          style: theme.textTheme.headlineMedium,
-                                        ),
-                                        const SizedBox(height: 16),
-                                        formCard,
-                                        const SizedBox(height: 8),
-                                        const PrivacyPolicyLink(),
-                                      ],
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight:
+                          constraints.maxHeight -
+                          _themeToggleClearance -
+                          LuminaSpacing.md,
+                    ),
+                    child: Center(
+                      child: isDesktop
+                          ? ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 940),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    flex: 5,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        right: 40,
+                                        bottom:
+                                            constraints.maxHeight >=
+                                                _brandBottomSpaceMinHeight
+                                            ? _brandBottomSpace
+                                            : 0,
+                                      ),
+                                      child: _DesktopBrandColumn(t: t),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  Expanded(
+                                    flex: 5,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 440,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            t.signInTitle,
+                                            style:
+                                                theme.textTheme.headlineMedium,
+                                          ),
+                                          const SizedBox(height: 16),
+                                          formCard,
+                                          const SizedBox(height: 8),
+                                          const PrivacyPolicyLink(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Center(
+                                    child: LuminaLogo(
+                                      variant: LuminaLogoVariant.full,
+                                      height: authLogoNarrowHeight,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Center(
+                                    child: LumaWelcomeIllustration(height: 52),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    t.signInTitle,
+                                    style: theme.textTheme.headlineSmall,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  formCard,
+                                  const SizedBox(height: 4),
+                                  const Center(child: PrivacyPolicyLink()),
+                                ],
+                              ),
                             ),
-                          )
-                        : ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                const Center(
-                                  child: LuminaLogo(
-                                    variant: LuminaLogoVariant.full,
-                                    height: authLogoNarrowHeight,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Center(
-                                  child: LumaWelcomeIllustration(height: 52),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  t.signInTitle,
-                                  style: theme.textTheme.headlineSmall,
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 10),
-                                formCard,
-                                const SizedBox(height: 4),
-                                const Center(child: PrivacyPolicyLink()),
-                              ],
-                            ),
-                          ),
+                    ),
                   ),
                 ),
-              ),
+                const Positioned(
+                  top: LuminaSpacing.sm,
+                  right: LuminaSpacing.sm,
+                  child: _AuthThemeToggle(),
+                ),
+              ],
             ),
-            const Positioned(
-              top: LuminaSpacing.sm,
-              right: LuminaSpacing.sm,
-              child: _AuthThemeToggle(),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -446,7 +453,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             if (!_isConfigured)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: _FeedbackBox(
+                child: AuthFeedbackBox(
                   key: const Key('auth-config-banner'),
                   message: _showTechnical
                       ? t.configMissing
@@ -475,6 +482,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 key: const Key('auth-name'),
                 controller: _name,
                 textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
                 decoration: InputDecoration(
                   labelText: t.authDisplayName,
                   floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -505,6 +513,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               controller: _password,
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
+              // Com o teclado aberto, o botão logo abaixo fica também à vista.
+              scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+              autofillHints: [
+                _signUp ? AutofillHints.newPassword : AutofillHints.password,
+              ],
               decoration: InputDecoration(
                 labelText: t.authPassword,
                 floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -553,7 +566,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _FeedbackBox(
+                child: AuthFeedbackBox(
                   message: _error!,
                   icon: Icons.error_outline,
                   tone: LuminaBadgeTone.error,
@@ -562,7 +575,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             if (_info != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _FeedbackBox(
+                child: AuthFeedbackBox(
                   message: _info!,
                   icon: Icons.info_outline,
                   tone: LuminaBadgeTone.info,
@@ -580,15 +593,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             FilledButton(
               key: const Key('auth-submit'),
               onPressed: _busy ? null : _submit,
-              child: _busy && !_resending
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    )
-                  : Text(_signUp ? t.authSignUpButton : t.authSignInButton),
+              child: LuminaBusyLabel(
+                busy: _busy && !_resending,
+                child: Text(_signUp ? t.authSignUpButton : t.authSignInButton),
+              ),
             ),
             ..._buildSocialButtons(t, theme),
           ],
@@ -915,7 +923,7 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
   Future<void> _send() async {
     if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -924,78 +932,59 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
       await ref
           .read(authRepositoryProvider)
           .resetPassword(email: _email.text.trim());
-      if (mounted) Navigator.of(context).pop(true);
-    } on AuthError catch (e) {
+      if (mounted) closeDialog(context, true);
+    } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = authFailureText(
-            t,
-            e.failure,
-            showTechnicalDiagnostics: widget.showTechnicalDiagnostics,
-          ),
-        );
+        setState(() {
+          _busy = false;
+          _error = e is AuthError
+              ? authFailureText(
+                  t,
+                  e.failure,
+                  showTechnicalDiagnostics: widget.showTechnicalDiagnostics,
+                )
+              : t.authResetError;
+        });
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = t.authResetError);
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.authResetTitle),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(t.authResetHint),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: const Key('auth-reset-email'),
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: t.authEmail,
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-              ),
-              validator: (v) =>
-                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                      .hasMatch((v ?? '').trim())
-                  ? null
-                  : t.authEmailInvalid,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('auth-reset-submit'),
-          onPressed: _busy ? null : _send,
-          child: Text(t.authResetSend),
+    return LuminaFormDialog(
+      title: t.authResetTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      submitKey: const Key('auth-reset-submit'),
+      submitLabel: t.authResetSend,
+      onSubmit: _send,
+      children: [
+        Text(t.authResetHint),
+        TextFormField(
+          key: const Key('auth-reset-email'),
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          onFieldSubmitted: (_) => _send(),
+          decoration: InputDecoration(
+            labelText: t.authEmail,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+          validator: (v) =>
+              RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
+              ? null
+              : t.authEmailInvalid,
         ),
       ],
     );
   }
 }
 
-class _FeedbackBox extends StatelessWidget {
-  const _FeedbackBox({
+/// Caixa com o resultado de uma ação na entrada (erro ou informação).
+class AuthFeedbackBox extends StatelessWidget {
+  const AuthFeedbackBox({
     super.key,
     required this.message,
     required this.icon,
@@ -1006,6 +995,8 @@ class _FeedbackBox extends StatelessWidget {
   final String message;
   final IconData icon;
   final LuminaBadgeTone tone;
+
+  /// Aviso fixo do ecrã: discreto e sem interromper o leitor de ecrã.
   final bool subtle;
 
   @override
@@ -1032,7 +1023,7 @@ class _FeedbackBox extends StatelessWidget {
               )
             : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
     };
-    return Container(
+    final box = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: subtle
@@ -1062,5 +1053,6 @@ class _FeedbackBox extends StatelessWidget {
         ],
       ),
     );
+    return subtle ? box : LuminaLiveMessage(message: message, child: box);
   }
 }

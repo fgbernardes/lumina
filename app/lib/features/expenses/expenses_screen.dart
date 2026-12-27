@@ -8,6 +8,9 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_item_menu.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/expenses_repository.dart';
 import '../../data/repositories/providers.dart';
@@ -95,8 +98,8 @@ class ExpensesScreen extends ConsumerWidget {
     String spaceId,
   ) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final created = await showDialog<bool>(
-      context: context,
+    final created = await openDialog<bool>(
+      context,
       barrierDismissible: false,
       builder: (_) => _CreateExpenseDialog(spaceId: spaceId),
     );
@@ -114,8 +117,8 @@ class ExpensesScreen extends ConsumerWidget {
     String spaceId,
   ) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final created = await showDialog<bool>(
-      context: context,
+    final created = await openDialog<bool>(
+      context,
       barrierDismissible: false,
       builder: (_) => _CreateSettlementDialog(spaceId: spaceId),
     );
@@ -165,7 +168,6 @@ class ExpensesScreen extends ConsumerWidget {
           },
         ),
       ],
-
       body: _ExpensesBody(
         spaceId: spaceId,
         onCreate: () => _create(context, ref, spaceId),
@@ -175,7 +177,7 @@ class ExpensesScreen extends ConsumerWidget {
   }
 }
 
-class _ExpensesBody extends ConsumerWidget {
+class _ExpensesBody extends ConsumerStatefulWidget {
   const _ExpensesBody({
     required this.spaceId,
     required this.onCreate,
@@ -186,8 +188,115 @@ class _ExpensesBody extends ConsumerWidget {
   final VoidCallback onSettle;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ExpensesBody> createState() => _ExpensesBodyState();
+}
+
+class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
+  /// Despesas e acertos a ser apagados: o menu deles fica desativado.
+  final _deleting = <String>{};
+
+  Future<void> _confirmDelete({
+    required String id,
+    required String title,
+    required String body,
+    required Key confirmKey,
+    required String confirmLabel,
+    required Future<void> Function(ExpenseStore store) delete,
+    required String fallbackError,
+  }) async {
+    final spaceId = widget.spaceId;
+    final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
+    final ok = await confirmAction(
+      context,
+      title: title,
+      body: body,
+      confirmKey: confirmKey,
+      confirmLabel: confirmLabel,
+      destructive: true,
+    );
+    if (!ok || !mounted || !_deleting.add(id)) return;
+    setState(() {});
+    try {
+      await delete(container.read(expenseStoreProvider));
+      container.invalidate(expensesForSpaceProvider(spaceId));
+      container.invalidate(settlementsForSpaceProvider(spaceId));
+      container.invalidate(myBalanceProvider(spaceId));
+      container.invalidate(myDashboardProvider(spaceId));
+      container.invalidate(spaceDashboardProvider(spaceId));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyErrorMessage(t, e, fallback: fallbackError)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting.remove(id));
+    }
+  }
+
+  Future<void> _deleteExpense(Expense expense) {
+    final t = AppLocalizations.of(context);
+    return _confirmDelete(
+      id: expense.id,
+      title: t.expensesDeleteConfirmTitle,
+      body: t.expensesDeleteConfirmBody(
+        expense.title,
+        formatEuros(expense.amountCents),
+      ),
+      confirmKey: const Key('expenses-delete-confirm'),
+      confirmLabel: t.expensesDeleteConfirm,
+      delete: (store) => store.deleteExpense(expense.id),
+      fallbackError: t.expensesDeleteError,
+    );
+  }
+
+  Future<void> _deleteSettlement(Settlement settlement, String label) {
+    final t = AppLocalizations.of(context);
+    return _confirmDelete(
+      id: settlement.id,
+      title: t.settlementsDeleteConfirmTitle,
+      body: t.settlementsDeleteConfirmBody(label),
+      confirmKey: const Key('settlements-delete-confirm'),
+      confirmLabel: t.settlementsDeleteConfirm,
+      delete: (store) => store.deleteSettlement(settlement.id),
+      fallbackError: t.settlementsDeleteError,
+    );
+  }
+
+  Future<void> _refresh() async {
+    final spaceId = widget.spaceId;
+    ref.invalidate(expensesForSpaceProvider(spaceId));
+    ref.invalidate(settlementsForSpaceProvider(spaceId));
+    ref.invalidate(settlementPeopleForSpaceProvider(spaceId));
+    ref.invalidate(myBalanceProvider(spaceId));
+    ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+    try {
+      await Future.wait([
+        ref.read(expensesForSpaceProvider(spaceId).future),
+        ref.read(settlementsForSpaceProvider(spaceId).future),
+        ref.read(myBalanceProvider(spaceId).future),
+        ref.read(spaceMembersForSpaceProvider(spaceId).future),
+      ]);
+    } catch (e) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(t, e, fallback: t.expensesLoadError),
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final spaceId = widget.spaceId;
     final list = ref.watch(expensesForSpaceProvider(spaceId));
     final settlements = ref.watch(settlementsForSpaceProvider(spaceId));
     final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
@@ -208,124 +317,16 @@ class _ExpensesBody extends ConsumerWidget {
       t.dashUnknownMember,
     ).forEach((id, name) => names.putIfAbsent(id, () => name));
 
-    Future<void> confirmDeleteExpense(Expense expense) async {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(t.expensesDeleteConfirmTitle),
-          content: Text(t.expensesDeleteConfirmBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(t.cancel),
-            ),
-            FilledButton(
-              key: const Key('expenses-delete-confirm'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(t.expensesDeleteConfirm),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !context.mounted) return;
-      try {
-        await container.read(expenseStoreProvider).deleteExpense(expense.id);
-        container.invalidate(expensesForSpaceProvider(spaceId));
-        container.invalidate(myBalanceProvider(spaceId));
-        container.invalidate(myDashboardProvider(spaceId));
-        container.invalidate(spaceDashboardProvider(spaceId));
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                friendlyErrorMessage(t, e, fallback: t.expensesDeleteError),
-              ),
-            ),
-          );
-        }
-      }
-    }
-
-    Future<void> confirmDeleteSettlement(Settlement settlement) async {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(t.settlementsDeleteConfirmTitle),
-          content: Text(t.settlementsDeleteConfirmBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(t.cancel),
-            ),
-            FilledButton(
-              key: const Key('settlements-delete-confirm'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(t.settlementsDeleteConfirm),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !context.mounted) return;
-      try {
-        await container
-            .read(expenseStoreProvider)
-            .deleteSettlement(settlement.id);
-        container.invalidate(settlementsForSpaceProvider(spaceId));
-        container.invalidate(myBalanceProvider(spaceId));
-        container.invalidate(myDashboardProvider(spaceId));
-        container.invalidate(spaceDashboardProvider(spaceId));
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                friendlyErrorMessage(t, e, fallback: t.settlementsDeleteError),
-              ),
-            ),
-          );
-        }
-      }
-    }
-
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(expensesForSpaceProvider(spaceId));
-        ref.invalidate(settlementsForSpaceProvider(spaceId));
-        ref.invalidate(settlementPeopleForSpaceProvider(spaceId));
-        ref.invalidate(myBalanceProvider(spaceId));
-        ref.invalidate(spaceMembersForSpaceProvider(spaceId));
-        try {
-          await Future.wait([
-            ref.read(expensesForSpaceProvider(spaceId).future),
-            ref.read(settlementsForSpaceProvider(spaceId).future),
-            ref.read(myBalanceProvider(spaceId).future),
-            ref.read(spaceMembersForSpaceProvider(spaceId).future),
-          ]);
-        } catch (e) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  friendlyErrorMessage(t, e, fallback: t.expensesLoadError),
-                ),
-              ),
-            );
-          }
-        }
-      },
+      onRefresh: _refresh,
       child: list.when(
         loading: () => const LuminaSkeletonList(),
         error: (_, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 80),
-            _Message(
-              text: t.expensesLoadError,
-              action: t.retry,
-              onAction: () {
+            LuminaLoadError(
+              message: t.expensesLoadError,
+              onRetry: () {
                 ref.invalidate(expensesForSpaceProvider(spaceId));
                 ref.invalidate(settlementsForSpaceProvider(spaceId));
                 ref.invalidate(myBalanceProvider(spaceId));
@@ -333,80 +334,84 @@ class _ExpensesBody extends ConsumerWidget {
             ),
           ],
         ),
-        data: (items) {
-          return CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: _BalanceBanner(
-                    spaceId: spaceId,
-                    onCreate: onCreate,
-                    onSettle: onSettle,
-                  ),
-                ),
-              ),
-              if (items.isEmpty)
+        data: (items) => LayoutBuilder(
+          builder: (context, constraints) {
+            final page = luminaPagePadding(context, constraints.maxWidth);
+            return CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: page.copyWith(top: LuminaSpacing.sm, bottom: 0),
                   sliver: SliverToBoxAdapter(
-                    child: LuminaEmptyState(
-                      icon: Icons.payments_outlined,
-                      title: t.expensesEmpty,
-                      actionKey: const Key('expenses-empty-create'),
-                      actionIcon: Icons.add,
-                      actionLabel: t.expensesCreate,
-                      onAction: onCreate,
-                      key: const Key('expenses-empty'),
+                    child: _BalanceBanner(
+                      spaceId: spaceId,
+                      onCreate: widget.onCreate,
+                      onSettle: widget.onSettle,
                     ),
                   ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final e = items[index];
-                      return _ExpenseTile(
-                        expense: e,
-                        paidByName: names[e.paidBy] ?? t.dashUnknownMember,
-                        onDelete:
-                            canDeleteExpense(
-                              expense: e,
-                              userId: myId,
-                              isAdmin: isAdmin,
-                            )
-                            ? () => confirmDeleteExpense(e)
-                            : null,
-                      );
-                    },
-                  ),
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SettlementsSection(
-                        spaceId: spaceId,
-                        value: settlements,
-                        names: names,
-                        isAdmin: isAdmin,
-                        onDeleteSettlement: confirmDeleteSettlement,
+                if (items.isEmpty)
+                  SliverPadding(
+                    padding: page.copyWith(top: 12, bottom: 12),
+                    sliver: SliverToBoxAdapter(
+                      child: LuminaEmptyState(
+                        icon: Icons.payments_outlined,
+                        title: t.expensesEmpty,
+                        actionKey: const Key('expenses-empty-create'),
+                        actionIcon: Icons.add,
+                        actionLabel: t.expensesCreate,
+                        onAction: widget.onCreate,
+                        key: const Key('expenses-empty'),
                       ),
-                      const SizedBox(height: 8),
-                      LuminaLumaBanner(message: t.expensesSettleLumaTip),
-                      const SizedBox(height: 12),
-                    ],
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: page.copyWith(top: 0, bottom: 0),
+                    sliver: SliverList.builder(
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final e = items[index];
+                        return _ExpenseTile(
+                          expense: e,
+                          paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                          busy: _deleting.contains(e.id),
+                          onDelete:
+                              canDeleteExpense(
+                                expense: e,
+                                userId: myId,
+                                isAdmin: isAdmin,
+                              )
+                              ? () => _deleteExpense(e)
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
+                SliverPadding(
+                  padding: page.copyWith(top: 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SettlementsSection(
+                          spaceId: spaceId,
+                          value: settlements,
+                          names: names,
+                          isAdmin: isAdmin,
+                          deleting: _deleting,
+                          onDeleteSettlement: _deleteSettlement,
+                        ),
+                        const SizedBox(height: LuminaSpacing.sm),
+                        LuminaLumaBanner(message: t.expensesSettleLumaTip),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -427,17 +432,11 @@ class _BalanceBanner extends ConsumerWidget {
     final t = AppLocalizations.of(context);
     final value = ref.watch(myBalanceProvider(spaceId));
     return value.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (_, _) => ListTile(
+      loading: () => const LuminaLoading(padding: 12),
+      error: (_, _) => LuminaInlineError(
         key: const Key('expenses-balance-error'),
-        title: Text(t.expensesLoadError),
-        trailing: TextButton(
-          onPressed: () => ref.invalidate(myBalanceProvider(spaceId)),
-          child: Text(t.retry),
-        ),
+        message: t.expensesLoadError,
+        onRetry: () => ref.invalidate(myBalanceProvider(spaceId)),
       ),
       data: (cents) {
         final text = cents > 0
@@ -462,7 +461,7 @@ class _BalanceBanner extends ConsumerWidget {
             children: [
               LuminaStatusBadge(label: badgeText, icon: icon, tone: tone),
               const SizedBox(height: 10),
-              Text(
+              LuminaFitText(
                 text,
                 key: const Key('expenses-balance'),
                 style: Theme.of(context).textTheme.titleLarge,
@@ -498,10 +497,12 @@ class _ExpenseTile extends StatelessWidget {
   const _ExpenseTile({
     required this.expense,
     required this.paidByName,
+    required this.busy,
     this.onDelete,
   });
   final Expense expense;
   final String paidByName;
+  final bool busy;
   final VoidCallback? onDelete;
 
   @override
@@ -519,6 +520,7 @@ class _ExpenseTile extends StatelessWidget {
       child: ListTile(
         key: Key('expenses-item-${expense.id}'),
         isThreeLine: true,
+        contentPadding: luminaTilePadding(hasMenu: onDelete != null),
         leading: Container(
           width: 40,
           height: 40,
@@ -551,14 +553,22 @@ class _ExpenseTile extends StatelessWidget {
             ),
           ],
         ),
-        trailing: onDelete != null
-            ? IconButton(
-                key: Key('expenses-delete-${expense.id}'),
-                tooltip: t.expensesDelete,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: onDelete,
-              )
-            : null,
+        trailing: onDelete == null
+            ? null
+            : LuminaItemMenu(
+                key: Key('expenses-menu-${expense.id}'),
+                itemName: expense.title,
+                enabled: !busy,
+                actions: [
+                  LuminaMenuAction(
+                    key: Key('expenses-delete-${expense.id}'),
+                    icon: Icons.delete_outline,
+                    label: t.expensesDelete,
+                    destructive: true,
+                    onSelected: onDelete!,
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -575,8 +585,8 @@ Future<bool?> showCreateExpenseDialog(
   String? taskId,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final created = await showDialog<bool>(
-    context: context,
+  final created = await openDialog<bool>(
+    context,
     barrierDismissible: false,
     builder: (_) => _CreateExpenseDialog(
       spaceId: spaceId,
@@ -668,8 +678,8 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickLuminaDate(
+      context,
       initialDate: _spentAt,
       firstDate: DateTime(2000),
       lastDate: ref.read(clockProvider)(),
@@ -723,9 +733,10 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     setState(() => _error = null);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     final participants = _participants();
     if (participants == null) {
       setState(() {});
@@ -751,7 +762,7 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
             shoppingItemId: widget.shoppingItemId,
             taskId: widget.taskId,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -769,175 +780,127 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
     final membersAsync = ref.watch(
       spaceMembersForSpaceProvider(widget.spaceId),
     );
-    return PopScope(
-      canPop: !_busy,
-      child: AlertDialog(
-        title: Text(t.expensesCreateTitle),
-        content: SizedBox(
-          width: 420,
-          child: membersAsync.when(
-            loading: () => const SizedBox(
-              height: 80,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (_, _) => _Message(
-              text: t.expensesMembersError,
-              action: t.retry,
-              onAction: () =>
-                  ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
-            ),
-            data: (members) {
-              _ensureMembers(members, myId);
-              return Form(
-                key: _form,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
-                        key: const Key('expenses-title'),
-                        controller: _title,
-                        autofocus: true,
-                        decoration: InputDecoration(labelText: t.expensesTitle),
-                        validator: (v) => isExpenseTitleValid(v ?? '')
-                            ? null
-                            : t.expensesTitleInvalid,
-                      ),
-                      TextFormField(
-                        key: const Key('expenses-amount'),
-                        controller: _amount,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: t.expensesAmount,
-                        ),
-                        validator: (v) => parseEurosToCents(v ?? '') != null
-                            ? null
-                            : t.expensesAmountInvalid,
-                      ),
-                      ListTile(
-                        key: const Key('expenses-spent-at'),
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(t.expensesSpentAt),
-                        subtitle: Text(formatDay(_spentAt)),
-                        onTap: _busy ? null : _pickDate,
-                      ),
-                      DropdownButtonFormField<String>(
-                        key: const Key('expenses-paid-by'),
-                        // ignore: deprecated_member_use
-                        value: _paidBy,
-                        decoration: InputDecoration(
-                          labelText: t.expensesPaidBy,
-                        ),
-                        items: [
-                          for (final m in members)
-                            DropdownMenuItem(
-                              value: m.userId,
-                              child: Text(
-                                m.userId == myId
-                                    ? t.dashMemberYou(
-                                        memberDisplayName(
-                                          m,
-                                          t.dashUnknownMember,
-                                        ),
-                                      )
-                                    : memberDisplayName(m, t.dashUnknownMember),
-                              ),
-                            ),
-                        ],
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() => _paidBy = v),
-                      ),
-                      DropdownButtonFormField<SplitMethod>(
-                        key: const Key('expenses-split'),
-                        initialValue: _split,
-                        decoration: InputDecoration(labelText: t.expensesSplit),
-                        items: [
-                          DropdownMenuItem(
-                            value: SplitMethod.equal,
-                            child: Text(t.expensesSplitEqual),
-                          ),
-                          DropdownMenuItem(
-                            value: SplitMethod.shares,
-                            child: Text(t.expensesSplitShares),
-                          ),
-                          DropdownMenuItem(
-                            value: SplitMethod.exact,
-                            child: Text(t.expensesSplitExact),
-                          ),
-                        ],
-                        onChanged: _busy
-                            ? null
-                            : (v) {
-                                if (v != null) setState(() => _split = v);
-                              },
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        t.expensesParticipants,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      for (final m in members)
-                        _ParticipantRow(
-                          member: m,
-                          myId: myId,
-                          selected: _selected.contains(m.userId),
-                          split: _split,
-                          weight: _ctrl(_weights, m.userId, '1'),
-                          exact: _ctrl(_exacts, m.userId, ''),
-                          onChanged: _busy
-                              ? null
-                              : (v) => setState(() {
-                                  if (v) {
-                                    _selected.add(m.userId);
-                                  } else {
-                                    _selected.remove(m.userId);
-                                  }
-                                }),
-                        ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            _error!,
-                            key: const Key('expenses-create-error'),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('expenses-create-submit'),
-            onPressed: _busy || membersAsync.hasError || !membersAsync.hasValue
-                ? null
-                : _submit,
-            child: Text(t.create),
+    return LuminaFormDialog(
+      title: t.expensesCreateTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      errorKey: const Key('expenses-create-error'),
+      submitKey: const Key('expenses-create-submit'),
+      submitLabel: t.create,
+      onSubmit: membersAsync.hasError || !membersAsync.hasValue
+          ? null
+          : _submit,
+      children: membersAsync.when(
+        loading: () => const [LuminaLoading()],
+        error: (_, _) => [
+          LuminaInlineError(
+            message: t.expensesMembersError,
+            onRetry: () =>
+                ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
           ),
         ],
+        data: (members) {
+          _ensureMembers(members, myId);
+          return [
+            TextFormField(
+              key: const Key('expenses-title'),
+              controller: _title,
+              autofocus: true,
+              decoration: InputDecoration(labelText: t.expensesTitle),
+              validator: (v) =>
+                  isExpenseTitleValid(v ?? '') ? null : t.expensesTitleInvalid,
+            ),
+            TextFormField(
+              key: const Key('expenses-amount'),
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(labelText: t.expensesAmount),
+              validator: (v) => parseEurosToCents(v ?? '') != null
+                  ? null
+                  : t.expensesAmountInvalid,
+            ),
+            LuminaDateField(
+              key: const Key('expenses-spent-at'),
+              label: t.expensesSpentAt,
+              value: formatDay(_spentAt),
+              onTap: _busy ? null : _pickDate,
+            ),
+            luminaDropdown<String>(
+              context,
+              key: const Key('expenses-paid-by'),
+              label: t.expensesPaidBy,
+              value: _paidBy,
+              options: [
+                for (final m in members) (m.userId, _memberLabel(t, m, myId)),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _paidBy = v),
+            ),
+            luminaDropdown<SplitMethod>(
+              context,
+              key: const Key('expenses-split'),
+              label: t.expensesSplit,
+              value: _split,
+              options: [
+                (SplitMethod.equal, t.expensesSplitEqual),
+                (SplitMethod.shares, t.expensesSplitShares),
+                (SplitMethod.exact, t.expensesSplitExact),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _split = v);
+                    },
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    t.expensesParticipants,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final m in members)
+                  _ParticipantRow(
+                    label: _memberLabel(t, m, myId),
+                    userId: m.userId,
+                    selected: _selected.contains(m.userId),
+                    split: _split,
+                    weight: _ctrl(_weights, m.userId, '1'),
+                    exact: _ctrl(_exacts, m.userId, ''),
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() {
+                            if (v) {
+                              _selected.add(m.userId);
+                            } else {
+                              _selected.remove(m.userId);
+                            }
+                          }),
+                  ),
+              ],
+            ),
+          ];
+        },
       ),
     );
   }
 }
 
+/// Nome do membro, com «(tu)» no próprio.
+String _memberLabel(AppLocalizations t, SpaceMember member, String? myId) {
+  final name = memberDisplayName(member, t.dashUnknownMember);
+  return member.userId == myId ? t.dashMemberYou(name) : name;
+}
+
 class _ParticipantRow extends StatelessWidget {
   const _ParticipantRow({
-    required this.member,
-    required this.myId,
+    required this.label,
+    required this.userId,
     required this.selected,
     required this.split,
     required this.weight,
@@ -945,8 +908,8 @@ class _ParticipantRow extends StatelessWidget {
     required this.onChanged,
   });
 
-  final SpaceMember member;
-  final String? myId;
+  final String label;
+  final String userId;
   final bool selected;
   final SplitMethod split;
   final TextEditingController weight;
@@ -956,41 +919,40 @@ class _ParticipantRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final name = memberDisplayName(member, t.dashUnknownMember);
-    final label = member.userId == myId ? t.dashMemberYou(name) : name;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CheckboxListTile(
-          key: Key('expenses-member-${member.userId}'),
+          key: Key('expenses-member-$userId'),
           contentPadding: EdgeInsets.zero,
-          dense: true,
           value: selected,
           onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
           title: Text(label),
         ),
         if (selected && split == SplitMethod.shares)
           Padding(
-            padding: const EdgeInsets.only(left: 16, bottom: 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
             child: TextField(
-              key: Key('expenses-weight-${member.userId}'),
+              key: Key('expenses-weight-$userId'),
               controller: weight,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: InputDecoration(labelText: t.expensesWeight),
+              decoration: InputDecoration(labelText: t.expensesWeightOf(label)),
             ),
           ),
         if (selected && split == SplitMethod.exact)
           Padding(
-            padding: const EdgeInsets.only(left: 16, bottom: 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
             child: TextField(
-              key: Key('expenses-exact-${member.userId}'),
+              key: Key('expenses-exact-$userId'),
               controller: exact,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: InputDecoration(labelText: t.expensesShareAmount),
+              decoration: InputDecoration(
+                labelText: t.expensesShareAmountOf(label),
+              ),
             ),
           ),
       ],
@@ -1004,51 +966,47 @@ class _SettlementsSection extends ConsumerWidget {
     required this.value,
     required this.names,
     required this.isAdmin,
+    required this.deleting,
     required this.onDeleteSettlement,
   });
   final String spaceId;
   final AsyncValue<List<Settlement>> value;
   final Map<String, String> names;
   final bool isAdmin;
-  final ValueChanged<Settlement> onDeleteSettlement;
+  final Set<String> deleting;
+  final void Function(Settlement settlement, String label) onDeleteSettlement;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     return value.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (_, _) => ListTile(
+      loading: () => const LuminaLoading(padding: LuminaSpacing.md),
+      error: (_, _) => LuminaInlineError(
         key: const Key('expenses-settlements-error'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(t.expensesSettleLoadError),
-        trailing: TextButton(
-          onPressed: () => ref.invalidate(settlementsForSpaceProvider(spaceId)),
-          child: Text(t.retry),
-        ),
+        message: t.expensesSettleLoadError,
+        onRetry: () => ref.invalidate(settlementsForSpaceProvider(spaceId)),
       ),
       data: (items) {
         if (items.isEmpty) return const SizedBox.shrink();
+        String label(Settlement s) => t.expensesSettleLabel(
+          names[s.fromUser] ?? t.dashUnknownMember,
+          formatEuros(s.amountCents),
+          names[s.toUser] ?? t.dashUnknownMember,
+        );
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 4),
-              child: Text(
-                t.expensesSettlements,
-                key: const Key('expenses-settlements'),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+            LuminaSectionHeader(
+              key: const Key('expenses-settlements'),
+              title: t.expensesSettlements,
             ),
             for (final s in items)
               _SettlementTile(
                 settlement: s,
-                fromName: names[s.fromUser] ?? t.dashUnknownMember,
-                toName: names[s.toUser] ?? t.dashUnknownMember,
+                label: label(s),
+                busy: deleting.contains(s.id),
                 onDelete: canDeleteSettlement(settlement: s, isAdmin: isAdmin)
-                    ? () => onDeleteSettlement(s)
+                    ? () => onDeleteSettlement(s, label(s))
                     : null,
               ),
           ],
@@ -1061,37 +1019,42 @@ class _SettlementsSection extends ConsumerWidget {
 class _SettlementTile extends StatelessWidget {
   const _SettlementTile({
     required this.settlement,
-    required this.fromName,
-    required this.toName,
+    required this.label,
+    required this.busy,
     this.onDelete,
   });
   final Settlement settlement;
-  final String fromName;
-  final String toName;
+  final String label;
+  final bool busy;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return ListTile(
-      key: Key('expenses-settlement-${settlement.id}'),
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        t.expensesSettleLabel(
-          fromName,
-          formatEuros(settlement.amountCents),
-          toName,
-        ),
+    return LuminaCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        key: Key('expenses-settlement-${settlement.id}'),
+        contentPadding: luminaTilePadding(hasMenu: onDelete != null),
+        title: Text(label),
+        subtitle: Text(formatDay(settlement.settledAt)),
+        trailing: onDelete == null
+            ? null
+            : LuminaItemMenu(
+                key: Key('settlements-menu-${settlement.id}'),
+                itemName: label,
+                enabled: !busy,
+                actions: [
+                  LuminaMenuAction(
+                    key: Key('settlements-delete-${settlement.id}'),
+                    icon: Icons.delete_outline,
+                    label: t.settlementsDelete,
+                    destructive: true,
+                    onSelected: onDelete!,
+                  ),
+                ],
+              ),
       ),
-      subtitle: Text(formatDay(settlement.settledAt)),
-      trailing: onDelete == null
-          ? null
-          : IconButton(
-              key: Key('settlements-delete-${settlement.id}'),
-              tooltip: t.settlementsDelete,
-              icon: const Icon(Icons.delete_outline),
-              onPressed: onDelete,
-            ),
     );
   }
 }
@@ -1170,6 +1133,7 @@ class _CreateSettlementDialogState
   }
 
   Future<void> _submit(List<_SettlePerson> people, String? myId) async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     setState(() => _error = null);
     // J1: basta haver outra pessoa, mesmo que já tenha saído do espaço.
@@ -1178,7 +1142,7 @@ class _CreateSettlementDialogState
       setState(() => _error = t.expensesSettleNeedOther);
       return;
     }
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     if (_from == null || _to == null || !isSettlementPairValid(_from!, _to!)) {
       setState(() => _error = t.expensesSettleSamePerson);
       return;
@@ -1198,7 +1162,7 @@ class _CreateSettlementDialogState
             toUser: _to!,
             amountCents: amount,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -1209,16 +1173,13 @@ class _CreateSettlementDialogState
     }
   }
 
-  List<DropdownMenuItem<String>> _items(
+  List<(String, String)> _options(
     AppLocalizations t,
     List<_SettlePerson> people,
     String? myId,
   ) => [
     for (final p in people)
-      DropdownMenuItem(
-        value: p.userId,
-        child: Text(p.userId == myId ? t.dashMemberYou(p.name) : p.name),
-      ),
+      (p.userId, p.userId == myId ? t.dashMemberYou(p.name) : p.name),
   ];
 
   @override
@@ -1271,149 +1232,73 @@ class _CreateSettlementDialogState
           )
         : const <_SettlePerson>[];
 
-    return PopScope(
-      canPop: !_busy,
-      child: AlertDialog(
-        title: Text(t.expensesSettleTitle),
-        content: SizedBox(
-          width: 420,
-          child: membersAsync.hasError
-              ? _Message(
-                  text: t.expensesMembersError,
-                  action: t.retry,
-                  onAction: () =>
-                      ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
-                )
-              : !ready
-              ? const SizedBox(
-                  height: 80,
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              : Builder(
-                  builder: (context) {
-                    final members = membersAsync.value ?? const <SpaceMember>[];
-                    final isAdmin =
-                        myId != null &&
-                        members.any(
-                          (m) => m.userId == myId && m.role == SpaceRole.admin,
-                        );
-                    // K1: sem saldos visíveis, não pré-preencher nada.
-                    // W10: enquanto recarrega, não pré-preencher saldo antigo.
-                    if (!balancesHidden &&
-                        !balanceStale &&
-                        _from == null &&
-                        _to == null &&
-                        _amount.text.isEmpty) {
-                      _ensureDefaults(people, myId, balance, isAdmin);
-                    }
-                    final fromPeople = isAdmin
-                        ? people
-                        : people.where((p) => p.userId != myId).toList();
-                    final toPeople = isAdmin
-                        ? people
-                        : people.where((p) => p.userId == myId).toList();
-                    return Form(
-                      key: _form,
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            DropdownButtonFormField<String>(
-                              key: const Key('expenses-settle-from'),
-                              // ignore: deprecated_member_use
-                              value: _from,
-                              decoration: InputDecoration(
-                                labelText: t.expensesSettleFrom,
-                              ),
-                              items: _items(t, fromPeople, myId),
-                              onChanged: _busy
-                                  ? null
-                                  : (v) => setState(() => _from = v),
-                            ),
-                            DropdownButtonFormField<String>(
-                              key: const Key('expenses-settle-to'),
-                              // ignore: deprecated_member_use
-                              value: (!isAdmin && !balancesHidden) ? myId : _to,
-                              decoration: InputDecoration(
-                                labelText: t.expensesSettleTo,
-                              ),
-                              items: _items(t, toPeople, myId),
-                              onChanged:
-                                  ((!isAdmin && !balancesHidden) || _busy)
-                                  ? null
-                                  : (v) => setState(() => _to = v),
-                            ),
-                            TextFormField(
-                              key: const Key('expenses-settle-amount'),
-                              controller: _amount,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: InputDecoration(
-                                labelText: t.expensesAmount,
-                              ),
-                              validator: (v) =>
-                                  parseEurosToCents(v ?? '') != null
-                                  ? null
-                                  : t.expensesAmountInvalid,
-                            ),
-                            if (_error != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Text(
-                                  _error!,
-                                  key: const Key('expenses-settle-error'),
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: Text(t.cancel),
+    final isAdmin = (membersAsync.value ?? const <SpaceMember>[]).any(
+      (m) => m.userId == myId && m.role == SpaceRole.admin,
+    );
+    // K1: sem saldos visíveis, não pré-preencher nada.
+    // W10: enquanto recarrega, não pré-preencher saldo antigo.
+    if (ready &&
+        !balancesHidden &&
+        !balanceStale &&
+        _from == null &&
+        _to == null &&
+        _amount.text.isEmpty) {
+      _ensureDefaults(people, myId, balance, isAdmin);
+    }
+    final fromPeople = isAdmin
+        ? people
+        : people.where((p) => p.userId != myId).toList();
+    final toPeople = isAdmin
+        ? people
+        : people.where((p) => p.userId == myId).toList();
+    final toIsMe = !isAdmin && !balancesHidden;
+
+    return LuminaFormDialog(
+      title: t.expensesSettleTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      errorKey: const Key('expenses-settle-error'),
+      submitKey: const Key('expenses-settle-submit'),
+      submitLabel: t.expensesSettle,
+      onSubmit: ready ? () => _submit(people, myId) : null,
+      children: [
+        if (membersAsync.hasError)
+          LuminaInlineError(
+            message: t.expensesMembersError,
+            onRetry: () =>
+                ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
+          )
+        else if (!ready)
+          const LuminaLoading()
+        else ...[
+          luminaDropdown<String>(
+            context,
+            key: const Key('expenses-settle-from'),
+            label: t.expensesSettleFrom,
+            value: _from,
+            options: _options(t, fromPeople, myId),
+            onChanged: _busy ? null : (v) => setState(() => _from = v),
           ),
-          FilledButton(
-            key: const Key('expenses-settle-submit'),
-            onPressed: _busy || !ready ? null : () => _submit(people, myId),
-            child: Text(t.expensesSettle),
+          luminaDropdown<String>(
+            context,
+            key: const Key('expenses-settle-to'),
+            label: t.expensesSettleTo,
+            value: toIsMe ? myId : _to,
+            options: _options(t, toPeople, myId),
+            onChanged: toIsMe || _busy ? null : (v) => setState(() => _to = v),
+          ),
+          TextFormField(
+            key: const Key('expenses-settle-amount'),
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: t.expensesAmount),
+            validator: (v) => parseEurosToCents(v ?? '') != null
+                ? null
+                : t.expensesAmountInvalid,
           ),
         ],
-      ),
+      ],
     );
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.text,
-    required this.action,
-    required this.onAction,
-  });
-  final String text;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onAction, child: Text(action)),
-        ],
-      ),
-    ),
-  );
 }

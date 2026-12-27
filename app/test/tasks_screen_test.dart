@@ -314,10 +314,15 @@ void main() {
     await tester.tap(find.byKey(const Key('task-tile-t2')));
     await tester.pump();
     await tester.pump();
-    final zone = tester.widget<DropdownButtonFormField<String?>>(
-      find.byKey(const Key('task-zone')),
+    expect(find.byKey(const Key('task-zone')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('task-zone-readonly')),
+        matching: find.text('Cozinha'),
+      ),
+      findsOneWidget,
     );
-    expect(zone.onChanged, isNull);
+    expect(find.byKey(const Key('task-due-clear')), findsNothing);
   });
 
   testWidgets('outra pessoa confirma uma tarefa feita', (tester) async {
@@ -468,10 +473,8 @@ void main() {
 
       expect(find.byKey(const Key('supply-create')), findsNothing);
       expect(find.byKey(const Key('task-cancel')), findsNothing);
-      final zone = tester.widget<DropdownButtonFormField<String?>>(
-        find.byKey(const Key('task-zone')),
-      );
-      expect(zone.onChanged, isNull);
+      expect(find.byKey(const Key('task-zone')), findsNothing);
+      expect(find.byKey(const Key('task-zone-readonly')), findsOneWidget);
     },
   );
 

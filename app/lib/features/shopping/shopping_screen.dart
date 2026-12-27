@@ -6,6 +6,9 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_item_menu.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/shopping_repository.dart';
@@ -40,8 +43,8 @@ class ShoppingScreen extends ConsumerWidget {
     String spaceId,
   ) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final created = await showDialog<bool>(
-      context: context,
+    final created = await openDialog<bool>(
+      context,
       barrierDismissible: false,
       builder: (_) => _CreateItemDialog(spaceId: spaceId),
     );
@@ -175,8 +178,8 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
   Future<void> _editQuantity(ShoppingItem item) async {
     final t = AppLocalizations.of(context);
-    final nextQty = await showDialog<num>(
-      context: context,
+    final nextQty = await openDialog<num>(
+      context,
       builder: (_) => _EditQuantityDialog(initialQuantity: item.quantity),
     );
     if (nextQty == null || !mounted) return;
@@ -197,25 +200,15 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
   Future<void> _deleteItem(ShoppingItem item) async {
     final t = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.shoppingDeleteConfirmTitle),
-        content: Text(t.shoppingDeleteConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('shopping-delete-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.shoppingDeleteConfirm),
-          ),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: t.shoppingDeleteConfirmTitle,
+      body: t.shoppingDeleteConfirmBody(item.name),
+      confirmKey: const Key('shopping-delete-confirm'),
+      confirmLabel: t.shoppingDeleteConfirm,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     await _runItemAction(
       item,
       () => ref.read(shoppingRepositoryProvider).deleteItem(item.id),
@@ -230,10 +223,9 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final value = ref.watch(p);
     return value.when(
       loading: () => const LuminaSkeletonList(),
-      error: (_, _) => _Message(
-        text: t.shoppingLoadError,
-        action: t.retry,
-        onAction: () => ref.invalidate(p),
+      error: (_, _) => LuminaLoadError(
+        message: t.shoppingLoadError,
+        onRetry: () => ref.invalidate(p),
       ),
       data: (items) {
         if (items.isEmpty) {
@@ -283,33 +275,16 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                   // o erro aparece no próprio ecrã
                 },
               ),
-          child: ListView(
+          child: LuminaPageList(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 56),
+            top: 12,
             children: [
               if (filterActive)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      InputChip(
-                        key: const Key('shopping-active-filter'),
-                        label: Text(
-                          mine ? t.shoppingFilterMine : t.shoppingFilterNeeded,
-                        ),
-                        deleteButtonTooltipMessage: t.filterClear,
-                        onDeleted: _clearFilter,
-                      ),
-                      TextButton(
-                        key: const Key('shopping-clear-filter'),
-                        onPressed: _clearFilter,
-                        child: Text(t.filterClear),
-                      ),
-                    ],
-                  ),
+                LuminaActiveFilter(
+                  key: const Key('shopping-active-filter'),
+                  label: mine ? t.shoppingFilterMine : t.shoppingFilterNeeded,
+                  clearKey: const Key('shopping-clear-filter'),
+                  onClear: _clearFilter,
                 ),
               if (filterActive && needed.isEmpty)
                 Padding(
@@ -398,42 +373,6 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final subtitle = subParts.isEmpty ? null : Text(subParts.join(' · '));
     final busy = _busy.contains(item.id);
 
-    Widget? menu = !canManage
-        ? null
-        : PopupMenuButton<String>(
-            key: Key('shopping-menu-${item.id}'),
-            enabled: !busy,
-            onSelected: (action) {
-              switch (action) {
-                case 'qty':
-                  _editQuantity(item);
-                case 'cancel':
-                  _cancelItem(item);
-                case 'delete':
-                  _deleteItem(item);
-              }
-            },
-            itemBuilder: (_) => [
-              if (kind == _TileKind.needed) ...[
-                PopupMenuItem(
-                  key: Key('shopping-edit-qty-${item.id}'),
-                  value: 'qty',
-                  child: Text(t.shoppingEditQuantity),
-                ),
-                PopupMenuItem(
-                  key: Key('shopping-cancel-${item.id}'),
-                  value: 'cancel',
-                  child: Text(t.shoppingCancelItem),
-                ),
-              ],
-              PopupMenuItem(
-                key: Key('shopping-delete-${item.id}'),
-                value: 'delete',
-                child: Text(t.shoppingDeleteItem),
-              ),
-            ],
-          );
-
     Future<void> createExpenseFromItem() async {
       final created = await showCreateExpenseDialog(
         context,
@@ -448,13 +387,56 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
       }
     }
 
+    // Num telemóvel dois botões ao lado do nome deixavam-no em três letras:
+    // com menu, a despesa passa lá para dentro.
+    final canCreateExpense = kind == _TileKind.bought;
+    final expenseInMenu =
+        canCreateExpense && canManage && MediaQuery.sizeOf(context).width < 600;
+
+    final menu = !canManage
+        ? null
+        : LuminaItemMenu(
+            key: Key('shopping-menu-${item.id}'),
+            itemName: item.name,
+            enabled: !busy,
+            actions: [
+              if (expenseInMenu)
+                LuminaMenuAction(
+                  key: Key('shopping-create-expense-${item.id}'),
+                  icon: Icons.euro,
+                  label: t.expenseCreateFromItem,
+                  onSelected: createExpenseFromItem,
+                ),
+              if (kind == _TileKind.needed) ...[
+                LuminaMenuAction(
+                  key: Key('shopping-edit-qty-${item.id}'),
+                  icon: Icons.edit_outlined,
+                  label: t.shoppingEditQuantity,
+                  onSelected: () => _editQuantity(item),
+                ),
+                LuminaMenuAction(
+                  key: Key('shopping-cancel-${item.id}'),
+                  icon: Icons.block,
+                  label: t.shoppingCancelItem,
+                  onSelected: () => _cancelItem(item),
+                ),
+              ],
+              LuminaMenuAction(
+                key: Key('shopping-delete-${item.id}'),
+                icon: Icons.delete_outline,
+                label: t.shoppingDeleteItem,
+                destructive: true,
+                onSelected: () => _deleteItem(item),
+              ),
+            ],
+          );
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasTrailingActions = kind == _TileKind.bought || menu != null;
-    final trailingActions = hasTrailingActions
+    final trailingActions = canCreateExpense || menu != null
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (kind == _TileKind.bought)
+              if (canCreateExpense && !expenseInMenu)
                 IconButton(
                   key: Key('shopping-create-expense-${item.id}'),
                   tooltip: t.expenseCreateFromItem,
@@ -476,6 +458,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         padding: EdgeInsets.zero,
         child: ListTile(
           key: Key('shopping-tile-${item.id}'),
+          contentPadding: luminaTilePadding(hasMenu: menu != null),
           title: Text(item.name),
           subtitle: buildSubtitleWithBadge(
             LuminaStatusBadge(
@@ -496,8 +479,10 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           : null,
       child: ListTile(
         key: Key('shopping-tile-${item.id}'),
+        contentPadding: luminaTilePadding(hasMenu: menu != null),
         leading: Checkbox(
           key: Key('shopping-check-${item.id}'),
+          semanticLabel: t.shoppingCheckLabel(item.name),
           value: isBought,
           onChanged: isBought || busy ? null : (_) => _buy(item),
         ),
@@ -527,32 +512,6 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
 enum _TileKind { needed, bought, cancelled }
 
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.text,
-    required this.action,
-    required this.onAction,
-  });
-  final String text;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onAction, child: Text(action)),
-        ],
-      ),
-    ),
-  );
-}
-
 class _CreateItemDialog extends ConsumerStatefulWidget {
   const _CreateItemDialog({required this.spaceId});
   final String spaceId;
@@ -574,8 +533,9 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -584,7 +544,7 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
       await ref
           .read(shoppingRepositoryProvider)
           .create(spaceId: widget.spaceId, name: _name.text);
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -598,48 +558,24 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return PopScope(
-      canPop: !_busy,
-      child: AlertDialog(
-        title: Text(t.shoppingCreateTitle),
-        content: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                key: const Key('shopping-name'),
-                controller: _name,
-                autofocus: true,
-                decoration: InputDecoration(labelText: t.shoppingName),
-                validator: (v) =>
-                    isShoppingNameValid(v ?? '') ? null : t.shoppingNameInvalid,
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+    return LuminaFormDialog(
+      title: t.shoppingCreateTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      submitKey: const Key('shopping-create-submit'),
+      submitLabel: t.create,
+      onSubmit: _submit,
+      children: [
+        TextFormField(
+          key: const Key('shopping-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: t.shoppingName),
+          validator: (v) =>
+              isShoppingNameValid(v ?? '') ? null : t.shoppingNameInvalid,
         ),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('shopping-create-submit'),
-            onPressed: _busy ? null : _submit,
-            child: Text(t.create),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -673,37 +609,35 @@ class _EditQuantityDialogState extends State<_EditQuantityDialog> {
     super.dispose();
   }
 
+  void _save() {
+    final parsed = parseShoppingQuantity(_ctrl.text);
+    if (parsed == null) {
+      setState(
+        () => _err = AppLocalizations.of(context).shoppingQuantityInvalid,
+      );
+      return;
+    }
+    closeDialog(context, parsed);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(t.shoppingEditQuantity),
-      content: TextField(
-        key: const Key('shopping-qty-input'),
-        controller: _ctrl,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: t.shoppingQuantityLabel,
-          errorText: _err,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.cancel),
-        ),
-        FilledButton(
-          key: const Key('shopping-qty-save'),
-          onPressed: () {
-            final parsed = parseShoppingQuantity(_ctrl.text);
-            if (parsed == null) {
-              setState(() => _err = t.shoppingQuantityInvalid);
-              return;
-            }
-            Navigator.of(context).pop(parsed);
-          },
-          child: Text(t.shoppingSave),
+    return LuminaFormDialog(
+      title: t.shoppingEditQuantity,
+      submitKey: const Key('shopping-qty-save'),
+      submitLabel: t.shoppingSave,
+      onSubmit: _save,
+      children: [
+        TextField(
+          key: const Key('shopping-qty-input'),
+          controller: _ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: t.shoppingQuantityLabel,
+            errorText: _err,
+          ),
         ),
       ],
     );

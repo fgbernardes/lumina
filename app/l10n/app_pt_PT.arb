@@ -111,6 +111,14 @@
   "roleAdmin": "Admin",
   "roleMember": "Membro",
   "spaceSelected": "Espaço atual",
+  "spaceSwitch": "Espaço atual: {name}. Trocar de espaço.",
+  "@spaceSwitch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dashTabMine": "O meu dia",
   "dashTabSpace": "O nosso espaço",
   "dashNoSpace": "Ainda não escolheste um espaço.",
@@ -213,6 +221,15 @@
     }
   },
   "tasksPendingVerify": "Por confirmar",
+  "tasksDetailTitle": "Tarefa",
+  "tasksCheckLabel": "Feita: {title}",
+  "@tasksCheckLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "tasksVerified": "Confirmada",
   "tasksVerify": "Confirmar",
   "tasksVerifyHint": "Os pontos só entram quando outra pessoa, ou um admin, confirma. Não confirmas a tua.",
@@ -240,6 +257,14 @@
     }
   },
   "shoppingFromTaskUnknown": "De uma tarefa",
+  "shoppingCheckLabel": "Comprado: {name}",
+  "@shoppingCheckLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "tasksSupplies": "Materiais",
   "tasksNoSupplies": "Ainda não há materiais nesta tarefa.",
   "tasksSupplyAdd": "Novo material",
@@ -257,7 +282,7 @@
   "expensesTitle": "Título",
   "expensesTitleInvalid": "O título tem de ter entre 1 e 120 caracteres.",
   "expensesAmount": "Valor em euros",
-  "expensesAmountInvalid": "O valor tem de ser maior que zero, em euros (ex. 12,50).",
+  "expensesAmountInvalid": "Escreve um valor em euros maior que zero (ex. 12,50) e até 1\u00A0000\u00A0000,00\u00A0€.",
   "expensesSpentAt": "Data",
   "expensesPaidBy": "Quem pagou",
   "expensesPaidByLabel": "Pago por {name}",
@@ -271,12 +296,26 @@
   "expensesSplit": "Rateio",
   "expensesSplitEqual": "Igual",
   "expensesSplitShares": "Pesos",
-  "expensesSplitExact": "Valores exactos",
+  "expensesSplitExact": "Valores exatos",
   "expensesParticipants": "Participantes",
   "expensesParticipantsInvalid": "Escolhe pelo menos um participante.",
-  "expensesWeight": "Peso",
+  "expensesWeightOf": "Peso de {name}",
+  "@expensesWeightOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "expensesWeightInvalid": "O peso tem de ser maior que zero.",
-  "expensesShareAmount": "Parte em euros",
+  "expensesShareAmountOf": "Parte de {name}, em euros",
+  "@expensesShareAmountOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "expensesExactSumInvalid": "As partes têm de somar o total.",
   "expensesCreateError": "Não deu para criar a despesa.",
   "expensesMembersError": "Não deu para carregar os membros.",
@@ -357,13 +396,15 @@
   "pointsTotal": "Total",
   "pointsEmpty": "Ainda não tens movimentos de pontos neste espaço.",
   "pointsLoadError": "Não deu para carregar os teus pontos.",
+  "pointsTotalUnavailable": "Indisponível",
   "pointsReasonTaskDone": "Tarefa feita",
   "pointsReasonOnTimeBonus": "Bónus a tempo",
   "pointsReasonTaskReopened": "Estorno",
   "pointsReasonManualAdjust": "Ajuste",
   "membersAdjustPoints": "Ajustar pontos",
   "membersAdjustPointsTitle": "Ajustar pontos",
-  "membersAdjustPointsField": "Pontos (positivo ou negativo)",
+  "membersAdjustPointsField": "Pontos",
+  "membersAdjustPointsHelp": "Para tirar pontos, escreve um número negativo (ex. -5).",
   "membersAdjustPointsInvalid": "Indica um número inteiro entre -10000 e 10000, diferente de zero.",
   "membersAdjustNoteField": "Nota",
   "membersAdjustNoteRequired": "Escreve uma nota para explicar o ajuste.",
@@ -388,7 +429,6 @@
   "membersLeaveOwnerPick": "A quem queres passar a posse?",
   "membersLeaveError": "Não deu para sair do espaço. Tenta outra vez.",
   "roleOwner": "Dono",
-  "membersActions": "Ações do membro",
   "membersPromote": "Promover a administrador",
   "membersPromoteTitle": "Promover a administrador?",
   "membersPromoteBody": "{name} vai poder gerir membros, convites e regras deste espaço.",
@@ -444,7 +484,6 @@
   "membersInviteRevoked": "Convite revogado.",
   "membersInviteRevokeError": "Não deu para revogar o convite. Tenta outra vez.",
   "inviteGoSpaces": "Ir para Espaços",
-  "spaceManageActions": "Gerir espaço",
   "spaceRename": "Renomear espaço",
   "spaceRenameTitle": "Renomear espaço",
   "spaceNameLength": "O nome tem de ter entre 1 e 80 caracteres.",
@@ -502,10 +541,25 @@
   "shoppingFilterEmpty": "Sem itens por comprar neste filtro.",
   "lumaRuleDelete": "Apagar regra",
   "lumaRuleDeleteTitle": "Apagar regra?",
-  "lumaRuleDeleteBody": "As tarefas já criadas ficam na lista. Esta regra deixa de entrar nas próximas propostas.",
+  "lumaRuleDeleteBody": "«{title}» deixa de entrar nas próximas propostas. As tarefas já criadas ficam na lista.",
+  "@lumaRuleDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "lumaRuleDeleted": "Regra apagada.",
   "lumaRuleDeleteError": "Não deu para apagar a regra. Tenta outra vez.",
   "lumaPreviewTitle": "Próxima proposta (7 dias)",
+  "lumaPreviewCount": "{count, plural, =0{Sem tarefas previstas} =1{1 tarefa prevista} other{{count} tarefas previstas}}",
+  "@lumaPreviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lumaPreviewEmpty": "Nenhuma tarefa prevista nos próximos 7 dias.",
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
@@ -534,7 +588,7 @@
   "floorplanZoneSave": "Guardar",
   "floorplanZoneDelete": "Apagar zona",
   "floorplanZoneDeleteConfirmTitle": "Apagar esta zona?",
-  "floorplanZoneDeleteConfirmBody": "As tarefas ligadas a esta zona ficam sem zona e as regras da Luma associadas são removidas. Esta ação não pode ser anulada.",
+  "floorplanZoneDeleteConfirmBody": "As tarefas e as regras da Luma ligadas a esta zona ficam sem zona. Esta ação não pode ser anulada.",
   "floorplanZoneDeleteConfirmAction": "Apagar zona",
   "floorplanZoneNameInvalid": "O nome tem de ter entre 1 e 60 caracteres.",
   "floorplanZoneBounds": "A zona não cabe na grelha.",
@@ -610,9 +664,10 @@
   },
   "lumaApprove": "Aprovar",
   "lumaReject": "Rejeitar",
-  "lumaCancel": "Cancelar",
-  "lumaApproveConfirm": "Aprovar esta proposta cria as tarefas no espaço. Queres continuar?",
-  "lumaRejectConfirm": "Rejeitar esta proposta. Queres continuar?",
+  "lumaApproveTitle": "Aprovar proposta?",
+  "lumaApproveConfirm": "As tarefas da proposta são criadas no espaço, com responsável e prazo.",
+  "lumaRejectTitle": "Rejeitar proposta?",
+  "lumaRejectConfirm": "Nenhuma tarefa é criada. Podes pedir outra proposta a seguir.",
   "lumaApproveError": "Não deu para aprovar a proposta.",
   "lumaRejectError": "Não deu para rejeitar a proposta.",
   "lumaApproved": "{count, plural, =0{A proposta foi aprovada, sem tarefas novas.} =1{A proposta foi aprovada. Foi criada 1 tarefa.} other{A proposta foi aprovada. Foram criadas {count} tarefas.}}",
@@ -639,7 +694,8 @@
   "lumaWeekday5": "Sexta",
   "lumaWeekday6": "Sábado",
   "lumaWeekday7": "Domingo",
-  "lumaRulesEmpty": "Ainda não há regras. Como funciona em 3 passos: 1. Cria uma regra. 2. Pede uma proposta à Luma. 3. Aprova para gerar as tarefas.",
+  "lumaRulesEmpty": "Ainda não há regras.",
+  "lumaRulesEmptySteps": "Como funciona em 3 passos: 1. Cria uma regra. 2. Pede uma proposta à Luma. 3. Aprova para gerar as tarefas.",
   "lumaRulesLoadError": "Não deu para carregar as regras.",
   "lumaAddRule": "Nova regra",
   "lumaEditRule": "Editar regra",
@@ -668,13 +724,22 @@
   "privacyPolicy": "Política de privacidade",
   "privacyPolicyError": "Não deu para abrir a política. Está em {url}.",
   "@privacyPolicyError": {"placeholders": {"url": {"type": "String"}}},
-  "privacyExport": "Já podes exportar os teus dados em JSON abaixo. O ecrã para apagar a conta diretamente na app ainda não está disponível nesta versão.",
+  "privacyExport": "Já podes exportar os teus dados em JSON abaixo. Para apagar a conta, abre «A minha conta» e toca em «Eliminar conta».",
   "privacyExportAction": "Exportar os meus dados",
   "privacyExportCopy": "Copiar JSON",
   "privacyExportCopied": "JSON copiado para a área de transferência.",
   "privacyExportError": "Não deu para exportar os teus dados.",
   "privacyExportReady": "Os teus dados foram preparados em JSON.",
   "actionRefresh": "Atualizar",
+  "moreOptions": "Mais opções",
+  "itemOptions": "Opções de {name}",
+  "@itemOptions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "errorUnexpectedTitle": "Algo correu mal",
   "errorUnexpectedBody": "Ocorreu um erro inesperado. Tenta outra vez.",
   "errorGeneric": "Não foi possível concluir a ação. Tenta outra vez.",
@@ -722,18 +787,42 @@
   "shoppingCancelError": "Não deu para cancelar o artigo.",
   "shoppingDeleteItem": "Apagar artigo",
   "shoppingDeleteConfirmTitle": "Apagar artigo",
-  "shoppingDeleteConfirmBody": "Este artigo vai ser apagado da lista de compras.",
+  "shoppingDeleteConfirmBody": "«{name}» vai ser apagado da lista de compras.",
+  "@shoppingDeleteConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shoppingDeleteConfirm": "Apagar",
   "shoppingDeleteError": "Não deu para apagar o artigo.",
   "shoppingSave": "Guardar",
   "expensesDelete": "Apagar despesa",
   "expensesDeleteConfirmTitle": "Apagar despesa",
-  "expensesDeleteConfirmBody": "Esta despesa vai ser apagada e o saldo do espaço será recalculado.",
+  "expensesDeleteConfirmBody": "«{title}», no valor de {amount}, vai ser apagada e o saldo do espaço será recalculado. Esta ação não pode ser anulada.",
+  "@expensesDeleteConfirmBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "expensesDeleteConfirm": "Apagar",
   "expensesDeleteError": "Não deu para apagar a despesa.",
   "settlementsDelete": "Apagar acerto",
   "settlementsDeleteConfirmTitle": "Apagar acerto",
-  "settlementsDeleteConfirmBody": "Este acerto vai ser apagado e o saldo do espaço será recalculado.",
+  "settlementsDeleteConfirmBody": "{settlement}. Este acerto vai ser apagado e o saldo do espaço será recalculado. Esta ação não pode ser anulada.",
+  "@settlementsDeleteConfirmBody": {
+    "placeholders": {
+      "settlement": {
+        "type": "String"
+      }
+    }
+  },
   "settlementsDeleteConfirm": "Apagar",
   "settlementsDeleteError": "Não deu para apagar o acerto.",
   "navHome": "Início",

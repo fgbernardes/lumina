@@ -102,6 +102,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 PopupMenuButton<String>(
                   key: const Key('dash-more-menu'),
+                  tooltip: t.moreOptions,
                   position: PopupMenuPosition.under,
                   offset: const Offset(0, 6),
                   icon: const Icon(Icons.more_vert),
@@ -136,24 +137,7 @@ class DashboardScreen extends ConsumerWidget {
                   ],
                 ),
               ],
-        bottom: TabBar(
-          tabs: [
-            Tab(
-              child: Text(
-                t.dashTabMine,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Tab(
-              child: Text(
-                t.dashTabSpace,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
+        bottom: LuminaTabBar(labels: [t.dashTabMine, t.dashTabSpace]),
         body: TabBarView(
           children: [
             MyDashboardView(spaceId: spaceId),
@@ -264,104 +248,85 @@ class MyDashboardView extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
-            key: const Key('dash-my-grid-row-1'),
-            crossAxisAlignment: CrossAxisAlignment.start,
+          _CardRow(
+            rowKey: const Key('dash-my-grid-row-1'),
             children: [
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-open'),
-                  icon: Icons.task_alt,
-                  label: t.dashOpen,
-                  value: '${d.openTasks}',
-                  tone: LuminaBadgeTone.info,
-                  onTap: () =>
-                      router?.push('${AppRoutes.tasks}?filter=open&mine=1'),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-open'),
+                icon: Icons.task_alt,
+                label: t.dashOpen,
+                value: '${d.openTasks}',
+                tone: LuminaBadgeTone.info,
+                onTap: () =>
+                    router?.push('${AppRoutes.tasks}?filter=open&mine=1'),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-due-soon'),
-                  icon: Icons.schedule,
-                  label: t.dashDueSoon.replaceAll('48 h', '48\u00A0h'),
-                  value: '${d.dueSoon}',
-                  tone: d.dueSoon > 0
-                      ? LuminaBadgeTone.warning
-                      : LuminaBadgeTone.neutral,
-                  onTap: () =>
-                      router?.push('${AppRoutes.tasks}?filter=due_soon&mine=1'),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-due-soon'),
+                icon: Icons.schedule,
+                label: t.dashDueSoon.replaceAll('48 h', '48\u00A0h'),
+                value: '${d.dueSoon}',
+                tone: d.dueSoon > 0
+                    ? LuminaBadgeTone.warning
+                    : LuminaBadgeTone.neutral,
+                onTap: () =>
+                    router?.push('${AppRoutes.tasks}?filter=due_soon&mine=1'),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            key: const Key('dash-my-grid-row-2'),
-            crossAxisAlignment: CrossAxisAlignment.start,
+          _CardRow(
+            rowKey: const Key('dash-my-grid-row-2'),
             children: [
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-overdue'),
-                  icon: Icons.warning_amber_rounded,
-                  label: t.dashOverdue,
-                  value: '${d.overdue}',
-                  tone: d.overdue > 0
-                      ? LuminaBadgeTone.error
-                      : LuminaBadgeTone.success,
-                  onTap: () =>
-                      router?.push('${AppRoutes.tasks}?filter=overdue&mine=1'),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-overdue'),
+                icon: Icons.warning_amber_rounded,
+                label: t.dashOverdue,
+                value: '${d.overdue}',
+                tone: d.overdue > 0
+                    ? LuminaBadgeTone.error
+                    : LuminaBadgeTone.success,
+                onTap: () =>
+                    router?.push('${AppRoutes.tasks}?filter=overdue&mine=1'),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-shopping'),
-                  icon: Icons.shopping_cart_outlined,
-                  label: t.dashMyShopping,
-                  value: '${d.myShoppingNeeded}',
-                  tone: d.myShoppingNeeded > 0
-                      ? LuminaBadgeTone.info
-                      : LuminaBadgeTone.neutral,
-                  onTap: () => router?.push(
-                    '${AppRoutes.shopping}?filter=needed&mine=1',
-                  ),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-shopping'),
+                icon: Icons.shopping_cart_outlined,
+                label: t.dashMyShopping,
+                value: '${d.myShoppingNeeded}',
+                tone: d.myShoppingNeeded > 0
+                    ? LuminaBadgeTone.info
+                    : LuminaBadgeTone.neutral,
+                onTap: () =>
+                    router?.push('${AppRoutes.shopping}?filter=needed&mine=1'),
               ),
             ],
           ),
         ];
         final right = <Widget>[
           const SizedBox(height: 10),
-          Row(
-            key: const Key('dash-my-grid-row-3'),
-            crossAxisAlignment: CrossAxisAlignment.start,
+          _CardRow(
+            rowKey: const Key('dash-my-grid-row-3'),
             children: [
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-balance'),
-                  icon: Icons.euro,
-                  label: t.dashBalance,
-                  value: formatEuros(d.balanceCents),
-                  tone: d.balanceCents > 0
-                      ? LuminaBadgeTone.success
-                      : (d.balanceCents < 0
-                            ? LuminaBadgeTone.warning
-                            : LuminaBadgeTone.neutral),
-                  onTap: () => router?.push(AppRoutes.expenses),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-balance'),
+                icon: Icons.euro,
+                label: t.dashBalance,
+                value: formatEuros(d.balanceCents),
+                tone: d.balanceCents > 0
+                    ? LuminaBadgeTone.success
+                    : (d.balanceCents < 0
+                          ? LuminaBadgeTone.warning
+                          : LuminaBadgeTone.neutral),
+                onTap: () => router?.push(AppRoutes.expenses),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LuminaCompactStatCard(
-                  tileKey: const Key('my-points'),
-                  icon: Icons.star_rounded,
-                  label: t.dashPoints,
-                  value: '${d.points}',
-                  tone: LuminaBadgeTone.warning,
-                  rewardStyle: true,
-                  onTap: () => router?.push(AppRoutes.points),
-                ),
+              LuminaCompactStatCard(
+                tileKey: const Key('my-points'),
+                icon: Icons.star_rounded,
+                label: t.dashPoints,
+                value: '${d.points}',
+                tone: LuminaBadgeTone.warning,
+                rewardStyle: true,
+                onTap: () => router?.push(AppRoutes.points),
               ),
             ],
           ),
@@ -454,25 +419,28 @@ class SpaceDashboardPanel extends ConsumerWidget {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            zoneLabel(t, z.name),
-                            style: Theme.of(context).textTheme.titleMedium,
+                          child: LuminaSplitRow(
+                            start: Text(
+                              zoneLabel(t, z.name),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            end: z.todo + z.inProgress > 0
+                                ? LuminaStatusBadge(
+                                    label: t.dashTodoBadge(
+                                      z.todo + z.inProgress,
+                                    ),
+                                    icon: Icons.pending_actions,
+                                    tone: LuminaBadgeTone.warning,
+                                    compact: true,
+                                  )
+                                : LuminaStatusBadge(
+                                    label: t.floorplanZoneOk,
+                                    icon: Icons.check_circle_outline,
+                                    tone: LuminaBadgeTone.success,
+                                    compact: true,
+                                  ),
                           ),
                         ),
-                        if (z.todo + z.inProgress > 0)
-                          LuminaStatusBadge(
-                            label: t.dashTodoBadge(z.todo + z.inProgress),
-                            icon: Icons.pending_actions,
-                            tone: LuminaBadgeTone.warning,
-                            compact: true,
-                          )
-                        else
-                          LuminaStatusBadge(
-                            label: t.floorplanZoneOk,
-                            icon: Icons.check_circle_outline,
-                            tone: LuminaBadgeTone.success,
-                            compact: true,
-                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -531,10 +499,12 @@ class SpaceDashboardPanel extends ConsumerWidget {
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
-                      title: Text(who(r)),
-                      trailing: LuminaPointsBadge(
-                        label: '${r.value}',
-                        compact: true,
+                      title: LuminaSplitRow(
+                        start: Text(who(r)),
+                        end: LuminaPointsBadge(
+                          label: '${r.value}',
+                          compact: true,
+                        ),
                       ),
                     ),
                 ],
@@ -555,19 +525,21 @@ class SpaceDashboardPanel extends ConsumerWidget {
                     for (final b in d.balances!)
                       ListTile(
                         key: Key('balance-${b.userId}'),
-                        title: Text(who(b)),
-                        trailing: LuminaStatusBadge(
-                          label: formatEuros(b.value),
-                          icon: b.value > 0
-                              ? Icons.arrow_downward_rounded
-                              : (b.value < 0
-                                    ? Icons.arrow_upward_rounded
-                                    : Icons.check_circle_outline),
-                          tone: b.value > 0
-                              ? LuminaBadgeTone.success
-                              : (b.value < 0
-                                    ? LuminaBadgeTone.warning
-                                    : LuminaBadgeTone.neutral),
+                        title: LuminaSplitRow(
+                          start: Text(who(b)),
+                          end: LuminaStatusBadge(
+                            label: formatEuros(b.value),
+                            icon: b.value > 0
+                                ? Icons.arrow_downward_rounded
+                                : (b.value < 0
+                                      ? Icons.arrow_upward_rounded
+                                      : Icons.check_circle_outline),
+                            tone: b.value > 0
+                                ? LuminaBadgeTone.success
+                                : (b.value < 0
+                                      ? LuminaBadgeTone.warning
+                                      : LuminaBadgeTone.neutral),
+                          ),
                         ),
                       ),
                   ],
@@ -584,6 +556,43 @@ class SpaceDashboardPanel extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Dois cartões lado a lado, sempre com a mesma altura. Com a letra grande num
+/// ecrã estreito ficam um por cima do outro, para as palavras não se partirem.
+class _CardRow extends StatelessWidget {
+  const _CardRow({required this.rowKey, required this.children});
+
+  final Key rowKey;
+  final List<Widget> children;
+
+  /// Largura mínima de cada cartão: oito vezes a letra dos nomes.
+  static const double _minCardWidthInLetters = 8;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final letter = MediaQuery.textScalerOf(context)
+          .scale(Theme.of(context).textTheme.bodySmall?.fontSize ?? 14);
+      final needed = letter * _minCardWidthInLetters;
+      if (box.maxWidth < needed * children.length) {
+        return Column(
+          key: rowKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: children,
+        );
+      }
+      return IntrinsicHeight(
+        child: Row(
+          key: rowKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [for (final child in children) Expanded(child: child)],
+        ),
+      );
+    },
+  );
 }
 
 /// Carregamento com esqueleto, erro com "Tentar outra vez" e layout responsivo
@@ -617,24 +626,17 @@ class _AsyncList<T> extends StatelessWidget {
     final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     return value.when(
       loading: () => const LuminaSkeletonList(),
-      error: (_, _) => Padding(
-        padding: const EdgeInsets.all(LuminaSpacing.lg),
-        child: LuminaEmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: t.dashLoadError,
-          actionLabel: t.retry,
-          onAction: onRetry,
-        ),
-      ),
+      error: (_, _) =>
+          LuminaLoadError(message: t.dashLoadError, onRetry: onRetry),
       data: (d) => RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             LuminaSpacing.md,
             LuminaSpacing.md,
             LuminaSpacing.md,
-            48,
+            48 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             if (isDesktop && twoColumnBuilder != null)
@@ -644,20 +646,20 @@ class _AsyncList<T> extends StatelessWidget {
                   return Row(
                     key: const Key('dash-two-columns'),
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    // Com o teclado percorre-se uma coluna de cada vez, em
+                    // vez de saltar entre as duas linha a linha.
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: left,
+                      for (final (index, column) in [left, right].indexed) ...[
+                        if (index > 0) const SizedBox(width: LuminaSpacing.md),
+                        Expanded(
+                          child: FocusTraversalGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: column,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: LuminaSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: right,
-                        ),
-                      ),
+                      ],
                     ],
                   );
                 },

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 
 /// Primeiro ecrã com sessão: repõe o espaço gravado (se ainda fores membro)
@@ -34,6 +35,5 @@ class _StartupScreenState extends ConsumerState<StartupScreen> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+  Widget build(BuildContext context) => const Scaffold(body: LuminaLoading());
 }

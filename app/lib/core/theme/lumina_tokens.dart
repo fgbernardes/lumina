@@ -59,6 +59,18 @@ class LuminaTokens {
   static const Color divisaoBanho = Color(0xFFBEECE6);
   static const Color divisaoSala = Color(0xFFFFE3B5);
   static const Color divisaoCozinha = Color(0xFFC7F8F1);
+  static const Color divisaoVaranda = Color(0xFFFFEBD0);
+  static const Color divisaoGaragem = Color(0xFFE6ECEA);
+  static const Color divisaoArrumos = Color(0xFFEFECE2);
+  static const Color divisaoEscritorio = Color(0xFFEDE7FA);
+  static const Color divisaoExterior = Color(0xFFD9F3EC);
+  static const Color sombraPlanta = Color(0x1C263D42);
+
+  // Realces que só enfeitam: o texto e o contraste não dependem deles
+  static const Color ambarBrilho = Color(0xFFFFCA8A);
+  static const Color ambarMargem = Color(0xFFFFD8A8);
+  static const Color ambarSombra = Color(0x26FFB86B);
+  static const Color mentaMargem = Color(0xFFB7EDE2);
 
   // Tema escuro (base Azul petroleo #263D42, texto Marfim #F7F5EF, destaque Verde Lumina #00BFA6)
   static const Color escuroFundo = azulPetroleo;
@@ -90,11 +102,28 @@ class LuminaTokens {
   static const Color escuroInfoFundo = lavanda;
   static const Color escuroInfoTexto = azulPetroleo;
 
+  static const Color escuroDivisaoQuarto = Color(0xFF2D2B42);
+  static const Color escuroDivisaoBanho = Color(0xFF1D3A3E);
+  static const Color escuroDivisaoSala = Color(0xFF33392E);
+  static const Color escuroDivisaoCozinha = Color(0xFF1F3C3B);
+  static const Color escuroDivisaoLavandaria = Color(0xFF203B38);
+  static const Color escuroDivisaoVaranda = Color(0xFF34382C);
+  static const Color escuroDivisaoCorredor = Color(0xFF2D393B);
+  static const Color escuroDivisaoGaragem = Color(0xFF23353A);
+  static const Color escuroDivisaoArrumos = Color(0xFF2C3738);
+  static const Color escuroDivisaoEscritorio = Color(0xFF2B2D40);
+  static const Color escuroDivisaoExterior = Color(0xFF1F3A34);
+  static const Color escuroDivisaoOutra = Color(0xFF253A3F);
+
   // Acessibilidade e layout
   static const double touchMin = 48;
   static const double focusWidth = 3;
   static const double railBreakpoint = 1024;
   static const double railWidth = 224;
+
+  /// Largura máxima do conteúdo em computador: numa linha mais comprida, o
+  /// botão da direita fica longe demais do texto a que pertence.
+  static const double contentMaxWidth = 880;
 }
 
 class LuminaSpacing {

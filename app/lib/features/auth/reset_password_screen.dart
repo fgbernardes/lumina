@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
-import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/providers.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
 import 'auth_screen.dart';
 
 /// Ecrã de definição da nova palavra-passe depois do link de recuperação (R-26).
@@ -40,7 +40,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   Future<void> _submit() async {
     if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -115,8 +115,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         key: const Key('reset-new-password'),
                         controller: _password,
                         obscureText: _obscure,
+                        autofillHints: const [AutofillHints.newPassword],
                         decoration: InputDecoration(
-                          labelText: t.authNewPasswordField,
+                          label: LuminaFitText(
+                            t.authNewPasswordField,
+                            oneLine: true,
+                          ),
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                           suffixIcon: IconButton(
                             key: const Key('reset-toggle-password'),
@@ -144,8 +148,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         key: const Key('reset-confirm-password'),
                         controller: _confirm,
                         obscureText: _obscure,
+                        autofillHints: const [AutofillHints.newPassword],
                         decoration: InputDecoration(
-                          labelText: t.authNewPasswordConfirm,
+                          label: LuminaFitText(
+                            t.authNewPasswordConfirm,
+                            oneLine: true,
+                          ),
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                         ),
                         validator: (v) => v != _password.text
@@ -155,43 +163,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.brightness == Brightness.dark
-                                ? LuminaTokens.escuroErroFundo
-                                : LuminaTokens.erroFundo,
-                            borderRadius: BorderRadius.circular(
-                              LuminaRadius.sm,
-                            ),
-                          ),
-                          child: Text(
-                            _error!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.brightness == Brightness.dark
-                                  ? LuminaTokens.escuroErroTexto
-                                  : LuminaTokens.erroTexto,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                        AuthFeedbackBox(
+                          message: _error!,
+                          icon: Icons.error_outline,
+                          tone: LuminaBadgeTone.error,
                         ),
                       ],
                       const SizedBox(height: 20),
                       FilledButton(
                         key: const Key('reset-save'),
                         onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: theme.colorScheme.onPrimary,
-                                ),
-                              )
-                            : Text(t.authNewPasswordSave),
+                        child: LuminaBusyLabel(
+                          busy: _busy,
+                          child: Text(t.authNewPasswordSave),
+                        ),
                       ),
                     ],
                   ),
