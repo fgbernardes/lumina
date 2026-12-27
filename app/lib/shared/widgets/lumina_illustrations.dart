@@ -313,15 +313,20 @@ class LuminaZoneFurniture extends StatelessWidget {
     required this.kind,
     this.size = 44,
     this.showBackdrop = false,
+    this.isDark,
   });
 
   final ZoneKind kind;
   final double size;
   final bool showBackdrop;
 
+  /// Nulo segue o tema.
+  final bool? isDark;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark =
+        this.isDark ?? Theme.of(context).brightness == Brightness.dark;
     final painter = CustomPaint(
       size: Size.square(size),
       painter: LuminaZoneFurniturePainter(kind: kind, isDark: isDark),

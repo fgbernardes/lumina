@@ -915,5 +915,166 @@
   "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro.",
   "floorplanLegendSelected": "Selecionada",
   "membersInviteCardTitle": "Convite de membro",
-  "membersAdjustPointsShort": "Pontos"
+  "membersAdjustPointsShort": "Pontos",
+  "decorObjectCount": "{count, plural, one {1 objeto} other {{count} objetos}}",
+  "@decorObjectCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "decorLoadError": "Não foi possível carregar a decoração das divisões.",
+  "decorCustomize": "Personalizar divisão",
+  "decorEditing": "A personalizar: {zone}",
+  "@decorEditing": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "decorCount": "{count} de {max} objetos",
+  "@decorCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorUndo": "Desfazer",
+  "decorRedo": "Refazer",
+  "decorSave": "Guardar",
+  "decorSaving": "A guardar",
+  "decorSaved": "Divisão guardada.",
+  "decorSaveError": "Não foi possível guardar.",
+  "decorRetry": "Tentar novamente",
+  "decorPreview": "Prévia, ainda não guardado",
+  "decorConflict": "Outra pessoa alterou esta divisão. Recarrega para veres as alterações.",
+  "decorReload": "Recarregar",
+  "decorReloadTitle": "Recarregar e perder as tuas alterações?",
+  "decorUnsaved": "As alterações desta divisão ainda não foram guardadas.",
+  "decorKeepEditing": "Continuar a editar",
+  "decorLeaveTitle": "Sair sem guardar?",
+  "decorLeave": "Sair sem guardar",
+  "decorForbidden": "Já não tens permissão para personalizar este espaço.",
+  "decorAdminOnly": "Só os admins deste espaço podem personalizar as divisões.",
+  "decorZoneMissing": "Esta divisão já não existe.",
+  "decorBackToPlan": "Voltar à planta",
+  "decorTabObjects": "Objetos",
+  "decorTabFloor": "Chão",
+  "decorTabWalls": "Paredes",
+  "decorCategoryAll": "Tudo",
+  "decorCategoryName": "{category, select, living {Sala} kitchen {Cozinha} bedroom {Quarto} bathroom {Casa de banho} laundry {Lavandaria} office {Escritório} decor {Decoração e plantas} garage {Garagem e oficina} warehouse {Armazém} other {Tudo}}",
+  "@decorCategoryName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "decorSearch": "Procurar objetos",
+  "decorSearchClear": "Limpar pesquisa",
+  "decorSearchEverywhere": "Procurar em todas as categorias",
+  "decorSearchEmpty": "Não encontrámos objetos. Experimenta outro nome.",
+  "decorAdd": "Adicionar objeto",
+  "decorMove": "Mover",
+  "decorRotate": "Rodar",
+  "decorRemove": "Retirar",
+  "decorDone": "Concluir",
+  "decorMoveUp": "Mover para cima",
+  "decorMoveDown": "Mover para baixo",
+  "decorMoveLeft": "Mover para a esquerda",
+  "decorMoveRight": "Mover para a direita",
+  "decorRemoved": "Objeto retirado.",
+  "decorNoRotation": "Não há espaço para rodar aqui.",
+  "decorTooBigCard": "Não cabe nesta divisão",
+  "decorTooBig": "Este objeto não cabe nesta divisão.",
+  "decorOutside": "O objeto tem de ficar dentro da divisão.",
+  "decorOverlap": "Já há um objeto nesse lugar.",
+  "decorNoRoom": "Não há espaço livre nesta divisão para este objeto.",
+  "decorZoneFull": "Esta divisão já tem {max} objetos. Retira um para adicionares outro.",
+  "@decorZoneFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorSpaceFull": "Este espaço já tem {max} objetos. Retira um objeto para adicionares outro.",
+  "@decorSpaceFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorMisfits": "Há objetos que já não cabem nesta divisão. Move-os ou retira-os.",
+  "decorListTitle": "Objetos nesta divisão",
+  "decorListEmpty": "Ainda não há objetos nesta divisão. Escolhe um objeto do catálogo.",
+  "decorPosition": "coluna {column}, linha {row}",
+  "@decorPosition": {
+    "placeholders": {
+      "column": {
+        "type": "int"
+      },
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "decorRotated": "rodado {degrees} graus",
+  "@decorRotated": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "decorDoesNotFit": "não cabe aqui",
+  "decorItemSize": "{name}, {width} por {height} células",
+  "@decorItemSize": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "decorItemName": "{item, select, sofa_2 {Sofá} armchair {Poltrona} coffee_table {Mesa de centro} tv_stand {Móvel de televisão} bookshelf {Estante} rug_round {Tapete redondo} dining_table {Mesa de jantar} chair {Cadeira} stove {Fogão} counter {Bancada} sink_kitchen {Lava-louça} fridge {Frigorífico} dishwasher {Máquina de lavar loiça} bed_double {Cama de casal} bed_single {Cama de solteiro} nightstand {Mesa de cabeceira} wardrobe {Roupeiro} bathtub {Banheira} shower {Chuveiro} toilet {Sanita} basin {Lavatório} washer {Máquina de lavar roupa} laundry_basket {Cesto da roupa} desk {Secretária} office_chair {Cadeira de escritório} filing_cabinet {Arquivo} plant_pot {Planta} floor_lamp {Candeeiro de pé} planter {Floreira} coat_rack {Cabide de pé} car {Carro} workbench {Bancada de oficina} toolbox {Caixa de ferramentas} bicycle {Bicicleta} metal_shelf {Estante metálica} metal_cabinet {Armário metálico} pallet {Palete} hand_truck {Carro de carga} other {Objeto}}",
+  "@decorItemName": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "decorFloorDefault": "Chão atual",
+  "decorFloorName": "{floor, select, floor_wood_light {Madeira clara} floor_wood_honey {Madeira mel} floor_tile_mint {Azulejo menta} floor_tile_cream {Azulejo creme} floor_concrete {Betão} floor_stone {Pedra} floor_grass {Relva} floor_carpet_lavender {Alcatifa lavanda} other {Chão atual}}",
+  "@decorFloorName": {
+    "placeholders": {
+      "floor": {
+        "type": "String"
+      }
+    }
+  },
+  "decorWallDefault": "Cor atual",
+  "decorWallName": "{wall, select, wall_ink {Petróleo} wall_green_night {Verde noite} wall_teal_night {Turquesa noite} wall_slate {Ardósia} wall_lavender_night {Lavanda noite} wall_amber_night {Âmbar noite} other {Cor atual}}",
+  "@decorWallName": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "floorplanZoneDeleteDecoratedBody": "As tarefas e as regras da Luma ligadas a esta divisão ficam sem divisão. O chão, a cor e os objetos desta divisão também são apagados. Esta ação não pode ser anulada.",
+  "floorplanApplyDecoratedWarning": "A decoração das divisões atuais também é apagada."
 }
