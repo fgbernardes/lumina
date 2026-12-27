@@ -274,6 +274,34 @@ void main() {
     expect(below, 1);
   });
 
+  for (final theme in [LuminaTheme.light(), LuminaTheme.dark()]) {
+    testWidgets('um diálogo escurece o fundo (${theme.brightness.name})', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openDialog<void>(
+                context,
+                builder: (_) => const AlertDialog(title: Text('Aberto')),
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aberto'), findsOneWidget);
+      final barrier = tester.widget<AnimatedModalBarrier>(
+        find.byType(AnimatedModalBarrier).last,
+      );
+      expect(barrier.color.value!.a, greaterThanOrEqualTo(0.4));
+    });
+  }
+
   group('cores', () {
     for (final (name, theme) in [
       ('claro', LuminaTheme.light()),
