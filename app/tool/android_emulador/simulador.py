@@ -104,6 +104,11 @@ def instala(apk, *opcoes):
         " > /data/local/tmp/chrome-command-line"
     )
     shell("am set-debug-app --persistent com.android.chrome")
+    # E pergunta pelas notificações por cima da página, se não as tiver já.
+    shell(
+        "pm grant com.android.chrome android.permission.POST_NOTIFICATIONS",
+        check=False,
+    )
     adb("install", "-r", *opcoes, apk)
     adb("logcat", "-c")
 
