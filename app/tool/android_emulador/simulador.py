@@ -133,4 +133,5 @@ def corre(percurso):
         (CAPTURAS / "logcat.txt").write_bytes(
             adb("logcat", "-d", "-t", "2000", check=False)
         )
+        print(adb("logcat", "-b", "crash", "-d").decode(errors="replace"))
         raise
