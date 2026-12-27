@@ -106,7 +106,9 @@ class PointsScreen extends ConsumerWidget {
               builder: (context, constraints) => ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: luminaPagePadding(context, constraints.maxWidth),
-                itemCount: items.isEmpty ? 2 : items.length + 1,
+                itemCount: items.isEmpty
+                    ? 2
+                    : luminaRowCount(context, items.length) + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return Padding(
@@ -129,7 +131,11 @@ class PointsScreen extends ConsumerWidget {
                       ),
                     );
                   }
-                  return _PointsEventTile(event: items[index - 1]);
+                  return LuminaCardRow(
+                    row: index - 1,
+                    count: items.length,
+                    itemBuilder: (i) => _PointsEventTile(event: items[i]),
+                  );
                 },
               ),
             );

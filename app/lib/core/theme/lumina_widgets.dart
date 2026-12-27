@@ -1065,24 +1065,32 @@ class LuminaSkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: AppLocalizations.of(context).loadingLabel,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(LuminaSpacing.md),
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: itemCount,
-        separatorBuilder: (_, _) => const SizedBox(height: LuminaSpacing.sm),
-        itemBuilder: (_, index) => LuminaCard(
-          padding: const EdgeInsets.all(LuminaSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LuminaSkeleton(width: index == 0 ? 180 : 140, height: 16),
-              const SizedBox(height: 10),
-              const LuminaSkeleton(height: 12),
-              const SizedBox(height: 8),
-              const LuminaSkeleton(width: 210, height: 12),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Semantics(
+        label: AppLocalizations.of(context).loadingLabel,
+        child: ListView.separated(
+          padding: EdgeInsets.symmetric(
+            vertical: LuminaSpacing.md,
+            horizontal: math.max(
+              LuminaSpacing.md,
+              (constraints.maxWidth - LuminaTokens.contentMaxWidth) / 2,
+            ),
+          ),
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: itemCount,
+          separatorBuilder: (_, _) => const SizedBox(height: LuminaSpacing.sm),
+          itemBuilder: (_, index) => LuminaCard(
+            padding: const EdgeInsets.all(LuminaSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LuminaSkeleton(width: index == 0 ? 180 : 140, height: 16),
+                const SizedBox(height: 10),
+                const LuminaSkeleton(height: 12),
+                const SizedBox(height: 8),
+                const LuminaSkeleton(width: 210, height: 12),
+              ],
+            ),
           ),
         ),
       ),

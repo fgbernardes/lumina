@@ -12,6 +12,7 @@ import '../../shared/widgets/lumina_illustrations.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/dashboard.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
 
 /// Painel com dois separadores: o pessoal (`my_dashboard`, "O meu dia")
@@ -48,7 +49,8 @@ class DashboardScreen extends ConsumerWidget {
         ),
       );
     }
-    final isWide = MediaQuery.sizeOf(context).width >= 760;
+    final isWide =
+        MediaQuery.sizeOf(context).width >= LuminaTokens.compactBreakpoint;
     void refreshBoth() {
       ref.invalidate(myDashboardProvider(spaceId));
       ref.invalidate(spaceDashboardProvider(spaceId));
@@ -652,54 +654,24 @@ class _AsyncList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     return value.when(
       loading: () => const LuminaSkeletonList(),
       error: (_, _) =>
           LuminaLoadError(message: t.dashLoadError, onRetry: onRetry),
       data: (d) => RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(
+        child: LuminaPageList(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            LuminaSpacing.md,
-            LuminaSpacing.md,
-            LuminaSpacing.md,
-            48 + MediaQuery.paddingOf(context).bottom,
-          ),
+          bottom: 48,
           children: [
-            if (isDesktop && twoColumnBuilder != null)
+            if (twoColumnBuilder != null)
               Builder(
                 builder: (_) {
                   final (left, right) = twoColumnBuilder!(d);
-                  return Row(
-                    key: const Key('dash-two-columns'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    // Com o teclado percorre-se uma coluna de cada vez, em
-                    // vez de saltar entre as duas linha a linha.
-                    children: [
-                      for (final (index, column) in [left, right].indexed) ...[
-                        if (index > 0) const SizedBox(width: LuminaSpacing.md),
-                        Expanded(
-                          child: FocusTraversalGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: column,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                },
-              )
-            else if (twoColumnBuilder != null)
-              Builder(
-                builder: (_) {
-                  final (left, right) = twoColumnBuilder!(d);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [...left, ...right],
+                  return LuminaTwoColumns(
+                    rowKey: const Key('dash-two-columns'),
+                    left: left,
+                    right: right,
                   );
                 },
               )

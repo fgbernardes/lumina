@@ -270,46 +270,54 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               ? _selectedZoneId
               : (items.isNotEmpty ? items.first.id : null);
 
+          final rows = [
+            for (final z in items)
+              ListTile(
+                key: Key('floorplan-item-${z.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: LuminaZoneFurniture(
+                  kind: z.kind,
+                  size: 40,
+                  showBackdrop: true,
+                ),
+                title: Text(zoneLabel(t, z.name)),
+                subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  setState(() => _selectedZoneId = z.id);
+                  _openZone(context, ref, spaceId, fp, items, z);
+                },
+              ),
+          ];
           return LuminaPageList(
             key: listOnly ? const Key('floorplan-accessible-list') : null,
             physics: const AlwaysScrollableScrollPhysics(),
             top: LuminaSpacing.sm,
             children: [
-              if (!listOnly) ...[
-                _FloorplanGrid(
-                  plan: fp,
-                  zones: items,
-                  selectedZoneId: activeZoneId,
-                  openByZone: openByZone,
-                  statusFor: statusLabelFor,
-                  onZoneTap: (z) {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
-                ),
-                const SizedBox(height: 10),
-                _FloorplanLegend(
-                  selectedLabel: t.floorplanLegendSelected,
-                  okLabel: t.floorplanZoneOk,
-                ),
-                const SizedBox(height: 10),
-              ],
-              for (final z in items)
-                ListTile(
-                  key: Key('floorplan-item-${z.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: LuminaZoneFurniture(
-                    kind: z.kind,
-                    size: 40,
-                    showBackdrop: true,
-                  ),
-                  title: Text(zoneLabel(t, z.name)),
-                  subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
+              if (listOnly)
+                ...rows
+              else
+                LuminaTwoColumns(
+                  left: [
+                    _FloorplanGrid(
+                      plan: fp,
+                      zones: items,
+                      selectedZoneId: activeZoneId,
+                      openByZone: openByZone,
+                      statusFor: statusLabelFor,
+                      onZoneTap: (z) {
+                        setState(() => _selectedZoneId = z.id);
+                        _openZone(context, ref, spaceId, fp, items, z);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _FloorplanLegend(
+                      selectedLabel: t.floorplanLegendSelected,
+                      okLabel: t.floorplanZoneOk,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  right: rows,
                 ),
             ],
           );

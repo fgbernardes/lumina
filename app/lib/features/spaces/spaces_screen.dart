@@ -200,14 +200,20 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                       ),
                     ),
                     const SizedBox(height: LuminaSpacing.sm),
-                    for (final s in list)
-                      _SpaceTile(
-                        space: s,
-                        selected: s.id == current,
-                        onTap: () => _select(s.id),
-                        onRename: s.isOwner ? () => _rename(s) : null,
-                        onDelete: s.isOwner ? () => _delete(s, current) : null,
-                      ),
+                    LuminaCardGrid(
+                      children: [
+                        for (final s in list)
+                          _SpaceTile(
+                            space: s,
+                            selected: s.id == current,
+                            onTap: () => _select(s.id),
+                            onRename: s.isOwner ? () => _rename(s) : null,
+                            onDelete: s.isOwner
+                                ? () => _delete(s, current)
+                                : null,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

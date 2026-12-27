@@ -76,6 +76,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
             context,
             constraints.maxWidth,
             top: LuminaSpacing.lg,
+            maxWidth: LuminaTokens.readingMaxWidth,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

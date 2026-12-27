@@ -370,23 +370,27 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
                   SliverPadding(
                     padding: page.copyWith(top: 0, bottom: 0),
                     sliver: SliverList.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final e = items[index];
-                        return _ExpenseTile(
-                          expense: e,
-                          paidByName: names[e.paidBy] ?? t.dashUnknownMember,
-                          busy: _deleting.contains(e.id),
-                          onDelete:
-                              canDeleteExpense(
-                                expense: e,
-                                userId: myId,
-                                isAdmin: isAdmin,
-                              )
-                              ? () => _deleteExpense(e)
-                              : null,
-                        );
-                      },
+                      itemCount: luminaRowCount(context, items.length),
+                      itemBuilder: (context, row) => LuminaCardRow(
+                        row: row,
+                        count: items.length,
+                        itemBuilder: (index) {
+                          final e = items[index];
+                          return _ExpenseTile(
+                            expense: e,
+                            paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                            busy: _deleting.contains(e.id),
+                            onDelete:
+                                canDeleteExpense(
+                                  expense: e,
+                                  userId: myId,
+                                  isAdmin: isAdmin,
+                                )
+                                ? () => _deleteExpense(e)
+                                : null,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 SliverPadding(
@@ -981,15 +985,20 @@ class _SettlementsSection extends ConsumerWidget {
               key: const Key('expenses-settlements'),
               title: t.expensesSettlements,
             ),
-            for (final s in items)
-              _SettlementTile(
-                settlement: s,
-                label: label(s),
-                busy: deleting.contains(s.id),
-                onDelete: canDeleteSettlement(settlement: s, isAdmin: isAdmin)
-                    ? () => onDeleteSettlement(s, label(s))
-                    : null,
-              ),
+            LuminaCardGrid(
+              children: [
+                for (final s in items)
+                  _SettlementTile(
+                    settlement: s,
+                    label: label(s),
+                    busy: deleting.contains(s.id),
+                    onDelete:
+                        canDeleteSettlement(settlement: s, isAdmin: isAdmin)
+                        ? () => onDeleteSettlement(s, label(s))
+                        : null,
+                  ),
+              ],
+            ),
           ],
         );
       },

@@ -71,36 +71,42 @@ class TaskDetailScreen extends ConsumerWidget {
       body: LuminaPageList(
         top: LuminaSpacing.sm,
         children: [
-          LuminaCard(
-            padding: const EdgeInsets.all(LuminaSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _TaskHeader(task: shown),
-                const SizedBox(height: LuminaSpacing.xs),
-                if (canEdit) _OpenActions(task: shown),
-                if (shown.status == TaskStatus.done)
-                  _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
-                if (shown.status == TaskStatus.cancelled)
-                  _CancelledActions(
-                    task: shown,
-                    userId: myId,
-                    isAdmin: isAdmin,
-                  ),
-              ],
-            ),
-          ),
-          _TaskCard(
-            title: t.tasksDetailsTitle,
-            child: _TaskDetails(
-              task: shown,
-              canEdit: canEdit,
-              isAdmin: isAdmin,
-            ),
-          ),
-          _TaskCpeSection(task: shown),
-          LuminaCard(
-            child: _SupplyList(task: shown, canEdit: canEdit),
+          LuminaTwoColumns(
+            left: [
+              LuminaCard(
+                padding: const EdgeInsets.all(LuminaSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _TaskHeader(task: shown),
+                    const SizedBox(height: LuminaSpacing.xs),
+                    if (canEdit) _OpenActions(task: shown),
+                    if (shown.status == TaskStatus.done)
+                      _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
+                    if (shown.status == TaskStatus.cancelled)
+                      _CancelledActions(
+                        task: shown,
+                        userId: myId,
+                        isAdmin: isAdmin,
+                      ),
+                  ],
+                ),
+              ),
+              _TaskCard(
+                title: t.tasksDetailsTitle,
+                child: _TaskDetails(
+                  task: shown,
+                  canEdit: canEdit,
+                  isAdmin: isAdmin,
+                ),
+              ),
+            ],
+            right: [
+              _TaskCpeSection(task: shown),
+              LuminaCard(
+                child: _SupplyList(task: shown, canEdit: canEdit),
+              ),
+            ],
           ),
         ],
       ),

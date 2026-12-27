@@ -331,14 +331,20 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                   actionKey: const Key('luma-empty-add-rule'),
                   onAction: _firstRule,
                 ),
-              for (final proposal in proposals)
-                _ProposalCard(
-                  proposal: proposal,
-                  busy: _busy,
-                  nameOf: _nameOf,
-                  onApprove: () => _review(proposal: proposal, approve: true),
-                  onReject: () => _review(proposal: proposal, approve: false),
-                ),
+              LuminaCardGrid(
+                children: [
+                  for (final proposal in proposals)
+                    _ProposalCard(
+                      proposal: proposal,
+                      busy: _busy,
+                      nameOf: _nameOf,
+                      onApprove: () =>
+                          _review(proposal: proposal, approve: true),
+                      onReject: () =>
+                          _review(proposal: proposal, approve: false),
+                    ),
+                ],
+              ),
             ],
           ),
         ],
@@ -726,7 +732,9 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
                   ],
                 ),
               ),
-              for (final rule in rules) _ruleCard(t, rule, zones),
+              LuminaCardGrid(
+                children: [for (final rule in rules) _ruleCard(t, rule, zones)],
+              ),
             ],
           ),
         );

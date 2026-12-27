@@ -298,8 +298,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
+                    LuminaCardAction(
                       child: FilledButton.icon(
                         key: const Key('tasks-create'),
                         onPressed: widget.onCreate,
@@ -320,19 +319,31 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 key: const Key('tasks-section-todo'),
                 showAccent: true,
               ),
-              for (final task in todo) _tile(task, kind: _TileKind.open),
+              LuminaCardGrid(
+                children: [
+                  for (final task in todo) _tile(task, kind: _TileKind.open),
+                ],
+              ),
               LuminaSectionHeader(
                 title: t.tasksSectionDone,
                 key: const Key('tasks-section-done'),
               ),
-              for (final task in done) _tile(task, kind: _TileKind.done),
+              LuminaCardGrid(
+                children: [
+                  for (final task in done) _tile(task, kind: _TileKind.done),
+                ],
+              ),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.tasksSectionCancelled,
                   key: const Key('tasks-section-cancelled'),
                 ),
-                for (final task in cancelled)
-                  _tile(task, kind: _TileKind.cancelled),
+                LuminaCardGrid(
+                  children: [
+                    for (final task in cancelled)
+                      _tile(task, kind: _TileKind.cancelled),
+                  ],
+                ),
               ],
             ],
           ),

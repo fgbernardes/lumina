@@ -121,9 +121,14 @@ class LuminaTokens {
   static const double railBreakpoint = 1024;
   static const double railWidth = 224;
 
-  /// Largura máxima do conteúdo em computador: numa linha mais comprida, o
-  /// botão da direita fica longe demais do texto a que pertence.
-  static const double contentMaxWidth = 880;
+  /// Abaixo disto há barra de navegação em baixo; acima, menu lateral.
+  static const double compactBreakpoint = 760;
+
+  /// Largura máxima do conteúdo em computador, repartida por duas colunas.
+  static const double contentMaxWidth = 1120;
+
+  /// Largura máxima do texto corrido, para as linhas não ficarem compridas.
+  static const double readingMaxWidth = 720;
 }
 
 class LuminaSpacing {

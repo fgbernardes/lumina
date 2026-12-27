@@ -203,16 +203,20 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
                   title: t.membersEmpty,
                 )
               else
-                for (final m in items)
-                  _MemberTile(
-                    member: m,
-                    spaceId: spaceId,
-                    myId: myId,
-                    isAdmin: isAdmin,
-                    viewerIsOwner: items.any(
-                      (x) => x.userId == myId && x.isOwner,
-                    ),
-                  ),
+                LuminaCardGrid(
+                  children: [
+                    for (final m in items)
+                      _MemberTile(
+                        member: m,
+                        spaceId: spaceId,
+                        myId: myId,
+                        isAdmin: isAdmin,
+                        viewerIsOwner: items.any(
+                          (x) => x.userId == myId && x.isOwner,
+                        ),
+                      ),
+                  ],
+                ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
               const SizedBox(height: 24),
               const Divider(),

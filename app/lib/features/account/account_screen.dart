@@ -152,92 +152,108 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           if (_savedName == null) _name.text = _savedName = displayName;
           return LuminaPageList(
             children: [
-              LuminaCard(
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (email.isNotEmpty) ...[
-                        Text(
-                          t.accountEmail,
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        SelectionArea(
-                          child: Text(
-                            email,
-                            key: const Key('account-email'),
-                            style: Theme.of(context).textTheme.bodyLarge,
+              LuminaTwoColumns(
+                left: [
+                  LuminaCard(
+                    child: Form(
+                      key: _form,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (email.isNotEmpty) ...[
+                            Text(
+                              t.accountEmail,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            SelectionArea(
+                              child: Text(
+                                email,
+                                key: const Key('account-email'),
+                                style: Theme.of(context).textTheme.bodyLarge,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          TextFormField(
+                            key: const Key('account-name'),
+                            controller: _name,
+                            maxLength: kMaxDisplayNameLength,
+                            autofillHints: const [AutofillHints.name],
+                            // Com o botão desativado, é o campo que explica porquê.
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            onFieldSubmitted: (_) => _save(),
+                            decoration: InputDecoration(
+                              labelText: t.accountName,
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                            ),
+                            validator: (v) {
+                              final len = (v ?? '').trim().length;
+                              if (len < 1 || len > kMaxDisplayNameLength) {
+                                return t.accountNameLength;
+                              }
+                              return null;
+                            },
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      TextFormField(
-                        key: const Key('account-name'),
-                        controller: _name,
-                        maxLength: kMaxDisplayNameLength,
-                        autofillHints: const [AutofillHints.name],
-                        // Com o botão desativado, é o campo que explica porquê.
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        onFieldSubmitted: (_) => _save(),
-                        decoration: InputDecoration(
-                          labelText: t.accountName,
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                        ),
-                        validator: (v) {
-                          final len = (v ?? '').trim().length;
-                          if (len < 1 || len > kMaxDisplayNameLength) {
-                            return t.accountNameLength;
-                          }
-                          return null;
-                        },
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 8),
-                        LuminaErrorText(_error!),
-                      ],
-                      const SizedBox(height: 12),
-                      ListenableBuilder(
-                        listenable: _name,
-                        builder: (_, _) => FilledButton(
-                          key: const Key('account-save'),
-                          onPressed: _canSave ? _save : null,
-                          child: LuminaBusyLabel(
-                            busy: _saving,
-                            child: Text(t.accountSave),
+                          if (_error != null) ...[
+                            const SizedBox(height: 8),
+                            LuminaErrorText(_error!),
+                          ],
+                          const SizedBox(height: 12),
+                          ListenableBuilder(
+                            listenable: _name,
+                            builder: (_, _) => LuminaCardAction(
+                              child: FilledButton(
+                                key: const Key('account-save'),
+                                onPressed: _canSave ? _save : null,
+                                child: LuminaBusyLabel(
+                                  busy: _saving,
+                                  child: Text(t.accountSave),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(height: LuminaSpacing.md),
+                  LuminaCardAction(
+                    child: OutlinedButton.icon(
+                      key: const Key('account-privacy'),
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                GoRouter.maybeOf(context)
+                                    ?.push(AppRoutes.privacy),
+                      icon: const Icon(Icons.policy_outlined),
+                      label: Text(t.accountPrivacy),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LuminaCardAction(
+                    child: OutlinedButton.icon(
+                      key: const Key('account-sign-out'),
+                      onPressed: _busy ? null : _signOut,
+                      icon: const Icon(Icons.logout),
+                      label: Text(t.accountSignOut),
+                    ),
+                  ),
+                  const SizedBox(height: LuminaSpacing.md),
+                ],
+                right: [const _AppearanceCard()],
+              ),
+              const SizedBox(height: LuminaSpacing.lg),
+              LuminaCardAction(
+                child: OutlinedButton.icon(
+                  key: const Key('account-delete'),
+                  style: luminaDestructiveOutlineStyle(context),
+                  onPressed: _busy ? null : _deleteAccount,
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(t.accountDelete),
                 ),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                key: const Key('account-privacy'),
-                onPressed: _busy
-                    ? null
-                    : () => GoRouter.maybeOf(context)?.push(AppRoutes.privacy),
-                icon: const Icon(Icons.policy_outlined),
-                label: Text(t.accountPrivacy),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const Key('account-sign-out'),
-                onPressed: _busy ? null : _signOut,
-                icon: const Icon(Icons.logout),
-                label: Text(t.accountSignOut),
-              ),
-              const SizedBox(height: 16),
-              const _AppearanceCard(),
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                key: const Key('account-delete'),
-                style: luminaDestructiveOutlineStyle(context),
-                onPressed: _busy ? null : _deleteAccount,
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: Text(t.accountDelete),
               ),
             ],
           );

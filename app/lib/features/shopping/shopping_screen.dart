@@ -308,8 +308,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
+                    LuminaCardAction(
                       child: FilledButton.icon(
                         key: const Key('shopping-create'),
                         onPressed: widget.onCreate,
@@ -330,19 +329,33 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 key: const Key('shopping-section-needed'),
                 showAccent: true,
               ),
-              for (final item in needed) _tile(item, kind: _TileKind.needed),
+              LuminaCardGrid(
+                children: [
+                  for (final item in needed)
+                    _tile(item, kind: _TileKind.needed),
+                ],
+              ),
               LuminaSectionHeader(
                 title: t.shoppingSectionBought,
                 key: const Key('shopping-section-bought'),
               ),
-              for (final item in bought) _tile(item, kind: _TileKind.bought),
+              LuminaCardGrid(
+                children: [
+                  for (final item in bought)
+                    _tile(item, kind: _TileKind.bought),
+                ],
+              ),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.shoppingSectionCancelled,
                   key: const Key('shopping-section-cancelled'),
                 ),
-                for (final item in cancelled)
-                  _tile(item, kind: _TileKind.cancelled),
+                LuminaCardGrid(
+                  children: [
+                    for (final item in cancelled)
+                      _tile(item, kind: _TileKind.cancelled),
+                  ],
+                ),
               ],
             ],
           ),
@@ -391,7 +404,9 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     // com menu, a despesa passa lá para dentro.
     final canCreateExpense = kind == _TileKind.bought;
     final expenseInMenu =
-        canCreateExpense && canManage && MediaQuery.sizeOf(context).width < 600;
+        canCreateExpense &&
+        canManage &&
+        (MediaQuery.sizeOf(context).width < 600 || luminaColumns(context) > 1);
 
     final menu = !canManage
         ? null
