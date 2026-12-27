@@ -958,7 +958,7 @@ class _TaskCpeSection extends ConsumerWidget {
               children: [
                 ExcludeSemantics(
                   child: userId != null
-                      ? LuminaMemberAvatar(name: text, seed: userId, size: 36)
+                      ? LuminaMemberAvatar(name: text, userId: userId, size: 36)
                       : fromLuma && key != 'executed'
                       ? const LuminaMascot(size: 36)
                       : const LuminaIconTile(

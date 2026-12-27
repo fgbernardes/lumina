@@ -9,6 +9,18 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/prioridades-1-0` (prioridades da 1.0 aprovadas a 27/12/2026)
+- Branch a partir de `feat/pre-1-0-hardening-a11y-e2e-tests` (PR #58) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0038_invite_space_name.sql`, **por aplicar** no Lumina prod.
+- **Correções:** um link de email expirado ou já usado (`otp_expired`) mostra um aviso e diz como pedir outro; com sessão iniciada continua a ir para a app. Ao sair de um espaço, se o saldo não carregar, a confirmação avisa e deixa tentar de novo.
+- **Primeiro uso:** criar um espaço abre logo o painel dele. O espaço vazio propõe a planta e o convite a quem é admin. Os estados vazios principais usam `LuminaEmptyState`, com ação quando faz sentido. «Tenho um convite» tem sempre texto.
+- **Convite:** o código deixa de aparecer no ecrã do convite. A função `invite_space_name` (`0038`) devolve só o nome do espaço, a quem tem sessão e um convite válido, com as mesmas regras do `accept_invite`. Enquanto a `0038` não estiver aplicada, ou se falhar, fica um texto neutro.
+- **Visual:** `dialogTheme`, cabeçalho comum dos diálogos (`LuminaDialogTitle`) e cartão de lista comum (`LuminaItemCard`). Convite, pontos, detalhe da tarefa e regra da Luma com a linguagem da 1.0. Corrigidos os textos cortados no O meu dia, em Membros e nas Despesas, e o menu do painel passa a escurecer o fundo.
+- **Web de computador:** conteúdo até 1120 px, duas colunas ou grelha a partir de 1024 px (`lumina_page_list.dart`) e botões do tamanho do texto. `desktop_width_test.dart` percorre todos os ecrãs a 1280 e a 1920 px.
+- **Planta:** nomes inteiros nos modelos T2, garagem e armazém, a 320 e a 360 dp, e chão próprio para cada tipo de divisão (`zone_floor.dart`). `floorplan_templates_test.dart` lê os modelos do `0002_floorplan_templates.sql`.
+- **Avatares:** o desenho vem sempre do `userId`, em todos os ecrãs. O anel e o ponto especiais do dono em Membros saíram, para o avatar ser igual ao dos outros ecrãs; «Dono» continua escrito.
+- **Por decidir:** o mínimo de 6 caracteres da palavra-passe não foi alterado.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1151 testes Flutter e 46 ficheiros pgTAP (1185 asserções) sem falhas, com o defeito da `verify_task` assinalado.
+
 ## Branch `feat/pre-1-0-hardening-a11y-e2e-tests` (endurecimento antes da 1.0)
 - Branch a partir do `main` (`99a30d5`) a 27/12/2026, já com o `1c31532`. Sem migrações.
 - **Modo escuro e contraste:** todos os ecrãs, diálogos, menus e avisos revistos em claro e em escuro: texto com pelo menos 4,5:1, contornos e ícones com pelo menos 3:1, só com a paleta oficial. O turquesa não é cor de ação sobre fundos claros.

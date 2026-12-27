@@ -294,7 +294,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
                   secondary: ExcludeSemantics(
                     child: LuminaMemberAvatar(
                       name: m.displayName,
-                      seed: m.userId,
+                      userId: m.userId,
                       size: 36,
                     ),
                   ),

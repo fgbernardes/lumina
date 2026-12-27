@@ -420,12 +420,9 @@ class _ProposalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final assignees = <String, int>{};
-    for (final item in proposal.items) {
-      final name = nameOf(item.assigneeId);
-      assignees[name] = (assignees[name] ?? 0) + 1;
-    }
-    final people = assignees.entries.toList();
+    // Pelo id: duas pessoas podem ter o mesmo nome.
+    final people = {for (final item in proposal.items) item.assigneeId}
+        .toList();
 
     return LuminaCard(
       key: Key('luma-proposal-${proposal.id}'),
@@ -464,7 +461,7 @@ class _ProposalCard extends StatelessWidget {
           ),
           if (people.length >= 2) ...[
             const SizedBox(height: 12),
-            _ProposalPeopleGrid(people: people),
+            _ProposalPeopleGrid(people: people, nameOf: nameOf),
           ],
           const SizedBox(height: 6),
           if (proposal.items.isEmpty)
@@ -480,6 +477,7 @@ class _ProposalCard extends StatelessWidget {
                 dense: true,
                 leading: LuminaMemberAvatar(
                   name: nameOf(item.assigneeId),
+                  userId: item.assigneeId,
                   size: 32,
                 ),
                 title: Text(
@@ -517,14 +515,15 @@ class _ProposalCard extends StatelessWidget {
 
 /// Grelha equilibrada de avatares na proposta da Luma (3 colunas quando ha 3+ pessoas).
 class _ProposalPeopleGrid extends StatelessWidget {
-  const _ProposalPeopleGrid({required this.people});
+  const _ProposalPeopleGrid({required this.people, required this.nameOf});
 
-  final List<MapEntry<String, int>> people;
+  final List<String?> people;
+  final String Function(String? userId) nameOf;
 
   @override
   Widget build(BuildContext context) {
     final cols = people.length >= 3 ? 3 : people.length;
-    final rows = <List<MapEntry<String, int>>>[];
+    final rows = <List<String?>>[];
     for (int i = 0; i < people.length; i += cols) {
       rows.add(people.sublist(i, (i + cols).clamp(0, people.length)));
     }
@@ -538,15 +537,19 @@ class _ProposalPeopleGrid extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final entry in row)
+                for (final userId in row)
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        LuminaMemberAvatar(name: entry.key, size: 40),
+                        LuminaMemberAvatar(
+                          name: nameOf(userId),
+                          userId: userId,
+                          size: 40,
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          entry.key,
+                          nameOf(userId),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -746,9 +749,9 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
     final zone = zones.where((z) => z.id == rule.zoneId).firstOrNull;
     final people = <String>[
       if (rule.mode == AssignmentMode.fixed && rule.fixedUserId != null)
-        _nameOf(t, rule.fixedUserId),
+        rule.fixedUserId!,
       if (rule.mode == AssignmentMode.rotation)
-        for (final rm in rule.membersInOrder) _nameOf(t, rm.userId),
+        for (final rm in rule.membersInOrder) rm.userId,
     ];
     final busy = _deleting.contains(rule.id);
     final colors = Theme.of(context).colorScheme;
@@ -793,8 +796,12 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
               spacing: 6,
               runSpacing: 4,
               children: [
-                for (final person in people.take(4))
-                  LuminaMemberAvatar(name: person, size: 30),
+                for (final userId in people.take(4))
+                  LuminaMemberAvatar(
+                    name: _nameOf(t, userId),
+                    userId: userId,
+                    size: 30,
+                  ),
               ],
             ),
           ),

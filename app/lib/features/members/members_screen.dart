@@ -485,9 +485,8 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                   ExcludeSemantics(
                     child: LuminaMemberAvatar(
                       name: rawName,
-                      seed: member.userId,
+                      userId: member.userId,
                       size: 46,
-                      highlight: member.isOwner,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1084,7 +1083,7 @@ Future<void> _showOwnerMustTransfer(
               onPressed: () => closeDialog(ctx, m),
               child: _PickableMember(
                 name: memberDisplayName(m, t.dashUnknownMember),
-                seed: m.userId,
+                userId: m.userId,
               ),
             ),
         ],
@@ -1096,9 +1095,9 @@ Future<void> _showOwnerMustTransfer(
 }
 
 class _PickableMember extends StatelessWidget {
-  const _PickableMember({required this.name, required this.seed});
+  const _PickableMember({required this.name, required this.userId});
   final String name;
-  final String seed;
+  final String userId;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -1107,7 +1106,7 @@ class _PickableMember extends StatelessWidget {
       spacing: 12,
       children: [
         ExcludeSemantics(
-          child: LuminaMemberAvatar(name: name, seed: seed, size: 36),
+          child: LuminaMemberAvatar(name: name, userId: userId, size: 36),
         ),
         Expanded(child: Text(name)),
       ],
