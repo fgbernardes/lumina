@@ -34,7 +34,7 @@ void main() {
       links.add(Uri.parse('pt.indole.lumina://invite/tok-xyz'));
       await tester.pumpAndSettle();
       expect(find.byType(InviteScreen), findsOneWidget);
-      expect(find.byKey(const Key('invite-token')), findsOneWidget);
+      expect(find.byKey(const Key('invite-message')), findsOneWidget);
     });
   }
 

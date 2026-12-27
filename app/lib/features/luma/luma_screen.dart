@@ -146,6 +146,17 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     });
   }
 
+  /// Leva às regras e abre logo o formulário da primeira.
+  void _firstRule() {
+    DefaultTabController.of(context).animateTo(1);
+    showLumaRuleForm(
+      context,
+      ref,
+      spaceId: widget.spaceId,
+      members: widget.members,
+    );
+  }
+
   Future<void> _propose() async {
     if (_busy) return;
     final container = ProviderScope.containerOf(context, listen: false);
@@ -262,6 +273,12 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     final value = ref.watch(p);
     // S8 (0021): só uma proposta pendente de cada vez no espaço
     final hasPending = value.value?.any((x) => x.isPending) ?? false;
+    final hasRules =
+        ref
+            .watch(lumaRulesForSpaceProvider(widget.spaceId))
+            .value
+            ?.isNotEmpty ??
+        true;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: LuminaPageList(
@@ -306,6 +323,12 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                   key: const Key('luma-empty'),
                   showMascot: true,
                   title: t.lumaEmpty,
+                  // Sem regras não há o que propor: o passo seguinte é criá-las.
+                  subtitle: hasRules ? t.lumaEmptyAsk : t.lumaRulesEmptySteps,
+                  actionLabel: hasRules ? null : t.lumaAddRule,
+                  actionIcon: Icons.add,
+                  actionKey: const Key('luma-empty-add-rule'),
+                  onAction: _firstRule,
                 ),
               for (final proposal in proposals)
                 _ProposalCard(
@@ -657,6 +680,15 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
             showMascot: true,
             title: t.lumaRulesEmpty,
             subtitle: t.lumaRulesEmptySteps,
+            actionLabel: t.lumaAddRule,
+            actionIcon: Icons.add,
+            actionKey: const Key('luma-rules-empty-add'),
+            onAction: () => showLumaRuleForm(
+              context,
+              ref,
+              spaceId: widget.spaceId,
+              members: widget.members,
+            ),
           );
         }
         final preview = previewNextProposal(

@@ -16,6 +16,9 @@ abstract class SpaceInvitesRepository {
   });
   Future<void> revoke({required String spaceId, required String inviteId});
   Future<String> accept(String token);
+
+  /// Nome do espaço de um convite que ainda serve, ou null.
+  Future<String?> spaceName(String token);
 }
 
 class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
@@ -74,6 +77,11 @@ class SupabaseSpaceInvitesRepository implements SpaceInvitesRepository {
   Future<String> accept(String token) =>
       SpacesRepository(SupabaseRpcClient(_client))
           .acceptInvite(normalizeInviteToken(token));
+
+  @override
+  Future<String?> spaceName(String token) =>
+      SpacesRepository(SupabaseRpcClient(_client))
+          .inviteSpaceName(normalizeInviteToken(token));
 }
 
 Map<String, dynamic> createInvitePayload({

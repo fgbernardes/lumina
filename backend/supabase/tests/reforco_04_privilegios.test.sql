@@ -35,7 +35,7 @@ select set_eq(
     'belongs_or_belonged(uuid,uuid)', 'can_see(uuid,text)',
     'create_expense(uuid,text,bigint,uuid,split_method,jsonb,date,uuid,uuid)',
     'create_space(text,space_kind)', 'delete_my_account()', 'export_my_data()',
-    'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
+    'invite_space_name(text)', 'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
     'my_balance(uuid)', 'my_dashboard(uuid)', 'my_profile()', 'replace_task_rule_members(uuid,uuid[])',
     'set_my_ranking(uuid,boolean)', 'settlement_people(uuid)', 'space_dashboard(uuid)',
     'transfer_ownership(uuid,uuid)', 'verify_task(uuid)'],

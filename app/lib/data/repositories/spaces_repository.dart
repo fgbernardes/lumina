@@ -8,6 +8,11 @@ class SpacesRepository {
   Future<String> acceptInvite(String token) async =>
       await _rpc.rpc('accept_invite', params: {'p_token': token}) as String;
 
+  /// Nome do espaço de um convite que ainda serve, ou null (0038).
+  Future<String?> inviteSpaceName(String token) async =>
+      await _rpc.rpc('invite_space_name', params: {'p_token': token})
+          as String?;
+
   /// Aplica um template de planta e devolve o id da planta criada.
   Future<String> applyFloorplanTemplate(
     String spaceId,

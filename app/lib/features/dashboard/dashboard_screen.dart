@@ -378,6 +378,12 @@ class SpaceDashboardPanel extends ConsumerWidget {
     }
 
     final router = GoRouter.maybeOf(context);
+    final isAdmin =
+        ref
+            .watch(mySpacesProvider)
+            .value
+            ?.any((s) => s.id == spaceId && s.role == SpaceRole.admin) ??
+        false;
     return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
@@ -399,8 +405,19 @@ class SpaceDashboardPanel extends ConsumerWidget {
         final left = <Widget>[
           LuminaSectionHeader(title: t.dashZones, showAccent: true),
           if (zones.isEmpty)
-            LuminaCard(
-              child: Text(t.dashZonesEmpty, key: const Key('zones-empty')),
+            LuminaEmptyState(
+              key: const Key('zones-empty'),
+              icon: Icons.grid_view_rounded,
+              title: t.dashZonesEmpty,
+              subtitle: isAdmin
+                  ? t.dashZonesEmptyAdmin
+                  : t.dashZonesEmptyMember,
+              actionLabel: isAdmin ? t.dashCreateFloorplan : null,
+              actionKey: const Key('zones-empty-floorplan'),
+              onAction: () => router?.push(AppRoutes.floorplan),
+              secondaryActionLabel: isAdmin ? t.dashInvitePeople : null,
+              secondaryActionKey: const Key('zones-empty-invite'),
+              onSecondaryAction: () => router?.push(AppRoutes.members),
             )
           else
             for (final z in zones)

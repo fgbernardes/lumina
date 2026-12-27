@@ -96,6 +96,8 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
     if (id == null) return;
     container.invalidate(mySpacesProvider);
     container.read(currentSpaceProvider.notifier).select(id);
+    if (!mounted) return;
+    GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
   }
 
   Future<void> _rename(SpaceSummary space) async {
@@ -143,12 +145,6 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
         title: LuminaFitText(t.navSpaces, oneLine: true),
         actions: [
           IconButton(
-            key: const Key('space-accept-invite'),
-            tooltip: t.spacesAcceptInvite,
-            icon: const Icon(Icons.mail_outline),
-            onPressed: _accept,
-          ),
-          IconButton(
             key: const Key('space-sign-out'),
             tooltip: t.signOut,
             icon: const Icon(Icons.logout),
@@ -182,6 +178,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                   actionKey: const Key('space-create'),
                   onAction: _create,
                   secondaryActionLabel: t.spacesAcceptInvite,
+                  secondaryActionKey: const Key('space-accept-invite'),
                   onSecondaryAction: _accept,
                 ),
               )
@@ -193,6 +190,16 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                   // Folga para o botão flutuante não tapar o último espaço.
                   bottom: 96,
                   children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const Key('space-accept-invite'),
+                        onPressed: _accept,
+                        icon: const Icon(Icons.mail_outline),
+                        label: Text(t.spacesAcceptInvite),
+                      ),
+                    ),
+                    const SizedBox(height: LuminaSpacing.sm),
                     for (final s in list)
                       _SpaceTile(
                         space: s,
