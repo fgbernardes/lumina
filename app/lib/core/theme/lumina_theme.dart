@@ -280,6 +280,7 @@ class LuminaTheme {
         backgroundColor: cardBg,
         surfaceTintColor: Colors.transparent,
         elevation: 6,
+        barrierColor: scheme.scrim,
         shape: overlayShape,
         insetPadding: const EdgeInsets.symmetric(
           horizontal: LuminaSpacing.md,
@@ -293,6 +294,7 @@ class LuminaTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cardBg,
         modalBackgroundColor: cardBg,
+        modalBarrierColor: scheme.scrim,
         surfaceTintColor: Colors.transparent,
         dragHandleColor: fieldBorderColor,
         shape: RoundedRectangleBorder(
@@ -610,7 +612,7 @@ class LuminaTheme {
     outline: LuminaTokens.escuroBorda,
     outlineVariant: LuminaTokens.escuroBordaSuave,
     shadow: Colors.black,
-    scrim: Colors.black87,
+    scrim: Colors.black54,
     inverseSurface: LuminaTokens.marfim,
     onInverseSurface: LuminaTokens.azulPetroleo,
     inversePrimary: LuminaTokens.verdeProfundo,
