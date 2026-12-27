@@ -154,6 +154,7 @@ class AuditHousehold {
         plan: full ? const Floorplan(id: 'fp1', spaceId: 's1') : null,
         zones: full ? _zones : const [],
       ),
+      decorations = FakeZoneDecorations(),
       luma = FakeLumaStore(
         rules: full ? _rules : const [],
         proposals: full ? _proposals : const [],
@@ -230,6 +231,7 @@ class AuditHousehold {
   final FakeExpenseStore expenses;
   final FakeSpaceInvites invites;
   final FakeFloorplan floorplan;
+  final FakeZoneDecorations decorations;
   final FakeLumaStore luma;
 
   Widget app() => scoped(
@@ -247,6 +249,7 @@ class AuditHousehold {
     expenses: expenses,
     invites: invites,
     floorplan: floorplan,
+    decorations: decorations,
     luma: luma,
     clock: () => auditNow,
   );

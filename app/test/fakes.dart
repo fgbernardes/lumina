@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
@@ -19,6 +20,7 @@ import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
+import 'package:lumina/data/repositories/zone_decoration_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
@@ -34,6 +36,7 @@ import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({
@@ -1019,6 +1022,44 @@ const livingZone = Zone(
 
 const emptyPlan = Floorplan(id: 'fp1', spaceId: 's1');
 
+/// Decoração em memória. Cada gravação fica em [saved], por ordem.
+class FakeZoneDecorations implements ZoneDecorationRepository {
+  FakeZoneDecorations([Map<String, ZoneDecoration>? byZone])
+    : byZone = {...?byZone};
+
+  final Map<String, ZoneDecoration> byZone;
+  final saved = <(String, ZoneDecoration)>[];
+  int reads = 0;
+  Object? listError;
+  Object? saveError;
+  Completer<void>? gate;
+
+  @override
+  Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async {
+    reads++;
+    if (listError != null) throw listError!;
+    return {...byZone};
+  }
+
+  @override
+  Future<String> save(String zoneId, ZoneDecoration decoration) async {
+    saved.add((zoneId, decoration));
+    if (gate != null) await gate!.future;
+    if (saveError != null) throw saveError!;
+    if (byZone[zoneId]?.version != decoration.version) {
+      throw const PostgrestException(message: 'conflito', code: 'PT409');
+    }
+    final version = 'v${saved.length}';
+    byZone[zoneId] = ZoneDecoration(
+      floorKey: decoration.floorKey,
+      wallColorKey: decoration.wallColorKey,
+      objects: decoration.objects,
+      version: version,
+    );
+    return version;
+  }
+}
+
 class FakeFloorplan implements FloorplanRepository {
   FakeFloorplan({
     this.plan,
@@ -1532,6 +1573,7 @@ Widget scoped(
   SpaceMembersRepository? members,
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
+  ZoneDecorationRepository? decorations,
   LumaStore? luma,
   PointsRepository? points,
   AccountRepository? account,
@@ -1558,6 +1600,9 @@ Widget scoped(
       invites ?? FakeSpaceInvites(),
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
+    zoneDecorationRepositoryProvider.overrideWithValue(
+      decorations ?? FakeZoneDecorations(),
+    ),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
