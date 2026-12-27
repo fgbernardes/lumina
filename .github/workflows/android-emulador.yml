@@ -1,7 +1,7 @@
 name: App num Android simulado
 
-# Usa um Supabase local e uma chave de teste: não toca na produção nem precisa
-# de segredos.
+# O percurso usa um Supabase local e uma chave de teste, sem segredos. O job do
+# APK assinado fala com a produção, sem entrar em conta nenhuma: só corre à mão.
 on:
   workflow_dispatch:
   pull_request:
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   percurso:
-    name: Convite, conta, email e sessão
+    name: Convite, conta, email, Google e sessão
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -71,10 +71,69 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: python3 $TESTE/testar.py app/build/app/outputs/flutter-apk/app-release.apk
+      - name: TEMP capturas no registo
+        if: always()
+        run: |
+          cd app/tool/android_emulador/capturas || exit 0
+          pip install -q --break-system-packages pillow
+          for f in *.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((400,900));i.save('j.jpg',quality=60)" "$f"; echo "IMG $f $(base64 -w0 j.jpg)"; done
+          grep -a "flutter\|AndroidRuntime" logcat.txt | tail -40 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: capturas-android
+          path: app/tool/android_emulador/capturas
+          if-no-files-found: ignore
+          retention-days: 14
+
+  assinado:
+    name: Botão do Google no APK assinado
+    # TEMP if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      TESTE: app/tool/android_emulador
+      # O certificado da chave da Lumina. É público e é sempre o mesmo.
+      CERTIFICADO: 6473bd999b2f4b00779696d6d2ad8d9ad1bea55edc65552cc206cc343e5bef94
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descarregar o último APK assinado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          execucao=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-release.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          gh run download "$execucao" --repo "$GITHUB_REPOSITORY" --name lumina-apk --dir apk
+          mv apk/lumina-*.apk apk/lumina.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs apk/lumina.apk | tee certificado.txt
+          grep -q "SHA-256 digest: $CERTIFICADO" certificado.txt
+      - name: Ligar a aceleração do simulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 $TESTE/testar_assinado.py apk/lumina.apk
+      - name: TEMP capturas no registo
+        if: always()
+        run: |
+          cd app/tool/android_emulador/capturas || exit 0
+          pip install -q --break-system-packages pillow
+          for f in *.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((400,900));i.save('j.jpg',quality=60)" "$f"; echo "IMG $f $(base64 -w0 j.jpg)"; done
+          grep -a "flutter\|AndroidRuntime" logcat.txt | tail -40 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-apk-assinado
           path: app/tool/android_emulador/capturas
           if-no-files-found: ignore
           retention-days: 14

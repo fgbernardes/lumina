@@ -12,6 +12,8 @@ import subprocess
 import sys
 import urllib.request
 
+import google_falso
+
 RAIZ = pathlib.Path(__file__).resolve().parents[3]
 API = "http://127.0.0.1:54321"
 RETORNO = "pt.indole.lumina://login-callback"
@@ -27,7 +29,9 @@ def config():
         (
             '"external": {',
             '"external": {\n      "google": {"enabled": true, '
-            '"client_id": "falso", "secret": "falso"},',
+            '"client_id": "falso", "secret": "falso"},\n      '
+            '"keycloak": {"enabled": true, "client_id": "falso", '
+            f'"secret": "falso", "url": "{google_falso.URL}"}},',
         ),
     ]:
         if antes not in texto:
@@ -73,15 +77,26 @@ def dados():
     espaco = pedir(
         "/rest/v1/rpc/create_space", {"p_name": ESPACO}, publica, sessao
     )
-    convite = pedir(
-        "/rest/v1/space_invites",
-        {"space_id": espaco, "invited_by": dona["id"], "role": "member"},
-        publica,
-        sessao,
-    )[0]["token"]
+    convites = [
+        pedir(
+            "/rest/v1/space_invites",
+            {"space_id": espaco, "invited_by": dona["id"], "role": "member"},
+            publica,
+            sessao,
+        )[0]["token"]
+        for _ in range(2)
+    ]
     destino = pathlib.Path(__file__).with_name("dados.json")
     destino.write_text(
-        json.dumps({"publica": publica, "convite": convite, "espaco": ESPACO})
+        json.dumps(
+            {
+                "publica": publica,
+                "servico": servico,
+                "convite": convites[0],
+                "convite_google": convites[1],
+                "espaco": ESPACO,
+            }
+        )
     )
 
 
