@@ -569,6 +569,14 @@ final auditOverlays = <AuditScene>[
     open: _taps(['members-leave-space']),
   ),
   AuditScene(
+    'Membros: sair sem saber o saldo',
+    route: AppRoutes.members,
+    home: () =>
+        _memberHousehold()
+          ..rpc.errors['my_dashboard'] = StateError('falha de teste'),
+    open: _taps(['members-leave-space']),
+  ),
+  AuditScene(
     'Planta: nova zona com erros',
     route: AppRoutes.floorplan,
     open: _taps(['floorplan-add', 'floorplan-zone-save']),

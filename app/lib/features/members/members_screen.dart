@@ -1104,6 +1104,84 @@ class _PickableMember extends StatelessWidget {
   );
 }
 
+/// Confirma a saída e avisa de contas por acertar. O saldo é pedido de novo ao
+/// abrir. Se não carregar, diz que não o conseguiu verificar em vez de calar.
+class _LeaveSpaceDialog extends ConsumerStatefulWidget {
+  const _LeaveSpaceDialog({required this.spaceId});
+  final String spaceId;
+
+  @override
+  ConsumerState<_LeaveSpaceDialog> createState() => _LeaveSpaceDialogState();
+}
+
+class _LeaveSpaceDialogState extends ConsumerState<_LeaveSpaceDialog> {
+  void _check() => ref.invalidate(myDashboardProvider(widget.spaceId));
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dash = ref.watch(myDashboardProvider(widget.spaceId));
+    final cents = dash.value?.balanceCents ?? 0;
+    final alert = TextStyle(color: scheme.error, fontWeight: FontWeight.w600);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.membersLeaveTitle),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Text(t.membersLeaveBody),
+          if (dash.isLoading)
+            Text(
+              t.membersLeaveBalanceChecking,
+              key: const Key('members-leave-balance-checking'),
+            )
+          else if (dash.hasError) ...[
+            LuminaLiveMessage(
+              message: t.membersLeaveBalanceUnknown,
+              child: Text(
+                t.membersLeaveBalanceUnknown,
+                key: const Key('members-leave-balance-unknown'),
+                style: alert,
+              ),
+            ),
+            OutlinedButton(
+              key: const Key('members-leave-balance-retry'),
+              onPressed: _check,
+              child: Text(t.retry),
+            ),
+          ] else if (cents != 0)
+            Text(
+              t.membersLeaveBalanceWarning(formatEuros(cents)),
+              key: const Key('members-leave-balance-warning'),
+              style: alert,
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => closeDialog(context, false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-leave-confirm'),
+          style: luminaDestructiveStyle(context),
+          onPressed: dash.isLoading ? null : () => closeDialog(context, true),
+          child: Text(t.membersLeaveConfirm),
+        ),
+      ],
+    );
+  }
+}
+
 Future<void> _leaveSpace(
   BuildContext context,
   WidgetRef ref,
@@ -1118,27 +1196,11 @@ Future<void> _leaveSpace(
     await _showOwnerMustTransfer(context, ref, spaceId, others);
     return;
   }
-  int balanceCents = 0;
-  try {
-    final dash = await container.read(myDashboardProvider(spaceId).future);
-    balanceCents = dash.balanceCents;
-  } catch (_) {
-    // Se o painel não carregar, deixa prosseguir com a confirmação normal.
-  }
-  if (!context.mounted) return;
-  final confirmed = await confirmAction(
+  final confirmed = await openDialog<bool>(
     context,
-    title: t.membersLeaveTitle,
-    body: t.membersLeaveBody,
-    warning: balanceCents == 0
-        ? null
-        : t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
-    warningKey: const Key('members-leave-balance-warning'),
-    confirmKey: const Key('members-leave-confirm'),
-    confirmLabel: t.membersLeaveConfirm,
-    destructive: true,
+    builder: (_) => _LeaveSpaceDialog(spaceId: spaceId),
   );
-  if (!confirmed || !context.mounted) return;
+  if (confirmed != true || !context.mounted) return;
   try {
     await container.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
     await container.read(currentSpaceProvider.notifier).select(null);

@@ -24,6 +24,9 @@ enum AuthFailure {
   socialCancelled,
   socialConfirmEmail,
   socialEmailInUse,
+
+  /// Link de um email (confirmação ou recuperação) expirado ou já usado.
+  linkExpired,
   unknown,
 }
 
@@ -162,6 +165,9 @@ class SupabaseAuthRepository implements AuthRepository {
     if (error is! AuthException) return;
     final failure = mapCallbackError(error);
     if (failure == null) return;
+    // Quem já tem sessão segue para a app: um link velho não lhe diz nada, e o
+    // aviso apareceria fora de tempo quando terminasse a sessão.
+    if (failure == AuthFailure.linkExpired && isSignedIn) return;
     _callbackFailure = failure;
     _changes.add(null);
   }
@@ -272,8 +278,8 @@ Set<SocialProvider> socialProvidersFromSettings(Object? json) {
 
 /// Traduz os erros do endereço de regresso. O `gotrue` põe o `error` em
 /// [AuthException.code] e o `error_code` em [AuthException.statusCode].
-/// Devolve null para erros que não são de contas externas, como um link de
-/// email expirado ou uma falha a renovar a sessão.
+/// Devolve null para erros que não vêm de um link nem de uma conta externa,
+/// como uma falha a renovar a sessão.
 AuthFailure? mapCallbackError(AuthException e) {
   switch (e.statusCode) {
     case 'provider_email_needs_verification':
@@ -284,7 +290,7 @@ AuthFailure? mapCallbackError(AuthException e) {
     case 'email_exists':
       return AuthFailure.socialEmailInUse;
     case 'otp_expired':
-      return null;
+      return AuthFailure.linkExpired;
   }
   return switch (e.code) {
     'access_denied' when e.statusCode == null => AuthFailure.socialCancelled,

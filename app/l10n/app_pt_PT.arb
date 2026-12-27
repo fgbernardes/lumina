@@ -65,6 +65,7 @@
   "authErrSocialEmailInUse": "Já existe uma conta com esse email. Entra com o email e a palavra-passe.",
   "authSocialConfirmEmail": "Enviámos-te um email para confirmares o endereço. Confirma-o e volta a entrar.",
   "authServiceUnavailable": "O serviço está temporariamente indisponível. Tenta novamente dentro de momentos.",
+  "authErrLinkExpired": "Este link expirou ou já foi usado. Se ainda te falta confirmar o email, entra com a tua palavra-passe e pede outro. Se era para mudares a palavra-passe, usa «Recuperar palavra-passe».",
   "authShowPassword": "Mostrar palavra-passe",
   "authHidePassword": "Ocultar palavra-passe",
   "authForgotPassword": "Recuperar palavra-passe",
@@ -422,6 +423,8 @@
       }
     }
   },
+  "membersLeaveBalanceChecking": "A verificar se tens saldo pendente",
+  "membersLeaveBalanceUnknown": "Não foi possível verificar se tens saldo pendente neste espaço. Tenta outra vez ou, se saíres agora, os acertos continuam disponíveis para fechar as contas.",
   "membersLeaveConfirm": "Sair",
   "membersLeaveLastAdmin": "És o último administrador deste espaço. Promove outro membro antes de sair ou apaga o espaço.",
   "membersLeaveOwnerTitle": "És o dono deste espaço",
