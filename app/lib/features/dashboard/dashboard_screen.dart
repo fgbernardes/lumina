@@ -11,6 +11,7 @@ import '../../domain/models/enums.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/dashboard.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_shell.dart';
 
 /// Painel com dois separadores: o pessoal (`my_dashboard`, "O meu dia")
@@ -100,41 +101,11 @@ class DashboardScreen extends ConsumerWidget {
                   tooltip: t.actionRefresh,
                   onPressed: refreshBoth,
                 ),
-                PopupMenuButton<String>(
+                IconButton(
                   key: const Key('dash-more-menu'),
                   tooltip: t.moreOptions,
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 6),
                   icon: const Icon(Icons.more_vert),
-                  onSelected: (route) {
-                    if (route == AppRoutes.spaces) {
-                      toSpaces();
-                    } else {
-                      GoRouter.maybeOf(context)?.push(route);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: AppRoutes.floorplan,
-                      child: Text(t.navFloorplan),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.members,
-                      child: Text(t.navMembers),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.account,
-                      child: Text(t.navAccount),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.privacy,
-                      child: Text(t.navPrivacy),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.spaces,
-                      child: Text(t.dashChooseSpace),
-                    ),
-                  ],
+                  onPressed: () => _openMenu(context),
                 ),
               ],
         bottom: LuminaTabBar(labels: [t.dashTabMine, t.dashTabSpace]),
@@ -342,6 +313,47 @@ class MyDashboardView extends ConsumerWidget {
         return (left, right);
       },
     );
+  }
+}
+
+/// Menu do painel no telemóvel. Abre por cima do ecrã, com o fundo escurecido,
+/// para se perceber que o resto fica à espera.
+Future<void> _openMenu(BuildContext context) async {
+  if (!isOnTop(context)) return;
+  final t = AppLocalizations.of(context);
+  final router = GoRouter.maybeOf(context);
+  final route = await showModalBottomSheet<String>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: LuminaSpacing.sm),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (route, icon, label) in [
+              (AppRoutes.floorplan, Icons.grid_view_rounded, t.navFloorplan),
+              (AppRoutes.members, Icons.group_outlined, t.navMembers),
+              (AppRoutes.account, Icons.person_outline, t.navAccount),
+              (AppRoutes.privacy, Icons.policy_outlined, t.navPrivacy),
+              (AppRoutes.spaces, Icons.swap_horiz, t.dashChooseSpace),
+            ])
+              ListTile(
+                leading: LuminaIconTile(icon),
+                title: Text(label),
+                onTap: () => closeDialog(sheet, route),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (route == AppRoutes.spaces) {
+    router?.go(AppRoutes.spaces);
+  } else if (route != null) {
+    await router?.push(route);
   }
 }
 

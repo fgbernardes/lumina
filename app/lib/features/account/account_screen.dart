@@ -285,13 +285,15 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
         scrollable: true,
-        icon: Icon(Icons.warning_amber_rounded, color: scheme.error),
-        title: Text(t.accountDeleteTitle),
+        title: LuminaDialogTitle(
+          t.accountDeleteTitle,
+          icon: Icons.warning_amber_rounded,
+          tone: LuminaBadgeTone.error,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

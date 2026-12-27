@@ -953,6 +953,7 @@ Future<void> _pickTemplateLocked(
     context,
     builder: (ctx) => LuminaFormDialog(
       title: t.floorplanApplyTitle,
+      icon: Icons.dashboard_customize_outlined,
       children: [
         Text(t.floorplanApplyHint),
         if (sorted.isEmpty)
@@ -1357,6 +1358,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     if (widget.readOnly) return _readOnly(t);
     return LuminaFormDialog(
       title: widget.isNew ? t.floorplanAdd : t.floorplanEdit,
+      icon: widget.isNew ? Icons.add_home_outlined : Icons.edit_outlined,
       busy: _busy,
       error: _error,
       errorKey: const Key('floorplan-zone-error'),
@@ -1425,6 +1427,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     );
     return LuminaFormDialog(
       title: zoneLabel(t, zone.name),
+      icon: Icons.grid_view_rounded,
       children: [
         Column(
           children: [

@@ -13,6 +13,7 @@ import '../../domain/models/floorplan.dart';
 import '../../domain/models/luma.dart';
 import '../../domain/models/space_member.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 
 Future<void> showLumaRuleForm(
   BuildContext context,
@@ -196,6 +197,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
     final roomy = media.size.width >= 480 * media.textScaler.scale(1);
     return LuminaFormDialog(
       title: widget.rule == null ? t.lumaAddRule : t.lumaEditRule,
+      icon: Icons.auto_awesome_outlined,
       busy: _busy,
       error: _error,
       errorKey: const Key('luma-rule-issue'),
@@ -245,7 +247,7 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: LuminaSpacing.sm,
           children: [
-            Text(t.lumaRuleMode),
+            Text(t.lumaRuleMode, style: Theme.of(context).textTheme.titleSmall),
             SegmentedButton<AssignmentMode>(
               key: const Key('luma-rule-mode'),
               direction: roomy ? Axis.horizontal : Axis.vertical,
@@ -281,11 +283,21 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.lumaRuleRotation),
+              Text(
+                t.lumaRuleRotation,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               for (final m in widget.members)
                 CheckboxListTile(
                   key: Key('luma-rule-rot-${m.userId}'),
                   contentPadding: EdgeInsets.zero,
+                  secondary: ExcludeSemantics(
+                    child: LuminaMemberAvatar(
+                      name: m.displayName,
+                      seed: m.userId,
+                      size: 36,
+                    ),
+                  ),
                   title: Text(m.displayName),
                   value: _rotation.contains(m.userId),
                   onChanged: _busy

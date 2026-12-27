@@ -13,9 +13,11 @@ import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../expenses/expenses_screen.dart';
 import 'task_placement.dart';
+import 'task_status_badge.dart';
 
 /// Materiais de uma tarefa: acrescentar e marcar «em falta» (vai para compras).
 class TaskDetailScreen extends ConsumerWidget {
@@ -69,27 +71,115 @@ class TaskDetailScreen extends ConsumerWidget {
       body: LuminaPageList(
         top: LuminaSpacing.sm,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              shown.title,
-              key: const Key('task-detail-title'),
-              style: Theme.of(context).textTheme.headlineSmall,
+          LuminaCard(
+            padding: const EdgeInsets.all(LuminaSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _TaskHeader(task: shown),
+                const SizedBox(height: LuminaSpacing.xs),
+                if (canEdit) _OpenActions(task: shown),
+                if (shown.status == TaskStatus.done)
+                  _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
+                if (shown.status == TaskStatus.cancelled)
+                  _CancelledActions(
+                    task: shown,
+                    userId: myId,
+                    isAdmin: isAdmin,
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: LuminaSpacing.md),
-          _TaskDetails(task: shown, canEdit: canEdit, isAdmin: isAdmin),
+          _TaskCard(
+            title: t.tasksDetailsTitle,
+            child: _TaskDetails(
+              task: shown,
+              canEdit: canEdit,
+              isAdmin: isAdmin,
+            ),
+          ),
           _TaskCpeSection(task: shown),
-          if (canEdit) _OpenActions(task: shown),
-          if (shown.status == TaskStatus.done)
-            _DoneActions(task: shown, userId: myId, isAdmin: isAdmin),
-          if (shown.status == TaskStatus.cancelled)
-            _CancelledActions(task: shown, userId: myId, isAdmin: isAdmin),
-          _SupplyList(task: shown, canEdit: canEdit),
+          LuminaCard(
+            child: _SupplyList(task: shown, canEdit: canEdit),
+          ),
         ],
       ),
     );
   }
+}
+
+/// O que é a tarefa, onde e em que ponto está.
+class _TaskHeader extends ConsumerWidget {
+  const _TaskHeader({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final zone = ref
+        .watch(zonesForSpaceProvider(task.spaceId))
+        .value
+        ?.where((z) => z.id == task.zoneId)
+        .firstOrNull;
+    final title = Semantics(
+      header: true,
+      child: Text(
+        task.title,
+        key: const Key('task-detail-title'),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        if (zone == null)
+          title
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              LuminaZoneFurniture(kind: zone.kind, showBackdrop: true),
+              Expanded(child: title),
+            ],
+          ),
+        Wrap(
+          spacing: LuminaSpacing.sm,
+          runSpacing: LuminaSpacing.sm,
+          children: [
+            TaskStatusBadge(task.status),
+            LuminaPointsBadge(
+              badgeKey: const Key('task-points'),
+              label: t.tasksPoints(task.points),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Bloco do detalhe: título e conteúdo num cartão.
+class _TaskCard extends StatelessWidget {
+  const _TaskCard({super.key, required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LuminaCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        child,
+      ],
+    ),
+  );
 }
 
 class _TaskDetails extends ConsumerStatefulWidget {
@@ -364,7 +454,6 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: LuminaSpacing.md),
         LuminaSplitRow(
           start: Semantics(
             header: true,
@@ -476,6 +565,7 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.tasksSupplyAddTitle,
+      icon: Icons.inventory_2_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -561,7 +651,6 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.tasksPoints(task.points), key: const Key('task-points')),
           Text(
             task.isVerified ? t.tasksVerified : t.tasksPendingVerify,
             key: Key(task.isVerified ? 'task-verified' : 'task-pending'),
@@ -846,30 +935,37 @@ class _TaskCpeSection extends ConsumerWidget {
         ? _resolveMember(task.executedBy, members, t.dashUnknownMember)
         : t.tasksCpePending;
 
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.md),
+    final rows = [
+      (task.conceivedBy, 'conceived', t.tasksCpeConceived, conceivedText),
+      (task.plannedBy, 'planned', t.tasksCpePlanned, plannedText),
+      (task.executedBy, 'executed', t.tasksCpeExecuted, executedText),
+    ];
+    return _TaskCard(
+      key: const Key('task-cpe-section'),
+      title: t.tasksCpeTitle,
       child: Column(
-        key: const Key('task-cpe-section'),
-        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
         children: [
-          Text(t.tasksCpeTitle, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 4),
-          Text(
-            '${t.tasksCpeConceived}: $conceivedText',
-            key: const Key('task-cpe-conceived'),
-            style: theme.textTheme.bodyMedium,
-          ),
-          Text(
-            '${t.tasksCpePlanned}: $plannedText',
-            key: const Key('task-cpe-planned'),
-            style: theme.textTheme.bodyMedium,
-          ),
-          Text(
-            '${t.tasksCpeExecuted}: $executedText',
-            key: const Key('task-cpe-executed'),
-            style: theme.textTheme.bodyMedium,
-          ),
+          for (final (userId, key, label, text) in rows)
+            Row(
+              spacing: 12,
+              children: [
+                ExcludeSemantics(
+                  child: userId != null
+                      ? LuminaMemberAvatar(name: text, seed: userId, size: 36)
+                      : fromLuma && key != 'executed'
+                      ? const LuminaMascot(size: 36)
+                      : const LuminaIconTile(
+                          Icons.person_outline,
+                          tone: LuminaBadgeTone.neutral,
+                          size: 36,
+                        ),
+                ),
+                Expanded(
+                  child: Text('$label: $text', key: Key('task-cpe-$key')),
+                ),
+              ],
+            ),
         ],
       ),
     );

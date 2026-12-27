@@ -811,7 +811,10 @@ class _InviteCreatedDialogState extends State<_InviteCreatedDialog> {
     final httpLink = inviteHttpLink(token);
     return AlertDialog(
       scrollable: true,
-      title: Text(t.membersInviteTitle),
+      title: LuminaDialogTitle(
+        t.membersInviteTitle,
+        icon: Icons.person_add_alt_1_outlined,
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
@@ -940,6 +943,7 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.membersAdjustPointsTitle,
+      icon: Icons.star_rounded,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -1035,7 +1039,10 @@ Future<void> _showOwnerMustTransfer(
     context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: Text(t.membersLeaveOwnerTitle),
+      title: LuminaDialogTitle(
+        t.membersLeaveOwnerTitle,
+        icon: Icons.key_outlined,
+      ),
       content: Text(
         t.membersLeaveOwnerBody,
         key: const Key('members-leave-owner-body'),
@@ -1132,7 +1139,11 @@ class _LeaveSpaceDialogState extends ConsumerState<_LeaveSpaceDialog> {
     final alert = TextStyle(color: scheme.error, fontWeight: FontWeight.w600);
     return AlertDialog(
       scrollable: true,
-      title: Text(t.membersLeaveTitle),
+      title: LuminaDialogTitle(
+        t.membersLeaveTitle,
+        icon: Icons.logout,
+        tone: LuminaBadgeTone.error,
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
@@ -1233,6 +1244,7 @@ class _CreateInviteRoleDialogState extends State<_CreateInviteRoleDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.membersInvite,
+      icon: Icons.person_add_alt_1_outlined,
       submitKey: const Key('members-invite-create-confirm'),
       submitLabel: t.membersInviteCreateConfirm,
       onSubmit: () => closeDialog(context, _role),

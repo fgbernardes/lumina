@@ -10,6 +10,7 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 
 /// Aceita um convite a partir do deep link `/invite/<código>`.
@@ -86,7 +87,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: LuminaSpacing.md,
                   children: [
-                    const Center(child: LuminaMascot(size: 80)),
+                    const Center(child: LumaWelcomeIllustration(height: 104)),
                     // Sem o nome (convite que já não serve ou servidor por
                     // atualizar) fica só o texto neutro.
                     if (spaceName != null && spaceName.isNotEmpty)

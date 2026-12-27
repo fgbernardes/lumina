@@ -956,6 +956,7 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.authResetTitle,
+      icon: Icons.lock_reset,
       formKey: _form,
       busy: _busy,
       error: _error,

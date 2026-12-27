@@ -560,6 +560,7 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.shoppingCreateTitle,
+      icon: Icons.add_shopping_cart,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -625,6 +626,7 @@ class _EditQuantityDialogState extends State<_EditQuantityDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.shoppingEditQuantity,
+      icon: Icons.edit_outlined,
       submitKey: const Key('shopping-qty-save'),
       submitLabel: t.shoppingSave,
       onSubmit: _save,

@@ -364,6 +364,7 @@ class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceCreateTitle,
+      icon: Icons.add_home_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -442,6 +443,7 @@ class _AcceptInviteDialogState extends ConsumerState<_AcceptInviteDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spacesAcceptInviteTitle,
+      icon: Icons.mail_outline,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -513,6 +515,7 @@ class _RenameSpaceDialogState extends ConsumerState<_RenameSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceRenameTitle,
+      icon: Icons.edit_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -584,6 +587,7 @@ class _DeleteSpaceDialogState extends ConsumerState<_DeleteSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceDeleteTitle,
+      icon: Icons.warning_amber_rounded,
       formKey: _form,
       busy: _busy,
       error: _error,

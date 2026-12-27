@@ -783,6 +783,7 @@
   "tasksPointsLabel": "Pontos (0 a 100)",
   "tasksPointsInvalid": "Os pontos têm de ser um número inteiro entre 0 e 100.",
   "tasksPointsSave": "Guardar pontos",
+  "tasksDetailsTitle": "Onde, quando e quem",
   "tasksCpeTitle": "Responsabilidade (CPE)",
   "tasksCpeConceived": "Conceção",
   "tasksCpePlanned": "Planeamento",

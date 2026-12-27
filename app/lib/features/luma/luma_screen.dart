@@ -16,6 +16,7 @@ import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
+import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
@@ -742,61 +743,54 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
         for (final rm in rule.membersInOrder) _nameOf(t, rm.userId),
     ];
     final busy = _deleting.contains(rule.id);
-    return LuminaCard(
-      padding: EdgeInsets.zero,
+    final colors = Theme.of(context).colorScheme;
+    return LuminaItemCard(
+      key: Key('luma-rule-${rule.id}'),
       onTap: busy ? null : () => _edit(rule),
-      child: ListTile(
-        key: Key('luma-rule-${rule.id}'),
-        contentPadding: luminaTilePadding(hasMenu: true),
-        leading: LuminaZoneFurniture(
-          kind: zone?.kind ?? ZoneKind.other,
-          size: 42,
-          showBackdrop: true,
-        ),
-        title: Text(rule.title, style: Theme.of(context).textTheme.titleSmall),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              _subtitle(t, rule, zone == null ? null : zoneLabel(t, zone.name)),
-            ),
-            if (people.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              ExcludeSemantics(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final person in people.take(4))
-                      LuminaMemberAvatar(name: person, size: 26),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-        trailing: LuminaItemMenu(
-          key: Key('luma-rule-menu-${rule.id}'),
-          itemName: rule.title,
-          enabled: !busy,
-          actions: [
-            LuminaMenuAction(
-              key: Key('luma-rule-edit-${rule.id}'),
-              icon: Icons.edit_outlined,
-              label: t.lumaEditRule,
-              onSelected: () => _edit(rule),
-            ),
-            LuminaMenuAction(
-              key: Key('luma-rule-delete-${rule.id}'),
-              icon: Icons.delete_outline,
-              label: t.lumaRuleDelete,
-              destructive: true,
-              onSelected: () => _deleteRule(rule),
-            ),
-          ],
-        ),
+      leading: LuminaZoneFurniture(
+        kind: zone?.kind ?? ZoneKind.other,
+        size: 42,
+        showBackdrop: true,
       ),
+      title: rule.title,
+      menu: LuminaItemMenu(
+        key: Key('luma-rule-menu-${rule.id}'),
+        itemName: rule.title,
+        enabled: !busy,
+        actions: [
+          LuminaMenuAction(
+            key: Key('luma-rule-edit-${rule.id}'),
+            icon: Icons.edit_outlined,
+            label: t.lumaEditRule,
+            onSelected: () => _edit(rule),
+          ),
+          LuminaMenuAction(
+            key: Key('luma-rule-delete-${rule.id}'),
+            icon: Icons.delete_outline,
+            label: t.lumaRuleDelete,
+            destructive: true,
+            onSelected: () => _deleteRule(rule),
+          ),
+        ],
+      ),
+      children: [
+        Text(
+          _subtitle(t, rule, zone == null ? null : zoneLabel(t, zone.name)),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: colors.onSurfaceVariant),
+        ),
+        if (people.isNotEmpty)
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final person in people.take(4))
+                  LuminaMemberAvatar(name: person, size: 30),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

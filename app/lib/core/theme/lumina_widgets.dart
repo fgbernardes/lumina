@@ -169,6 +169,66 @@ class LuminaCard extends StatelessWidget {
 
 enum LuminaBadgeTone { success, warning, error, info, neutral }
 
+/// Fundo e letra de cada tom, já verificados para contraste.
+(Color, Color) luminaToneColors(LuminaBadgeTone tone, {required bool dark}) =>
+    switch (tone) {
+      LuminaBadgeTone.success =>
+        dark
+            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
+            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
+      LuminaBadgeTone.warning =>
+        dark
+            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
+            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
+      LuminaBadgeTone.error =>
+        dark
+            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
+            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
+      LuminaBadgeTone.info =>
+        dark
+            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
+            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
+      LuminaBadgeTone.neutral =>
+        dark
+            ? (
+                LuminaTokens.escuroSuperficieSuave,
+                LuminaTokens.escuroTextoPrimario,
+              )
+            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
+    };
+
+/// Ícone num quadrado de cantos redondos com a cor do tom. Só enfeita: o texto
+/// ao lado diz sempre o mesmo.
+class LuminaIconTile extends StatelessWidget {
+  const LuminaIconTile(
+    this.icon, {
+    super.key,
+    this.tone = LuminaBadgeTone.success,
+    this.size = 40,
+  });
+
+  final IconData icon;
+  final LuminaBadgeTone tone;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = luminaToneColors(
+      tone,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(LuminaRadius.sm),
+      ),
+      child: Icon(icon, color: foreground, size: size * 0.55),
+    );
+  }
+}
+
 /// Etiqueta semantica acessivel: apresenta sempre icone e texto (nunca so cor).
 class LuminaStatusBadge extends StatelessWidget {
   const LuminaStatusBadge({
@@ -187,31 +247,7 @@ class LuminaStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = switch (tone) {
-      LuminaBadgeTone.success =>
-        isDark
-            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
-            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
-      LuminaBadgeTone.warning =>
-        isDark
-            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
-            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
-      LuminaBadgeTone.error =>
-        isDark
-            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
-            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
-      LuminaBadgeTone.info =>
-        isDark
-            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
-            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
-      LuminaBadgeTone.neutral =>
-        isDark
-            ? (
-                LuminaTokens.escuroSuperficieSuave,
-                LuminaTokens.escuroTextoPrimario,
-              )
-            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
-    };
+    final (bg, fg) = luminaToneColors(tone, dark: isDark);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -458,32 +494,6 @@ class LuminaStatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final (iconBg, iconFg) = switch (tone) {
-      LuminaBadgeTone.success =>
-        isDark
-            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
-            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
-      LuminaBadgeTone.warning =>
-        isDark
-            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
-            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
-      LuminaBadgeTone.error =>
-        isDark
-            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
-            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
-      LuminaBadgeTone.info =>
-        isDark
-            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
-            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
-      LuminaBadgeTone.neutral =>
-        isDark
-            ? (
-                LuminaTokens.escuroSuperficieSuave,
-                LuminaTokens.escuroTextoPrimario,
-              )
-            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
-    };
 
     return LuminaCard(
       onTap: onTap,
@@ -491,15 +501,7 @@ class LuminaStatTile extends StatelessWidget {
       child: Row(
         key: tileKey,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(LuminaRadius.sm),
-            ),
-            child: Icon(icon, color: iconFg, size: 22),
-          ),
+          LuminaIconTile(icon, tone: tone),
           const SizedBox(width: 12),
           Expanded(
             child: LuminaSplitRow(
@@ -662,32 +664,6 @@ class LuminaCompactStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final (iconBg, iconFg) = switch (tone) {
-      LuminaBadgeTone.success =>
-        isDark
-            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
-            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
-      LuminaBadgeTone.warning =>
-        isDark
-            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
-            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
-      LuminaBadgeTone.error =>
-        isDark
-            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
-            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
-      LuminaBadgeTone.info =>
-        isDark
-            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
-            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
-      LuminaBadgeTone.neutral =>
-        isDark
-            ? (
-                LuminaTokens.escuroSuperficieSuave,
-                LuminaTokens.escuroTextoPrimario,
-              )
-            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
-    };
 
     return LuminaCard(
       margin: EdgeInsets.zero,
@@ -699,15 +675,7 @@ class LuminaCompactStatCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           LuminaSplitRow(
-            start: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(LuminaRadius.sm),
-              ),
-              child: Icon(icon, color: iconFg, size: 19),
-            ),
+            start: LuminaIconTile(icon, tone: tone, size: 34),
             end: rewardStyle
                 ? LuminaPointsBadge(label: value, compact: true)
                 : _BigValue(value),
