@@ -160,7 +160,8 @@ class FloorplanGrid extends StatelessWidget {
       math.max(12, z.height * cell - 2 * _wallRoom),
     );
     final decoration = decorations[z.id] ?? ZoneDecoration.none;
-    final content = _FloorplanZoneCell(
+    final editing = this.editing;
+    Widget cellAs(_ZoneLook look) => _FloorplanZoneCell(
       zone: z,
       label: zoneLabel(t, z.name),
       selected: z.id == selectedZoneId,
@@ -168,17 +169,25 @@ class FloorplanGrid extends StatelessWidget {
       decoration: decoration,
       cell: cell,
       onTap: onZoneTap == null ? null : () => onZoneTap!(z),
-      bare: editing?.zone.id == z.id,
-      showFurniture: editing?.showFurniture ?? true,
+      look: look,
+      showFurniture:
+          look != _ZoneLook.active || (editing?.showFurniture ?? true),
     );
     if (editing != null) {
       return Positioned.fromRect(
         rect: visible,
         child: ExcludeSemantics(
           child: IgnorePointer(
-            child: editing!.zone.id == z.id
-                ? content
-                : Opacity(opacity: 0.55, child: content),
+            child: editing.zone.id == z.id
+                ? cellAs(_ZoneLook.active)
+                // O nome fica com a cor inteira, para se ler.
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Opacity(opacity: 0.55, child: cellAs(_ZoneLook.backdrop)),
+                      cellAs(_ZoneLook.name),
+                    ],
+                  ),
           ),
         ),
       );
@@ -208,7 +217,7 @@ class FloorplanGrid extends StatelessWidget {
               math.max(0, touch.right - visible.right),
               math.max(0, touch.bottom - visible.bottom),
             ),
-            child: content,
+            child: cellAs(_ZoneLook.full),
           ),
         ),
       ),
@@ -236,6 +245,11 @@ class FloorplanEditing {
 
 int _area(Zone zone) => zone.width * zone.height;
 
+/// O que se mostra de uma divisão. No editor, a que se está a decorar aparece
+/// sem nome, selo nem cantos, e as outras em duas camadas: o chão e os móveis
+/// esbatidos, e o nome por cima.
+enum _ZoneLook { full, active, backdrop, name }
+
 class _FloorplanZoneCell extends StatelessWidget {
   const _FloorplanZoneCell({
     required this.zone,
@@ -245,7 +259,7 @@ class _FloorplanZoneCell extends StatelessWidget {
     required this.decoration,
     required this.cell,
     required this.onTap,
-    required this.bare,
+    required this.look,
     required this.showFurniture,
   });
 
@@ -257,8 +271,7 @@ class _FloorplanZoneCell extends StatelessWidget {
   final double cell;
   final VoidCallback? onTap;
 
-  /// Sem nome, selo nem cantos: no editor, a divisão que se está a decorar.
-  final bool bare;
+  final _ZoneLook look;
   final bool showFurniture;
 
   /// Um chão escolhido é claro nos dois temas: por cima dele usam-se as cores
@@ -274,6 +287,7 @@ class _FloorplanZoneCell extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(6),
     );
+    if (look == _ZoneLook.name) return LayoutBuilder(builder: _content);
     return Material(
       color: floor == null
           ? zoneFill(zone.kind, isDark: isDark)
@@ -316,13 +330,17 @@ class _FloorplanZoneCell extends StatelessWidget {
   Widget _content(BuildContext context, BoxConstraints box) {
     final isDark = _isDark(context);
     // Com objetos colocados o móvel automático sai da frente.
-    final furnished = decoration.known.isNotEmpty || !showFurniture;
+    final furnished =
+        decoration.known.isNotEmpty || !showFurniture || look == _ZoneLook.name;
     final width = box.maxWidth;
     final height = box.maxHeight;
     // Uma divisão com uma só linha tem 18 dp de altura num telemóvel: o nome
     // vai ao meio, com o selo ao lado.
     final slim = height < 36;
-    final badge = isOk ? _okBadge(isDark, small: slim || width < 56) : null;
+    final badge = isOk && look == _ZoneLook.full
+        ? _okBadge(isDark, small: slim || width < 56)
+        : null;
+    final selected = this.selected && look == _ZoneLook.full;
     final style = Theme.of(context).textTheme.labelSmall!.copyWith(
       color: isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo,
       fontWeight: FontWeight.w700,
@@ -337,7 +355,7 @@ class _FloorplanZoneCell extends StatelessWidget {
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: slim ? 1 : 1.3),
     );
 
-    if (bare) {
+    if (look == _ZoneLook.active) {
       final side = math.min(math.min(width, height) - 12, 120.0);
       return furnished || side < 18
           ? const SizedBox.expand()
@@ -454,8 +472,13 @@ class _FloorplanZoneCell extends StatelessWidget {
   /// Fundo atrás do nome quando há objetos por baixo dele, da cor do chão.
   /// Não muda o tamanho nem o lugar do texto.
   Widget _plate(bool isDark, Widget name) {
-    if (decoration.known.isEmpty) return name;
+    if (look == _ZoneLook.backdrop) {
+      return const SizedBox.shrink();
+    }
     final floor = decoration.floor;
+    // Um chão claro esbatido sobre o tema escuro fica a meio tom.
+    final faded = look == _ZoneLook.name && floor != null;
+    if (decoration.known.isEmpty && !faded) return name;
     final color = floor == null
         ? zoneFill(zone.kind, isDark: isDark)
         : decorFloorColor(floor);

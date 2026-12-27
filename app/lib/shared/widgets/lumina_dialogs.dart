@@ -118,6 +118,7 @@ Future<bool> confirmAction(
   required String title,
   required String body,
   required String confirmLabel,
+  String? cancelLabel,
   String? warning,
   Key? bodyKey,
   Key? warningKey,
@@ -125,7 +126,7 @@ Future<bool> confirmAction(
   Key? cancelKey,
   bool destructive = false,
 }) async {
-  final cancel = AppLocalizations.of(context).cancel;
+  final cancel = cancelLabel ?? AppLocalizations.of(context).cancel;
   final confirmed = await openDialog<bool>(
     context,
     builder: (dialogContext) => AlertDialog(

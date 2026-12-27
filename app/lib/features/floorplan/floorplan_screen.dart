@@ -555,7 +555,11 @@ Future<void> _pickTemplateLocked(
     final ok = await confirmAction(
       context,
       title: t.floorplanApplyConfirmTitle,
-      body: t.floorplanApplyConfirmBody,
+      body: [
+        t.floorplanApplyConfirmBody,
+        if (_hasDecoration(container, spaceId))
+          t.floorplanApplyDecoratedWarning,
+      ].join(' '),
       confirmLabel: t.floorplanApplyConfirmAction,
       bodyKey: const Key('floorplan-apply-confirm'),
       confirmKey: const Key('floorplan-apply-confirm-ok'),
@@ -709,10 +713,15 @@ Future<void> _editZoneDialog(
   final isAdmin = members.any(
     (m) => m.userId == myId && m.role == SpaceRole.admin,
   );
+  final router = GoRouter.maybeOf(context);
   await openDialog<void>(
     context,
     barrierDismissible: false,
     builder: (ctx) => _ZoneDialog(
+      decorated: _hasDecoration(container, spaceId, initial.id),
+      onCustomize: isNew || router == null
+          ? null
+          : () => router.go(AppRoutes.customizeZone(initial.id)),
       plan: plan,
       existing: existing,
       initial: initial,
@@ -755,6 +764,20 @@ Future<void> _editZoneDialog(
   );
 }
 
+/// Verdade se há decoração guardada na divisão, ou em qualquer uma do espaço.
+/// Se não se conseguiu ler, conta que sim: mais vale avisar a mais.
+bool _hasDecoration(
+  ProviderContainer container,
+  String spaceId, [
+  String? zoneId,
+]) {
+  final decorations = container.read(zoneDecorationsForSpaceProvider(spaceId));
+  if (!decorations.hasValue) return true;
+  return zoneId == null
+      ? decorations.requireValue.isNotEmpty
+      : decorations.requireValue.containsKey(zoneId);
+}
+
 class _ZoneDialog extends StatefulWidget {
   const _ZoneDialog({
     required this.plan,
@@ -764,6 +787,8 @@ class _ZoneDialog extends StatefulWidget {
     required this.readOnly,
     required this.onSave,
     this.onDelete,
+    this.onCustomize,
+    this.decorated = false,
   });
   final Floorplan plan;
   final List<Zone> existing;
@@ -772,6 +797,12 @@ class _ZoneDialog extends StatefulWidget {
   final bool readOnly;
   final Future<void> Function(Zone zone) onSave;
   final Future<void> Function()? onDelete;
+
+  /// Abre o editor da decoração, depois de este diálogo se fechar.
+  final VoidCallback? onCustomize;
+
+  /// A divisão tem chão, cor ou objetos que se perdem ao apagá-la.
+  final bool decorated;
 
   @override
   State<_ZoneDialog> createState() => _ZoneDialogState();
@@ -890,7 +921,9 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     final ok = await confirmAction(
       context,
       title: t.floorplanZoneDeleteConfirmTitle,
-      body: t.floorplanZoneDeleteConfirmBody,
+      body: widget.decorated
+          ? t.floorplanZoneDeleteDecoratedBody
+          : t.floorplanZoneDeleteConfirmBody,
       confirmLabel: t.floorplanZoneDeleteConfirmAction,
       confirmKey: const Key('floorplan-zone-delete-confirm'),
       destructive: true,
@@ -955,6 +988,18 @@ class _ZoneDialogState extends State<_ZoneDialog> {
             _number('floorplan-zone-height', _height, t.floorplanZoneHeight),
           ],
         ),
+        if (widget.onCustomize != null)
+          OutlinedButton.icon(
+            key: const Key('floorplan-zone-customize'),
+            onPressed: _busy
+                ? null
+                : () {
+                    closeDialog(context);
+                    widget.onCustomize!();
+                  },
+            icon: const Icon(Icons.palette_outlined),
+            label: Text(t.decorCustomize),
+          ),
         if (widget.onDelete != null)
           OutlinedButton.icon(
             key: const Key('floorplan-zone-delete'),
