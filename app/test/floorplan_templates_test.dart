@@ -107,8 +107,27 @@ void main() {
     }
   }
 
+  testWidgets('numa divisão muito estreita nenhuma palavra se parte', (
+    tester,
+  ) async {
+    // A lavandaria da casa de teste só tem duas colunas de largura.
+    await openLumina(
+      tester,
+      AuditHousehold(),
+      size: commonPhone,
+      route: AppRoutes.floorplan,
+    );
+    expect(
+      (await cutTextIssues(tester)).where((i) => i.contains('partida')),
+      isEmpty,
+    );
+  });
+
   testWidgets('o selo «Em dia» não tapa nome nenhum', (tester) async {
-    for (final zones in templates.values) {
+    for (final zones in [
+      ...templates.values,
+      AuditHousehold().floorplan.zones,
+    ]) {
       await open(tester, zones);
       for (final zone in zones) {
         final cell = find.byKey(Key('floorplan-zone-${zone.id}'));

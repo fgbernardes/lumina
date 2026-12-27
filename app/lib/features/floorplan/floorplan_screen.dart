@@ -695,7 +695,7 @@ class _FloorplanZoneCell extends StatelessWidget {
     // Uma divisão com uma só linha tem 18 dp de altura num telemóvel: o nome
     // vai ao meio, com o selo ao lado.
     final slim = height < 36;
-    final badge = isOk ? _okBadge(isDark, slim: slim) : null;
+    final badge = isOk ? _okBadge(isDark, small: slim || width < 56) : null;
     final style = Theme.of(context).textTheme.labelSmall!.copyWith(
       color: isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo,
       fontWeight: FontWeight.w700,
@@ -731,7 +731,11 @@ class _FloorplanZoneCell extends StatelessWidget {
     }
 
     final line = scaler.scale(style.fontSize!) * style.height!;
-    final maxLines = ((height - 10) / line).floor().clamp(1, 3);
+    // Reticências antes de uma palavra partida a meio.
+    final wholeWords = _widestWord(context, style, scaler) <= room;
+    final maxLines = wholeWords
+        ? ((height - 10) / line).floor().clamp(1, 3)
+        : 1;
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: Directionality.of(context),
@@ -804,10 +808,7 @@ class _FloorplanZoneCell extends StatelessWidget {
     final size = style.fontSize!;
     var scale = scaler.scale(size) / size;
     while (scale > 0.8) {
-      final widest = label
-          .split(' ')
-          .map((word) => luminaTextWidth(context, word, style, scaler))
-          .reduce(math.max);
+      final widest = _widestWord(context, style, scaler);
       if (widest <= room) break;
       scale = math.max(0.8, scale * room / widest - 0.01);
       scaler = TextScaler.linear(scale);
@@ -815,11 +816,20 @@ class _FloorplanZoneCell extends StatelessWidget {
     return scaler;
   }
 
-  Widget _okBadge(bool isDark, {required bool slim}) {
+  double _widestWord(
+    BuildContext context,
+    TextStyle style,
+    TextScaler scaler,
+  ) => label
+      .split(' ')
+      .map((word) => luminaTextWidth(context, word, style, scaler))
+      .reduce(math.max);
+
+  Widget _okBadge(bool isDark, {required bool small}) {
     final color = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
     return Container(
       key: Key('floorplan-zone-ok-${zone.id}'),
-      padding: EdgeInsets.all(slim ? 1 : 2),
+      padding: EdgeInsets.all(small ? 1 : 2),
       decoration: BoxDecoration(
         color: isDark
             ? LuminaTokens.escuroSucessoFundo
@@ -827,7 +837,7 @@ class _FloorplanZoneCell extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: color, width: 1.2),
       ),
-      child: Icon(Icons.check_rounded, size: slim ? 10 : 12, color: color),
+      child: Icon(Icons.check_rounded, size: small ? 10 : 12, color: color),
     );
   }
 }

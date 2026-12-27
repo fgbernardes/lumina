@@ -19,7 +19,7 @@
 - **Planta:** nomes inteiros nos modelos T2, garagem e armazém, a 320 e a 360 dp, e chão próprio para cada tipo de divisão (`zone_floor.dart`). `floorplan_templates_test.dart` lê os modelos do `0002_floorplan_templates.sql`.
 - **Avatares:** o desenho vem sempre do `userId`, em todos os ecrãs. O anel e o ponto especiais do dono em Membros saíram, para o avatar ser igual ao dos outros ecrãs; «Dono» continua escrito.
 - **Por decidir:** o mínimo de 6 caracteres da palavra-passe não foi alterado.
-- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1151 testes Flutter e 46 ficheiros pgTAP (1185 asserções) sem falhas, com o defeito da `verify_task` assinalado.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1152 testes Flutter e 46 ficheiros pgTAP (1185 asserções) sem falhas, com o defeito da `verify_task` assinalado.
 
 ## Branch `feat/pre-1-0-hardening-a11y-e2e-tests` (endurecimento antes da 1.0)
 - Branch a partir do `main` (`99a30d5`) a 27/12/2026, já com o `1c31532`. Sem migrações.
