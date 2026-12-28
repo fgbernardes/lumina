@@ -22,6 +22,7 @@ import 'package:lumina/data/repositories/points_repository.dart';
 import 'package:lumina/data/repositories/privacy_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
+import 'package:lumina/data/repositories/shopping_suggestions_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
@@ -38,7 +39,9 @@ import 'package:lumina/domain/models/floorplan.dart';
 import 'package:lumina/domain/models/luma.dart';
 import 'package:lumina/domain/models/points_event.dart';
 import 'package:lumina/data/repositories/floorplan_repository.dart';
+import 'package:lumina/data/repositories/fairness_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
+import 'package:lumina/data/repositories/maintenance_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 import 'package:lumina/domain/models/plant.dart';
@@ -49,6 +52,7 @@ import 'package:lumina/data/repositories/editions_repository.dart';
 import 'package:lumina/data/repositories/goals_repository.dart';
 import 'package:lumina/data/repositories/space_animals_repository.dart';
 
+import 'luma_care_fakes.dart';
 import 'space_life_fakes.dart';
 
 class FakeAuth implements AuthRepository {
@@ -624,6 +628,8 @@ class FakeShopping implements ShoppingRepository {
   Future<ShoppingItem> create({
     required String spaceId,
     required String name,
+    num quantity = 1,
+    String? unit,
   }) async {
     calls.add('create:$spaceId:${name.trim()}');
     if (createGate != null) await createGate!.future;
@@ -634,6 +640,8 @@ class FakeShopping implements ShoppingRepository {
       name: name.trim(),
       status: ShoppingStatus.needed,
       createdAt: DateTime.utc(2026, 11, 29, items.length),
+      quantity: quantity,
+      unit: unit,
     );
     items.add(item);
     return item;
@@ -1384,6 +1392,32 @@ class FakeFloorplan implements FloorplanRepository {
   }
 }
 
+/// A mesma proposta, com outra pessoa numa das tarefas (0051).
+LumaProposal withAssignee(LumaProposal p, String itemId, String userId) =>
+    LumaProposal(
+      id: p.id,
+      spaceId: p.spaceId,
+      periodStart: p.periodStart,
+      periodEnd: p.periodEnd,
+      status: p.status,
+      createdAt: p.createdAt,
+      items: [
+        for (final item in p.items)
+          if (item.id == itemId)
+            LumaProposalItem(
+              id: item.id,
+              proposalId: item.proposalId,
+              ruleId: item.ruleId,
+              ruleTitle: item.ruleTitle,
+              assigneeId: userId,
+              dueAt: item.dueAt,
+              reason: 'Escolha de um admin.',
+            )
+          else
+            item,
+      ],
+    );
+
 class FakeLumaStore implements LumaStore {
   FakeLumaStore({List<LumaProposal>? proposals, List<TaskRule>? rules})
     : proposals = [...?proposals],
@@ -1397,6 +1431,7 @@ class FakeLumaStore implements LumaStore {
   Object? rulesListError;
   Object? proposeError;
   Object? approveError;
+  Object? reassignError;
   Object? rejectError;
   Object? saveRuleError;
   Completer<void>? gate;
@@ -1470,6 +1505,14 @@ class FakeLumaStore implements LumaStore {
       ),
     ];
     return id;
+  }
+
+  @override
+  Future<void> reassign(String itemId, String userId) async {
+    calls.add('reassign:$itemId:$userId');
+    await _write();
+    if (reassignError != null) throw reassignError!;
+    proposals = [for (final p in proposals) withAssignee(p, itemId, userId)];
   }
 
   @override
@@ -1763,6 +1806,9 @@ Widget scoped(
   ChildrenRepository? children,
   EditionsRepository? editions,
   DecorAccessRepository? decorAccess,
+  MaintenanceRepository? maintenance,
+  FairnessRepository? fairness,
+  ShoppingSuggestionsRepository? suggestions,
   DateTime Function()? clock,
   Stream<Uri>? deepLinks,
   LuminaCuePlayer? haptics,
@@ -1802,6 +1848,13 @@ Widget scoped(
     editionsRepositoryProvider.overrideWithValue(editions ?? FakeEditions()),
     decorAccessRepositoryProvider.overrideWithValue(
       decorAccess ?? FakeDecorAccess(),
+    ),
+    maintenanceRepositoryProvider.overrideWithValue(
+      maintenance ?? FakeMaintenance(),
+    ),
+    fairnessRepositoryProvider.overrideWithValue(fairness ?? FakeFairness()),
+    shoppingSuggestionsRepositoryProvider.overrideWithValue(
+      suggestions ?? FakeSuggestions(),
     ),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (haptics != null) hapticPlayerProvider.overrideWithValue(haptics),

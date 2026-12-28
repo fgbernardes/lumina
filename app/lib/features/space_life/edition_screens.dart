@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
@@ -108,12 +109,15 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = friendlyErrorMessage(
-          t,
-          e,
-          fallback: t.editionInviteError,
-          creating: true,
-        );
+        // O único conflito possível é a pessoa já ter aceitado um convite.
+        _error = e is PostgrestException && e.code == '23505'
+            ? t.editionInviteAlready
+            : friendlyErrorMessage(
+                t,
+                e,
+                fallback: t.editionInviteError,
+                creating: true,
+              );
       });
     }
   }
@@ -273,7 +277,6 @@ class _RedeemCodeScreenState extends ConsumerState<RedeemCodeScreen> {
   bool _busy = false;
   bool _done = false;
   bool _missing = false;
-  String? _spaceId;
   String? _error;
 
   @override
@@ -291,18 +294,13 @@ class _RedeemCodeScreenState extends ConsumerState<RedeemCodeScreen> {
       _error = null;
     });
     try {
-      final spaceId = await container
-          .read(editionsRepositoryProvider)
-          .redeem(_code.text);
-      container
-        ..invalidate(mySpacesProvider)
-        ..invalidate(editionForSpaceProvider)
-        ..invalidate(decorAccessForSpaceProvider);
+      await container.read(editionsRepositoryProvider).redeem(_code.text);
+      // O acesso é da pessoa, em qualquer espaço. Não entra em nenhum novo.
+      container.invalidate(decorAccessForSpaceProvider);
       if (!mounted) return;
       setState(() {
         _busy = false;
         _done = true;
-        _spaceId = spaceId;
       });
     } catch (e) {
       if (!mounted) return;
@@ -318,16 +316,12 @@ class _RedeemCodeScreenState extends ConsumerState<RedeemCodeScreen> {
     }
   }
 
-  Future<void> _go() async {
-    final router = GoRouter.of(context);
-    final spaceId = _spaceId;
-    if (spaceId == null) {
-      router.go(AppRoutes.spaces);
-      return;
-    }
-    await ref.read(currentSpaceProvider.notifier).select(spaceId);
-    router.go(AppRoutes.dashboard);
-  }
+  /// Volta à casa em que estava ou, sem nenhuma escolhida, à lista de espaços.
+  void _go() => context.go(
+    ref.read(currentSpaceProvider) == null
+        ? AppRoutes.spaces
+        : AppRoutes.dashboard,
+  );
 
   @override
   Widget build(BuildContext context) {

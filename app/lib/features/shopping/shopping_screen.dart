@@ -19,6 +19,7 @@ import '../../core/errors/friendly_error.dart';
 import '../../domain/models/shopping_item.dart';
 import '../expenses/expenses_screen.dart';
 import '../../domain/models/space_member.dart';
+import 'shopping_suggestions.dart';
 
 /// Filtro rápido aberto a partir do painel pessoal (R-28).
 enum ShoppingFilter { needed }
@@ -220,6 +221,9 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
 
   @override
   Widget build(BuildContext context) {
+    // Fora do ecrã, a lista desmonta as sugestões. Sem isto voltavam a pedir-se
+    // ao subir e a página saltava.
+    ref.listen(shoppingSuggestionsForSpaceProvider(widget.spaceId), (_, _) {});
     final t = AppLocalizations.of(context);
     final p = shoppingForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
@@ -349,6 +353,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 onTap: () =>
                     GoRouter.maybeOf(context)?.push(AppRoutes.expenses),
               ),
+              if (!filterActive) ShoppingSuggestions(spaceId: widget.spaceId),
               LuminaSectionHeader(
                 title: t.shoppingSectionNeeded,
                 key: const Key('shopping-section-needed'),

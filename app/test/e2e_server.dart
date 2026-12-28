@@ -1476,6 +1476,8 @@ class _ShoppingTable extends _Table implements ShoppingRepository {
   Future<ShoppingItem> create({
     required String spaceId,
     required String name,
+    num quantity = 1,
+    String? unit,
   }) => server._write('create_item', () {
     if (!server._isMember(spaceId, me)) {
       _refuse('new row violates row-level security policy', _noPermission);
@@ -1489,6 +1491,8 @@ class _ShoppingTable extends _Table implements ShoppingRepository {
       name: name.trim(),
       status: ShoppingStatus.needed,
       createdAt: server._stamp(),
+      quantity: quantity,
+      unit: unit,
       addedBy: me,
     );
     server._items.add(_Item(item));
@@ -1893,6 +1897,25 @@ class _LumaTables extends _Table implements LumaStore {
         reviewedBy: me,
         reviewedAt: server._stamp(),
       );
+
+  /// `luma_reassign_item`: só numa proposta por rever e para quem é membro.
+  @override
+  Future<void> reassign(String itemId, String userId) =>
+      server._write('luma_reassign_item', () {
+        final proposal = _pending(
+          server._proposals
+              .firstWhere((p) => p.items.any((i) => i.id == itemId))
+              .id,
+        );
+        if (!server._isMember(proposal.spaceId, userId)) {
+          _refuse('A pessoa tem de ser membro do espaço', _invalid);
+        }
+        server._proposals[server._proposals.indexOf(proposal)] = withAssignee(
+          proposal,
+          itemId,
+          userId,
+        );
+      });
 
   /// `luma_approve`: cria uma tarefa por sugestão e a rotação avança.
   @override

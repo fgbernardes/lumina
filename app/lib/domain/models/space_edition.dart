@@ -11,13 +11,19 @@ class SpaceEdition {
   final String codePrefix;
 }
 
-/// Como vai ficar o código `AVA[nome][número]`, ou nulo se o nome ainda não tem
-/// nenhuma letra. O número final é do servidor, para não haver dois iguais.
+/// Como vai ficar o código, ou nulo se o nome ainda não tem nenhuma letra. Segue
+/// as contas do servidor (0053): só o primeiro nome, em minúsculas simples e com
+/// 20 letras no máximo. O número final é do servidor, para não haver dois iguais.
 String? previewEditionCode(SpaceEdition edition, String name) {
-  final plain = searchable(name)
-      .replaceAll(RegExp('[^a-z0-9]'), '')
-      .toUpperCase();
-  return plain.isEmpty ? null : '${edition.codePrefix}${plain}1';
+  if (!RegExp(r'\p{L}', unicode: true).hasMatch(name)) return null;
+  final first = searchable(name.trim())
+      .split(RegExp(r'\s+'))
+      .first
+      .replaceAll(RegExp('[^a-z]'), '');
+  final plain = first.isEmpty
+      ? 'convite'
+      : first.substring(0, first.length > 20 ? 20 : first.length);
+  return '${edition.codePrefix}${plain}1';
 }
 
 /// O código tal como se envia: sem espaços e em maiúsculas, para se poder

@@ -91,6 +91,32 @@ class SpaceAsync<T> extends StatelessWidget {
   );
 }
 
+/// O mesmo que [SpaceAsync] para uma parte de um ecrã que já se desloca.
+class SpaceSectionAsync<T> extends StatelessWidget {
+  const SpaceSectionAsync({
+    super.key,
+    required this.value,
+    required this.errorMessage,
+    required this.onRetry,
+    required this.builder,
+  });
+
+  final AsyncValue<T> value;
+  final String errorMessage;
+  final VoidCallback onRetry;
+  final Widget Function(T data) builder;
+
+  @override
+  Widget build(BuildContext context) => value.when(
+    skipLoadingOnReload: true,
+    loading: () => const LuminaLoading(),
+    error: (e, _) => isFeatureMissing(e)
+        ? const FeatureMissing()
+        : LuminaLoadError(message: errorMessage, error: e, onRetry: onRetry),
+    data: builder,
+  );
+}
+
 /// O servidor ainda não tem esta parte.
 class FeatureMissing extends StatelessWidget {
   const FeatureMissing({super.key = const Key('feature-missing')});
