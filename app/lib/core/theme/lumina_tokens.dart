@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Tokens visuais oficiais da Lumina 1.0 (paleta fechada a 26/12/2026).
+/// Tokens visuais da Lumina fechados a 26/12/2026: as cores do tema Verde-água
+/// e dos objetos ilustrados, e as medidas comuns a todos os temas.
 /// Verificados para contraste WCAG 2.2 AA (ADR-034, ADR-035).
+///
+/// Os ecrãs não usam estas cores diretamente: pedem-nas a `context.palette`,
+/// que segue o tema de cor escolhido (ADR-064).
 class LuminaTokens {
   const LuminaTokens._();
 
@@ -156,10 +160,14 @@ class LuminaRadius {
 class LuminaShadows {
   const LuminaShadows._();
 
-  static List<BoxShadow> card(Brightness brightness) {
-    if (brightness == Brightness.dark) return const [];
-    return const [
-      BoxShadow(color: Color(0x14263D42), blurRadius: 16, offset: Offset(0, 4)),
+  static List<BoxShadow> card(ColorScheme scheme) {
+    if (scheme.brightness == Brightness.dark) return const [];
+    return [
+      BoxShadow(
+        color: scheme.shadow,
+        blurRadius: 16,
+        offset: const Offset(0, 4),
+      ),
     ];
   }
 }

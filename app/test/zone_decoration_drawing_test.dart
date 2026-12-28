@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/lumina_tokens.dart';
 import 'package:lumina/domain/models/decor_parts.dart';
 import 'package:lumina/domain/models/enums.dart';
@@ -13,7 +15,6 @@ import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/decoration/decor_items_paint.dart';
 import 'package:lumina/features/floorplan/decoration/decor_objects.dart';
 import 'package:lumina/features/floorplan/decoration/decor_surfaces.dart';
-import 'package:lumina/features/floorplan/floorplan_grid.dart';
 import 'package:lumina/features/floorplan/floorplan_walls.dart';
 import 'package:lumina/features/floorplan/zone_floor.dart';
 import 'package:lumina/shared/widgets/lumina_illustrations.dart';
@@ -304,50 +305,48 @@ void main() {
     });
   });
 
-  test('os contrastes cumprem as WCAG 2.2 AA', () {
-    for (final floor in DecorFloor.values) {
-      final ground = decorFloorColor(floor);
-      expect(
-        contrastRatio(LuminaTokens.azulPetroleo, ground),
-        greaterThan(7),
-        reason: 'nome e contorno sobre ${floor.key}',
-      );
-      expect(
-        contrastRatio(LuminaTokens.verdeProfundo, ground),
-        greaterThan(3),
-        reason: 'seleção sobre ${floor.key}',
-      );
-      expect(
-        contrastRatio(decorErrorColor(onDark: false), ground),
-        greaterThan(3),
-        reason: 'erro sobre ${floor.key}',
-      );
-      for (final wall in DecorWall.values) {
-        expect(
-          contrastRatio(decorWallColor(wall, onDark: false), ground),
-          greaterThan(3),
-          reason: '${wall.key} sobre ${floor.key}',
-        );
-      }
-    }
-    for (final kind in ZoneKind.values) {
-      for (final onDark in [false, true]) {
-        final ground = zoneFill(kind, isDark: onDark);
-        for (final wall in DecorWall.values) {
+  for (final theme in LuminaColorTheme.values) {
+    test('os contrastes cumprem as WCAG 2.2 AA em ${theme.name}', () {
+      void check(LuminaPalette ground, Color floor, bool onDark, String where) {
+        final c = ground.scheme;
+        for (final (what, color, min) in [
+          ('nome', c.onSurface, 4.5),
+          ('traço', decorInk(onDark: onDark), 4.5),
+          ('seleção', c.primary, 3),
+          ('erro', c.error, 3),
+          for (final wall in DecorWall.values)
+            (wall.key, decorWallColor(wall, onDark: onDark), 3),
+        ]) {
           expect(
-            contrastRatio(decorWallColor(wall, onDark: onDark), ground),
-            greaterThan(3),
-            reason: '${wall.key} sobre ${kind.name}, escuro: $onDark',
+            contrastRatio(color, floor),
+            greaterThan(min),
+            reason: '$what sobre $where, chão escuro: $onDark',
           );
         }
+        // O foco vê-se contra o chão ou contra a risca que o acompanha.
         expect(
-          contrastRatio(decorErrorColor(onDark: onDark), ground),
+          math.max(
+            contrastRatio(ground.focus, floor),
+            contrastRatio(ground.focus, ground.focusHalo),
+          ),
           greaterThan(3),
-          reason: 'erro sobre ${kind.name}, escuro: $onDark',
+          reason: 'foco sobre $where',
         );
       }
-    }
-  });
+
+      for (final floor in DecorFloor.values) {
+        check(theme.light, decorFloorColor(floor), false, floor.key);
+      }
+      for (final palette in [theme.light, theme.dark]) {
+        final onDark = palette.darkZones;
+        final ground = onDark ? theme.dark : theme.light;
+        for (final kind in ZoneKind.values) {
+          final floor = palette.zones.of(kind);
+          check(ground, floor, onDark, kind.name);
+        }
+      }
+    });
+  }
 
   group('planta', () {
     Future<AuditHousehold> open(
@@ -355,6 +354,7 @@ void main() {
       Map<String, ZoneDecoration> decorations = const {},
       SpaceRole role = SpaceRole.admin,
       ThemeMode mode = ThemeMode.light,
+      LuminaColorTheme colorTheme = LuminaColorTheme.standard,
       Object? error,
     }) async {
       final home = AuditHousehold(role: role);
@@ -366,6 +366,7 @@ void main() {
         home,
         size: commonPhone,
         mode: mode,
+        colorTheme: colorTheme,
         route: AppRoutes.floorplan,
       );
       return home;
@@ -423,33 +424,41 @@ void main() {
       expect(_inZone('z-s', LuminaZoneFurniture), findsOneWidget);
     });
 
-    testWidgets('sobre um chão escolhido o tema escuro usa as cores do claro', (
-      tester,
-    ) async {
-      await open(
-        tester,
-        mode: ThemeMode.dark,
-        decorations: {
-          'z-s': _furnished,
-          'z-k': ZoneDecoration(
-            objects: const [
-              DecorObject(id: 'o9', catalogKey: 'stove', x: 500, y: 500),
-            ],
-          ),
-        },
-      );
-      DecorObjectsPainter painter(String id) => _inZone(id, CustomPaint)
-          .evaluate()
-          .map((e) => (e.widget as CustomPaint).painter)
-          .whereType<DecorObjectsPainter>()
-          .single;
-      Color nameColor(String id) =>
-          tester.widget<Text>(_inZone(id, Text)).style!.color!;
-      expect(painter('z-s').onDark, isFalse);
-      expect(nameColor('z-s'), LuminaTokens.azulPetroleo);
-      expect(painter('z-k').onDark, isTrue);
-      expect(nameColor('z-k'), LuminaTokens.marfim);
-    });
+    for (final theme in LuminaColorTheme.values) {
+      testWidgets('no modo escuro cada chão tem as cores certas por cima '
+          '(${theme.name})', (tester) async {
+        await open(
+          tester,
+          mode: ThemeMode.dark,
+          colorTheme: theme,
+          decorations: {
+            'z-s': _furnished,
+            'z-k': ZoneDecoration(
+              objects: const [
+                DecorObject(id: 'o9', catalogKey: 'stove', x: 500, y: 500),
+              ],
+            ),
+          },
+        );
+        DecorObjectsPainter painter(String id) => _inZone(id, CustomPaint)
+            .evaluate()
+            .map((e) => (e.widget as CustomPaint).painter)
+            .whereType<DecorObjectsPainter>()
+            .single;
+        Color nameColor(String id) =>
+            tester.widget<Text>(_inZone(id, Text)).style!.color!;
+        // Um chão escolhido é sempre claro.
+        expect(painter('z-s').onDark, isFalse);
+        expect(nameColor('z-s'), theme.light.scheme.onSurface);
+        // O chão de origem só é escuro no Verde-água.
+        final dark = theme == LuminaColorTheme.verdeAgua;
+        expect(painter('z-k').onDark, dark);
+        expect(
+          nameColor('z-k'),
+          (dark ? theme.dark : theme.light).scheme.onSurface,
+        );
+      });
+    }
 
     testWidgets(
       'se a decoração falhar a planta abre e deixa tentar outra vez',

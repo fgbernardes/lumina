@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
@@ -187,7 +188,6 @@ class _PrivacyTopicBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -195,16 +195,10 @@ class _PrivacyTopicBlock extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: isDark
-                ? LuminaTokens.escuroMentaSuave
-                : LuminaTokens.mentaSuave,
+            color: context.palette.tint,
             borderRadius: BorderRadius.circular(LuminaRadius.sm),
           ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo,
-          ),
+          child: Icon(icon, size: 20, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 12),
         Expanded(

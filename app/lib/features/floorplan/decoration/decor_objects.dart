@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/lumina_palette.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/plant.dart';
@@ -10,14 +11,10 @@ import '../../../domain/models/zone_decoration.dart';
 import 'decor_art.dart';
 import 'decor_items_paint.dart';
 
-/// Cor dos contornos e dos nomes numa divisão: petróleo sobre chão claro,
-/// marfim sobre o chão por defeito do tema escuro.
+/// Traço dos objetos desenhados, igual em todos os temas de cor: petróleo sobre
+/// chão claro, marfim sobre chão escuro.
 Color decorInk({required bool onDark}) =>
     onDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
-
-/// Vermelho do que não cabe, sempre com um ícone ou um texto ao lado.
-Color decorErrorColor({required bool onDark}) =>
-    onDark ? LuminaTokens.escuroErroTexto : LuminaTokens.erroTexto;
 
 /// Retângulo de [spot] na divisão, em dp.
 Rect decorSpotRect(DecorSpot spot, double cell) => Rect.fromLTWH(
@@ -111,6 +108,7 @@ class DecorObjectsPainter extends CustomPainter {
     required this.room,
     required this.cell,
     required this.onDark,
+    required this.ground,
     this.origin = Offset.zero,
   }) : super(repaint: DecorArt.instance);
 
@@ -118,8 +116,11 @@ class DecorObjectsPainter extends CustomPainter {
   final DecorRoom room;
   final double cell;
 
-  /// Verdadeiro no tema escuro com o chão por defeito.
+  /// O chão da divisão é escuro?
   final bool onDark;
+
+  /// Cores dos avisos por cima deste chão, no tema em uso.
+  final LuminaPalette ground;
 
   /// Onde começa a grelha da divisão nesta tela.
   final Offset origin;
@@ -141,14 +142,9 @@ class DecorObjectsPainter extends CustomPainter {
         room.spotOf(object),
         cell,
       ).intersect(whole.deflate(2.5));
-      final color = decorErrorColor(onDark: onDark);
+      final color = ground.scheme.error;
       paintDashedOutline(canvas, rect, color);
-      paintDecorWarning(
-        canvas,
-        rect,
-        color,
-        onDark ? LuminaTokens.escuroCartao : LuminaTokens.marfim,
-      );
+      paintDecorWarning(canvas, rect, color, ground.groundHalo);
     }
     canvas.restore();
   }
@@ -160,6 +156,7 @@ class DecorObjectsPainter extends CustomPainter {
       old.room.height != room.height ||
       old.cell != cell ||
       old.onDark != onDark ||
+      old.ground != ground ||
       old.origin != origin;
 }
 

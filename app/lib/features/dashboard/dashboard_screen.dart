@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
@@ -506,6 +507,8 @@ class SpaceDashboardPanel extends ConsumerWidget {
               tone: LuminaBadgeTone.warning,
             ),
         ];
+        // As medalhas são claras nos dois modos.
+        final medals = context.groundPalette(dark: false);
         final right = <Widget>[
           LuminaSectionHeader(title: t.dashRanking, showAccent: true),
           if (d.ranking.isEmpty)
@@ -522,9 +525,9 @@ class SpaceDashboardPanel extends ConsumerWidget {
                       key: Key('rank-${r.userId}'),
                       leading: CircleAvatar(
                         backgroundColor: i == 0
-                            ? LuminaTokens.mel
-                            : LuminaTokens.superficieSuave,
-                        foregroundColor: LuminaTokens.noite,
+                            ? medals.amber
+                            : medals.surfaceSoft,
+                        foregroundColor: medals.onAmber,
                         child: Text(
                           '${i + 1}.',
                           style: const TextStyle(fontWeight: FontWeight.w800),

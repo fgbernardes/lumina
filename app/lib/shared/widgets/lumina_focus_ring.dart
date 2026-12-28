@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 
 /// Contorno do foco por teclado, igual em toda a app (WCAG 2.2: 2.4.7 e
@@ -26,8 +27,13 @@ class LuminaFocusRing extends StatefulWidget {
   State<LuminaFocusRing> createState() => _LuminaFocusRingState();
 }
 
-/// Onde está o comando com foco e que forma tem.
-typedef FocusRingTarget = ({Rect rect, ShapeBorder? shape});
+/// Onde está o comando com foco, que forma tem e as cores do tema dele: a
+/// entrada tem sempre o seu, seja qual for o da app.
+typedef FocusRingTarget = ({
+  Rect rect,
+  ShapeBorder? shape,
+  LuminaPalette palette,
+});
 
 class _LuminaFocusRingState extends State<LuminaFocusRing> {
   final _target = ValueNotifier<FocusRingTarget?>(null);
@@ -108,7 +114,11 @@ class _LuminaFocusRingState extends State<LuminaFocusRing> {
     final rect = _visibleRect(box);
     // Um comando com foco que a lista guardou fora do ecrã não tem posição.
     if (!rect.isFinite || rect.isEmpty) return null;
-    return (rect: rect, shape: _shapeOf(context, box.size));
+    return (
+      rect: rect,
+      shape: _shapeOf(context, box.size),
+      palette: context.palette,
+    );
   }
 
   /// Campos de texto (o contorno está por cima do cursor) e listas pendentes
@@ -176,44 +186,27 @@ class _LuminaFocusRingState extends State<LuminaFocusRing> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        widget.child,
-        Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: FocusRingPainter(
-                  target: _target,
-                  color: isDark
-                      ? LuminaTokens.focoEscuro
-                      : LuminaTokens.focoClaro,
-                  halo: isDark ? LuminaTokens.onAccent : Colors.white,
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      widget.child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(painter: FocusRingPainter(target: _target)),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 /// Traço da cor de foco com um halo contrastante dos dois lados: vê-se sobre
 /// qualquer fundo, incluindo os botões cheios e as fichas coloridas.
 class FocusRingPainter extends CustomPainter {
-  FocusRingPainter({
-    required this.target,
-    required this.color,
-    required this.halo,
-  }) : super(repaint: target);
+  FocusRingPainter({required this.target}) : super(repaint: target);
 
   final ValueListenable<FocusRingTarget?> target;
-  final Color color;
-  final Color halo;
 
   static const double _haloWidth = 1.5;
   static const double _stroke = LuminaTokens.focusWidth;
@@ -237,13 +230,13 @@ class FocusRingPainter extends CustomPainter {
         path,
         paint
           ..strokeWidth = _stroke + 2 * _haloWidth
-          ..color = halo,
+          ..color = value.palette.focusHalo,
       )
       ..drawPath(
         path,
         paint
           ..strokeWidth = _stroke
-          ..color = color,
+          ..color = value.palette.focus,
       );
   }
 
@@ -261,7 +254,5 @@ class FocusRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FocusRingPainter oldDelegate) =>
-      oldDelegate.target != target ||
-      oldDelegate.color != color ||
-      oldDelegate.halo != halo;
+      oldDelegate.target != target;
 }

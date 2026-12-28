@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/gen/app_localizations.dart';
+import '../../../core/theme/lumina_palette.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../domain/models/zone_decoration.dart';
 import 'decor_art.dart';
@@ -130,15 +131,16 @@ class _DecorationStageState extends State<DecorationStage> {
         child: ListenableBuilder(
           listenable: Listenable.merge([_draft, widget.focusNode]),
           builder: (context, _) {
-            final onDark =
-                Theme.of(context).brightness == Brightness.dark &&
-                _draft.current.floor == null;
+            final onDark = context.darkGround(
+              chosenFloor: _draft.current.floor != null,
+            );
             final selected = _draft.selected;
             return CustomPaint(
               painter: _StagePainter(
                 room: _draft.room,
                 cell: widget.cell,
                 onDark: onDark,
+                ground: context.groundPalette(dark: onDark),
                 ghost: _draft.ghost,
                 selected: selected,
                 selectedName: selected == null
@@ -152,9 +154,6 @@ class _DecorationStageState extends State<DecorationStage> {
                     widget.focusNode.hasPrimaryFocus &&
                     FocusManager.instance.highlightMode ==
                         FocusHighlightMode.traditional,
-                focusColor: onDark
-                    ? LuminaTokens.focoEscuro
-                    : LuminaTokens.focoClaro,
               ),
               child: const SizedBox.expand(),
             );
@@ -189,25 +188,27 @@ class _StagePainter extends CustomPainter {
     required this.room,
     required this.cell,
     required this.onDark,
+    required this.ground,
     required this.ghost,
     required this.selected,
     required this.selectedName,
     required this.nameStyle,
     required this.nameScaler,
     required this.focused,
-    required this.focusColor,
   }) : super(repaint: DecorArt.instance);
 
   final DecorRoom room;
   final double cell;
   final bool onDark;
+
+  /// Cores do tema em uso para este chão: seleção, foco e avisos.
+  final LuminaPalette ground;
   final ({DecorObject object, DecorPlacing placing})? ghost;
   final DecorObject? selected;
   final String? selectedName;
   final TextStyle nameStyle;
   final TextScaler nameScaler;
   final bool focused;
-  final Color focusColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -215,18 +216,25 @@ class _StagePainter extends CustomPainter {
     if (ghost case final ghost?) _paintGhost(canvas, whole, ghost);
     if (selected case final selected?) _paintSelection(canvas, whole, selected);
     if (focused) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          whole.deflate(LuminaTokens.focusWidth / 2),
-          const Radius.circular(6),
-        ),
-        Paint()
-          ..color = focusColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = LuminaTokens.focusWidth,
+      final ring = RRect.fromRectAndRadius(
+        whole.deflate(LuminaTokens.focusWidth / 2),
+        const Radius.circular(6),
       );
+      // A risca por dentro garante os 3:1 do foco também sobre os chãos mais
+      // cheios.
+      canvas
+        ..drawRRect(
+          ring.deflate(1.5),
+          _line(ground.focusHalo, LuminaTokens.focusWidth),
+        )
+        ..drawRRect(ring, _line(ground.focus, LuminaTokens.focusWidth));
     }
   }
+
+  static Paint _line(Color color, double width) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width;
 
   void _paintGhost(
     Canvas canvas,
@@ -250,9 +258,9 @@ class _StagePainter extends CustomPainter {
     );
     canvas.restore();
     final ready = ghost.placing == DecorPlacing.ready;
-    final color = ready ? _accent : decorErrorColor(onDark: onDark);
+    final color = ready ? ground.scheme.primary : ground.scheme.error;
     paintDashedOutline(canvas, rect, color, width: 2.5);
-    if (!ready) paintDecorWarning(canvas, rect, color, _backdrop);
+    if (!ready) paintDecorWarning(canvas, rect, color, ground.groundHalo);
     canvas.restore();
   }
 
@@ -262,14 +270,10 @@ class _StagePainter extends CustomPainter {
       rect.deflate(1.5),
       const Radius.circular(5),
     );
-    Paint line(Color color, double width) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
     // Uma risca clara à volta separa o contorno de um objeto da mesma cor.
     canvas
-      ..drawRRect(outline, line(_backdrop, 6))
-      ..drawRRect(outline, line(_accent, 3));
+      ..drawRRect(outline, _line(ground.groundHalo, 6))
+      ..drawRRect(outline, _line(ground.scheme.primary, 3));
     for (final corner in [
       outline.outerRect.topLeft,
       outline.outerRect.topRight,
@@ -277,8 +281,8 @@ class _StagePainter extends CustomPainter {
       outline.outerRect.bottomRight,
     ]) {
       canvas
-        ..drawCircle(corner, 5, Paint()..color = _backdrop)
-        ..drawCircle(corner, 3.5, Paint()..color = _accent);
+        ..drawCircle(corner, 5, Paint()..color = ground.groundHalo)
+        ..drawCircle(corner, 3.5, Paint()..color = ground.scheme.primary);
     }
     _paintName(canvas, whole, rect);
   }
@@ -289,7 +293,7 @@ class _StagePainter extends CustomPainter {
       text: TextSpan(
         text: selectedName,
         style: nameStyle.copyWith(
-          color: onDark ? LuminaTokens.azulPetroleo : LuminaTokens.marfim,
+          color: ground.scheme.onInverseSurface,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -309,18 +313,12 @@ class _StagePainter extends CustomPainter {
           Offset(left, top) & tag,
           const Radius.circular(6),
         ),
-        Paint()..color = decorInk(onDark: onDark),
+        Paint()..color = ground.scheme.inverseSurface,
       );
       painter.paint(canvas, Offset(left + 6, top + 2));
     }
     painter.dispose();
   }
-
-  Color get _accent =>
-      onDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
-
-  Color get _backdrop =>
-      onDark ? LuminaTokens.escuroCartao : LuminaTokens.marfim;
 
   @override
   bool shouldRepaint(_StagePainter old) =>
@@ -328,6 +326,7 @@ class _StagePainter extends CustomPainter {
       old.selected != selected ||
       old.cell != cell ||
       old.onDark != onDark ||
+      old.ground != ground ||
       old.focused != focused ||
       old.nameScaler != nameScaler ||
       old.selectedName != selectedName;

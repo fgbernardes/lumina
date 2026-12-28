@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
@@ -337,15 +338,9 @@ class LuminaZoneFurniture extends StatelessWidget {
       height: size,
       padding: EdgeInsets.all(size * 0.12),
       decoration: BoxDecoration(
-        color: isDark
-            ? LuminaTokens.escuroSuperficieSuave
-            : LuminaTokens.marfim,
+        color: isDark ? context.palette.surfaceSoft : context.palette.inset,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
-        border: Border.all(
-          color: isDark
-              ? LuminaTokens.escuroBordaSuave
-              : LuminaTokens.bordaSuave,
-        ),
+        border: Border.all(color: context.palette.borderSoft),
       ),
       child: painter,
     );
@@ -848,9 +843,7 @@ class LuminaCornerBrackets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final c =
-        color ?? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo);
+    final c = color ?? Theme.of(context).colorScheme.primary;
     return IgnorePointer(
       child: CustomPaint(
         key: const Key('floorplan-selection-brackets'),

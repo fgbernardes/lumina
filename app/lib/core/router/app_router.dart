@@ -23,6 +23,7 @@ import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
 import '../config/auth_redirect.dart';
+import '../theme/lumina_auth_theme.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -107,10 +108,13 @@ GoRouter buildRouter({
   ),
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
-    GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
+    GoRoute(
+      path: AppRoutes.auth,
+      builder: (_, _) => const LuminaAuthTheme(child: AuthScreen()),
+    ),
     GoRoute(
       path: AppRoutes.resetPassword,
-      builder: (_, _) => const ResetPasswordScreen(),
+      builder: (_, _) => const LuminaAuthTheme(child: ResetPasswordScreen()),
     ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
     GoRoute(

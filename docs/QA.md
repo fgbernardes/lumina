@@ -7,6 +7,7 @@ Testar em Android (360 dp) e Web, nos temas claro e escuro, com texto normal e e
 - [ ] **RF-01 (Registo e entrada):** criar conta com email e palavra-passe; validar mensagens claras em pt-PT para credenciais inválidas ou campos vazios; sair da conta limpa o espaço atual em memória.
 - [ ] **RF-02 (Recuperação de palavra-passe):** usar «Esqueci-me da palavra-passe» em `/auth`, abrir o link de recuperação e definir nova palavra-passe em `/reset-password`.
 - [ ] **RF-03 (Perfil e conta):** abrir `/account`, alterar o nome visível e confirmar que atualiza nos cartões e listas.
+- [ ] **Tema de cor (ADR-064):** em `/account`, «Aparência», trocar entre Azul Lumina e Verde-água, em claro, escuro e sistema. Fechar e abrir a app e confirmar que a escolha ficou. Com o Verde-água escolhido, terminar sessão e confirmar que a entrada continua azul. No editor de uma divisão, confirmar que os filtros e a seleção seguem o tema.
 - [ ] **RF-04 (Apagar conta):** em `/account`, apagar a conta com confirmação; confirmar remoção dos dados pessoais e manutenção dos saldos do espaço como «Membro removido».
 - [ ] **RF-29 / RF-30 (Privacidade e transparência):** abrir `/privacy`, confirmar explicação clara em pt-PT sobre dados guardados, direitos e ausência de rastreio externo.
 - [ ] **RF-31 (Exportar os meus dados):** em `/privacy`, tocar em «Exportar os meus dados» e confirmar JSON apenas do próprio utilizador.

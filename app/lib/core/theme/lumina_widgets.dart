@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../i18n/gen/app_localizations.dart';
+import 'lumina_palette.dart';
 import 'lumina_tokens.dart';
 
 enum LuminaLogoVariant { symbol, horizontal, full }
@@ -131,13 +132,8 @@ class LuminaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bg =
-        backgroundColor ??
-        (isDark ? LuminaTokens.escuroCartao : LuminaTokens.superficie);
-    final border =
-        borderColor ??
-        (isDark ? LuminaTokens.escuroBordaSuave : LuminaTokens.bordaSuave);
+    final bg = backgroundColor ?? context.palette.card;
+    final border = borderColor ?? context.palette.borderSoft;
 
     final content = Padding(padding: padding, child: child);
     return Container(
@@ -146,7 +142,7 @@ class LuminaCard extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(LuminaRadius.lg),
         border: Border.all(color: border, width: 1),
-        boxShadow: LuminaShadows.card(theme.brightness),
+        boxShadow: LuminaShadows.card(theme.colorScheme),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -170,32 +166,16 @@ class LuminaCard extends StatelessWidget {
 enum LuminaBadgeTone { success, warning, error, info, neutral }
 
 /// Fundo e letra de cada tom, já verificados para contraste.
-(Color, Color) luminaToneColors(LuminaBadgeTone tone, {required bool dark}) =>
-    switch (tone) {
-      LuminaBadgeTone.success =>
-        dark
-            ? (LuminaTokens.escuroSucessoFundo, LuminaTokens.escuroSucessoTexto)
-            : (LuminaTokens.sucessoFundo, LuminaTokens.sucessoTexto),
-      LuminaBadgeTone.warning =>
-        dark
-            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
-            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
-      LuminaBadgeTone.error =>
-        dark
-            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
-            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
-      LuminaBadgeTone.info =>
-        dark
-            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
-            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
-      LuminaBadgeTone.neutral =>
-        dark
-            ? (
-                LuminaTokens.escuroSuperficieSuave,
-                LuminaTokens.escuroTextoPrimario,
-              )
-            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
-    };
+LuminaToneColors luminaToneColors(
+  LuminaPalette palette,
+  LuminaBadgeTone tone,
+) => switch (tone) {
+  LuminaBadgeTone.success => palette.success,
+  LuminaBadgeTone.warning => palette.warning,
+  LuminaBadgeTone.error => palette.error,
+  LuminaBadgeTone.info => palette.info,
+  LuminaBadgeTone.neutral => palette.neutral,
+};
 
 /// Ícone num quadrado de cantos redondos com a cor do tom. Só enfeita: o texto
 /// ao lado diz sempre o mesmo.
@@ -213,18 +193,15 @@ class LuminaIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = luminaToneColors(
-      tone,
-      dark: Theme.of(context).brightness == Brightness.dark,
-    );
+    final colors = luminaToneColors(context.palette, tone);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background,
+        color: colors.background,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
       ),
-      child: Icon(icon, color: foreground, size: size * 0.55),
+      child: Icon(icon, color: colors.foreground, size: size * 0.55),
     );
   }
 }
@@ -246,8 +223,7 @@ class LuminaStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = luminaToneColors(tone, dark: isDark);
+    final colors = luminaToneColors(context.palette, tone);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -255,19 +231,19 @@ class LuminaStatusBadge extends StatelessWidget {
         vertical: compact ? 4 : 5,
       ),
       decoration: BoxDecoration(
-        color: bg,
+        color: colors.background,
         borderRadius: BorderRadius.circular(LuminaRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: compact ? 14 : 15, color: fg),
+          Icon(icon, size: compact ? 14 : 15, color: colors.foreground),
           SizedBox(width: compact ? 4 : 5),
           Flexible(
             child: _WholeLabel(
               label,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: fg,
+                color: colors.foreground,
                 fontWeight: FontWeight.w700,
                 fontSize: compact ? 13 : null,
               ),
@@ -567,8 +543,8 @@ class LuminaSplitRow extends StatelessWidget {
   );
 }
 
-/// Ficha ou medalha calorosa de pontos em Ambar (#FFB86B) com texto
-/// Azul petroleo (#263D42) e relevo subtil (espirito acolhedor de jogo).
+/// Ficha ou medalha calorosa de pontos em ambar com texto escuro e relevo
+/// subtil (espirito acolhedor de jogo).
 class LuminaPointsBadge extends StatelessWidget {
   const LuminaPointsBadge({
     super.key,
@@ -584,6 +560,7 @@ class LuminaPointsBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     final isDark = theme.brightness == Brightness.dark;
     return Container(
       key: badgeKey,
@@ -592,25 +569,20 @@ class LuminaPointsBadge extends StatelessWidget {
         vertical: compact ? 4 : 6,
       ),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [LuminaTokens.ambarBrilho, LuminaTokens.ambar],
+          colors: [palette.amberShine, palette.amber],
         ),
         borderRadius: BorderRadius.circular(LuminaRadius.pill),
-        border: Border.all(
-          color: isDark
-              ? LuminaTokens.ambarMargem
-              : LuminaTokens.azulPetroleo.withValues(alpha: 0.22),
-          width: 1,
-        ),
+        border: Border.all(color: palette.amberEdge, width: 1),
         boxShadow: isDark
             ? const []
-            : const [
+            : [
                 BoxShadow(
-                  color: LuminaTokens.ambarSombra,
+                  color: palette.amberShadow,
                   blurRadius: 6,
-                  offset: Offset(0, 2),
+                  offset: const Offset(0, 2),
                 ),
               ],
       ),
@@ -620,7 +592,7 @@ class LuminaPointsBadge extends StatelessWidget {
           Icon(
             Icons.star_rounded,
             size: compact ? 15 : 17,
-            color: LuminaTokens.azulPetroleo,
+            color: palette.onAmber,
           ),
           const SizedBox(width: 4),
           Flexible(
@@ -628,7 +600,7 @@ class LuminaPointsBadge extends StatelessWidget {
               label,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontFamily: LuminaTokens.fontDisplay,
-                color: LuminaTokens.azulPetroleo,
+                color: palette.onAmber,
                 fontWeight: FontWeight.w800,
                 fontSize: compact ? 13 : 14,
               ),
@@ -715,15 +687,9 @@ class LuminaProgressBar extends StatelessWidget {
     final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final fillColor = isDark
-        ? LuminaTokens.progressoPreenchimentoEscuro
-        : LuminaTokens.progressoPreenchimentoClaro;
-    final trackColor = isDark
-        ? LuminaTokens.escuroTrilho
-        : LuminaTokens.trilhoProgresso;
-    final trackBorder = isDark
-        ? LuminaTokens.escuroBordaSuave
-        : LuminaTokens.bordaSuave;
+    final fillColor = context.palette.progress;
+    final trackColor = context.palette.track;
+    final trackBorder = context.palette.borderSoft;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -880,7 +846,6 @@ class LuminaEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: SingleChildScrollView(
         child: ConstrainedBox(
@@ -903,9 +868,7 @@ class LuminaEmptyState extends StatelessWidget {
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? LuminaTokens.escuroMentaSuave
-                                : LuminaTokens.mentaSuave,
+                            color: context.palette.tint,
                             borderRadius: BorderRadius.circular(
                               LuminaRadius.md,
                             ),
@@ -913,9 +876,7 @@ class LuminaEmptyState extends StatelessWidget {
                           child: Icon(
                             icon ?? Icons.auto_awesome_outlined,
                             size: 30,
-                            color: isDark
-                                ? LuminaTokens.escuroSucessoTexto
-                                : LuminaTokens.verdeProfundo,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
                 ),
@@ -967,7 +928,7 @@ class LuminaEmptyState extends StatelessWidget {
   }
 }
 
-/// Faixa Luma em menta suave com a mascote oficial Luma Estrela.
+/// Faixa Luma no fundo suave do tema, com a mascote oficial Luma Estrela.
 class LuminaLumaBanner extends StatelessWidget {
   const LuminaLumaBanner({
     super.key,
@@ -983,15 +944,10 @@ class LuminaLumaBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return LuminaCard(
       onTap: onTap,
-      backgroundColor: isDark
-          ? LuminaTokens.escuroMentaSuave
-          : LuminaTokens.mentaSuave,
-      borderColor: isDark
-          ? LuminaTokens.escuroBordaSuave
-          : LuminaTokens.mentaMargem,
+      backgroundColor: context.palette.tint,
+      borderColor: context.palette.tintBorder,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -1043,14 +999,11 @@ class LuminaSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: isDark
-            ? LuminaTokens.escuroTrilho.withValues(alpha: 0.55)
-            : LuminaTokens.trilhoProgresso.withValues(alpha: 0.55),
+        color: context.palette.track.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
