@@ -11,6 +11,7 @@ import 'core/errors/error_screen.dart';
 import 'core/router/app_router.dart';
 import 'core/router/url_strategy.dart';
 import 'data/supabase_client.dart';
+import 'features/floorplan/decoration/decor_art.dart';
 
 /// A ligação que abriu a app e as que chegam com ela aberta. A primeira pede-se
 /// à parte, porque o Supabase já a leu da stream quando isto começa a ouvir.
@@ -29,6 +30,8 @@ Future<void> main() async {
       installGlobalErrorHandlers();
       await initializeDateFormatting('pt_PT');
       await initSupabase();
+      // Sem esperar: até lá, a planta desenha os objetos em código.
+      unawaited(DecorArt.instance.load());
       runApp(
         ProviderScope(
           overrides: [

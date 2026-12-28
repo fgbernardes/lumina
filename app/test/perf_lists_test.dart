@@ -9,6 +9,7 @@ import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/points_event.dart';
+import 'package:lumina/shared/widgets/lumina_item_card.dart';
 import 'package:lumina/features/expenses/expenses_screen.dart';
 import 'package:lumina/features/points/points_screen.dart';
 
@@ -55,7 +56,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SliverList), findsOneWidget);
-        final builtTiles = find.byType(ListTile).evaluate().length;
+        final builtTiles = find.byType(LuminaItemCard).evaluate().length;
         expect(builtTiles, greaterThan(0));
         expect(builtTiles, lessThan(30));
       },

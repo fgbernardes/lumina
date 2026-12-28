@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/core/theme/lumina_widgets.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
@@ -141,8 +142,8 @@ final _sampleShopping = [
 void main() {
   group('Lote 5 · ADR-047 a ADR-052', () {
     test('ADR-052: contraste das barras de progresso cumpre WCAG 2.2 AA', () {
-      final lightTheme = LuminaTheme.light();
-      final darkTheme = LuminaTheme.dark();
+      final lightTheme = LuminaTheme.light(LuminaColorTheme.verdeAgua);
+      final darkTheme = LuminaTheme.dark(LuminaColorTheme.verdeAgua);
 
       final lightFill = lightTheme.progressIndicatorTheme.color!;
       final lightTrack = lightTheme.progressIndicatorTheme.linearTrackColor!;

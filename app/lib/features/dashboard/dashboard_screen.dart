@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/dashboard.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
 
 /// Painel com dois separadores: o pessoal (`my_dashboard`, "O meu dia")
@@ -47,7 +50,8 @@ class DashboardScreen extends ConsumerWidget {
         ),
       );
     }
-    final isWide = MediaQuery.sizeOf(context).width >= 760;
+    final isWide =
+        MediaQuery.sizeOf(context).width >= LuminaTokens.compactBreakpoint;
     void refreshBoth() {
       ref.invalidate(myDashboardProvider(spaceId));
       ref.invalidate(spaceDashboardProvider(spaceId));
@@ -100,41 +104,11 @@ class DashboardScreen extends ConsumerWidget {
                   tooltip: t.actionRefresh,
                   onPressed: refreshBoth,
                 ),
-                PopupMenuButton<String>(
+                IconButton(
                   key: const Key('dash-more-menu'),
                   tooltip: t.moreOptions,
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 6),
                   icon: const Icon(Icons.more_vert),
-                  onSelected: (route) {
-                    if (route == AppRoutes.spaces) {
-                      toSpaces();
-                    } else {
-                      GoRouter.maybeOf(context)?.push(route);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: AppRoutes.floorplan,
-                      child: Text(t.navFloorplan),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.members,
-                      child: Text(t.navMembers),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.account,
-                      child: Text(t.navAccount),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.privacy,
-                      child: Text(t.navPrivacy),
-                    ),
-                    PopupMenuItem(
-                      value: AppRoutes.spaces,
-                      child: Text(t.dashChooseSpace),
-                    ),
-                  ],
+                  onPressed: () => _openMenu(context),
                 ),
               ],
         bottom: LuminaTabBar(labels: [t.dashTabMine, t.dashTabSpace]),
@@ -345,6 +319,47 @@ class MyDashboardView extends ConsumerWidget {
   }
 }
 
+/// Menu do painel no telemóvel. Abre por cima do ecrã, com o fundo escurecido,
+/// para se perceber que o resto fica à espera.
+Future<void> _openMenu(BuildContext context) async {
+  if (!isOnTop(context)) return;
+  final t = AppLocalizations.of(context);
+  final router = GoRouter.maybeOf(context);
+  final route = await showModalBottomSheet<String>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: LuminaSpacing.sm),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (route, icon, label) in [
+              (AppRoutes.floorplan, Icons.grid_view_rounded, t.navFloorplan),
+              (AppRoutes.members, Icons.group_outlined, t.navMembers),
+              (AppRoutes.account, Icons.person_outline, t.navAccount),
+              (AppRoutes.privacy, Icons.policy_outlined, t.navPrivacy),
+              (AppRoutes.spaces, Icons.swap_horiz, t.dashChooseSpace),
+            ])
+              ListTile(
+                leading: LuminaIconTile(icon),
+                title: Text(label),
+                onTap: () => closeDialog(sheet, route),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (route == AppRoutes.spaces) {
+    router?.go(AppRoutes.spaces);
+  } else if (route != null) {
+    await router?.push(route);
+  }
+}
+
 class SpaceDashboardPanel extends ConsumerWidget {
   const SpaceDashboardPanel({super.key, required this.spaceId});
   final String spaceId;
@@ -378,6 +393,12 @@ class SpaceDashboardPanel extends ConsumerWidget {
     }
 
     final router = GoRouter.maybeOf(context);
+    final isAdmin =
+        ref
+            .watch(mySpacesProvider)
+            .value
+            ?.any((s) => s.id == spaceId && s.role == SpaceRole.admin) ??
+        false;
     return _AsyncList<SpaceDashboard>(
       value: ref.watch(p),
       onRefresh: () => ref.refresh(p.future),
@@ -399,8 +420,19 @@ class SpaceDashboardPanel extends ConsumerWidget {
         final left = <Widget>[
           LuminaSectionHeader(title: t.dashZones, showAccent: true),
           if (zones.isEmpty)
-            LuminaCard(
-              child: Text(t.dashZonesEmpty, key: const Key('zones-empty')),
+            LuminaEmptyState(
+              key: const Key('zones-empty'),
+              icon: Icons.grid_view_rounded,
+              title: t.dashZonesEmpty,
+              subtitle: isAdmin
+                  ? t.dashZonesEmptyAdmin
+                  : t.dashZonesEmptyMember,
+              actionLabel: isAdmin ? t.dashCreateFloorplan : null,
+              actionKey: const Key('zones-empty-floorplan'),
+              onAction: () => router?.push(AppRoutes.floorplan),
+              secondaryActionLabel: isAdmin ? t.dashInvitePeople : null,
+              secondaryActionKey: const Key('zones-empty-invite'),
+              onSecondaryAction: () => router?.push(AppRoutes.members),
             )
           else
             for (final z in zones)
@@ -475,6 +507,8 @@ class SpaceDashboardPanel extends ConsumerWidget {
               tone: LuminaBadgeTone.warning,
             ),
         ];
+        // As medalhas são claras nos dois modos.
+        final medals = context.groundPalette(dark: false);
         final right = <Widget>[
           LuminaSectionHeader(title: t.dashRanking, showAccent: true),
           if (d.ranking.isEmpty)
@@ -491,9 +525,9 @@ class SpaceDashboardPanel extends ConsumerWidget {
                       key: Key('rank-${r.userId}'),
                       leading: CircleAvatar(
                         backgroundColor: i == 0
-                            ? LuminaTokens.mel
-                            : LuminaTokens.superficieSuave,
-                        foregroundColor: LuminaTokens.noite,
+                            ? medals.amber
+                            : medals.surfaceSoft,
+                        foregroundColor: medals.onAmber,
                         child: Text(
                           '${i + 1}.',
                           style: const TextStyle(fontWeight: FontWeight.w800),
@@ -623,54 +657,24 @@ class _AsyncList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     return value.when(
       loading: () => const LuminaSkeletonList(),
       error: (_, _) =>
           LuminaLoadError(message: t.dashLoadError, onRetry: onRetry),
       data: (d) => RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(
+        child: LuminaPageList(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            LuminaSpacing.md,
-            LuminaSpacing.md,
-            LuminaSpacing.md,
-            48 + MediaQuery.paddingOf(context).bottom,
-          ),
+          bottom: 48,
           children: [
-            if (isDesktop && twoColumnBuilder != null)
+            if (twoColumnBuilder != null)
               Builder(
                 builder: (_) {
                   final (left, right) = twoColumnBuilder!(d);
-                  return Row(
-                    key: const Key('dash-two-columns'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    // Com o teclado percorre-se uma coluna de cada vez, em
-                    // vez de saltar entre as duas linha a linha.
-                    children: [
-                      for (final (index, column) in [left, right].indexed) ...[
-                        if (index > 0) const SizedBox(width: LuminaSpacing.md),
-                        Expanded(
-                          child: FocusTraversalGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: column,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                },
-              )
-            else if (twoColumnBuilder != null)
-              Builder(
-                builder: (_) {
-                  final (left, right) = twoColumnBuilder!(d);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [...left, ...right],
+                  return LuminaTwoColumns(
+                    rowKey: const Key('dash-two-columns'),
+                    left: left,
+                    right: right,
                   );
                 },
               )

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
@@ -19,6 +20,7 @@ import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
 import 'package:lumina/data/repositories/tasks_repository.dart';
+import 'package:lumina/data/repositories/zone_decoration_repository.dart';
 import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
@@ -34,6 +36,8 @@ import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
+import 'package:lumina/domain/models/plant.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({
@@ -950,6 +954,16 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
         .toList();
   }
 
+  /// O que o servidor diz de um convite, antes de o aceitar.
+  String? invitedTo;
+  Object? spaceNameError;
+
+  @override
+  Future<String?> spaceName(String token) async {
+    if (spaceNameError != null) throw spaceNameError!;
+    return invitedTo;
+  }
+
   @override
   Future<String> accept(String token) async {
     final normalized = normalizeInviteToken(token);
@@ -1008,6 +1022,90 @@ const livingZone = Zone(
 );
 
 const emptyPlan = Floorplan(id: 'fp1', spaceId: 's1');
+
+/// Decoração em memória. Cada gravação fica em [saved], por ordem.
+class FakeZoneDecorations implements ZoneDecorationRepository {
+  FakeZoneDecorations([Map<String, ZoneDecoration>? byZone])
+    : byZone = {...?byZone};
+
+  final Map<String, ZoneDecoration> byZone;
+  final saved = <(String, ZoneDecoration)>[];
+  int reads = 0;
+  Object? listError;
+  Object? saveError;
+  Completer<void>? gate;
+
+  @override
+  Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async {
+    reads++;
+    if (listError != null) throw listError!;
+    return {...byZone};
+  }
+
+  @override
+  Future<String> save(String zoneId, ZoneDecoration decoration) async {
+    saved.add((zoneId, decoration));
+    if (gate != null) await gate!.future;
+    if (saveError != null) throw saveError!;
+    if (byZone[zoneId]?.version != decoration.version) {
+      throw const PostgrestException(message: 'conflito', code: 'PT409');
+    }
+    final version = 'v${saved.length}';
+    byZone[zoneId] = ZoneDecoration(
+      floorKey: decoration.floorKey,
+      wallColorKey: decoration.wallColorKey,
+      objects: decoration.objects,
+      version: version,
+    );
+    return version;
+  }
+
+  /// Cuidados pedidos, por ordem.
+  final cared = <(String, PlantAction)>[];
+  Object? careError;
+
+  @override
+  Future<void> care(String objectId, PlantAction action) async {
+    cared.add((objectId, action));
+    if (gate != null) await gate!.future;
+    if (careError != null) throw careError!;
+    byZone.updateAll((_, zone) => careForPlant(zone, objectId, action));
+  }
+}
+
+/// O que a 0040 faz a uma planta, sem o crescimento, que precisa de dias.
+ZoneDecoration careForPlant(
+  ZoneDecoration zone,
+  String objectId,
+  PlantAction action,
+) => ZoneDecoration(
+  floorKey: zone.floorKey,
+  wallColorKey: zone.wallColorKey,
+  version: zone.version,
+  objects: [
+    for (final o in zone.objects)
+      if (o.id != objectId)
+        o
+      else
+        DecorObject(
+          id: o.id,
+          catalogKey: o.catalogKey,
+          x: o.x,
+          y: o.y,
+          rotation: o.rotation,
+          colors: o.colors,
+          plant: switch ((o.plant ?? PlantState.fresh, action)) {
+            (final plant, PlantAction.water) => PlantState(size: plant.size),
+            (PlantState(size: PlantSize.small), PlantAction.prune) =>
+              throw const PostgrestException(message: 'jovem', code: '23514'),
+            (final plant, PlantAction.prune) => PlantState(
+              size: PlantSize.values[plant.size.index - 1],
+              wilted: plant.wilted,
+            ),
+          },
+        ),
+  ],
+);
 
 class FakeFloorplan implements FloorplanRepository {
   FakeFloorplan({
@@ -1522,6 +1620,7 @@ Widget scoped(
   SpaceMembersRepository? members,
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
+  ZoneDecorationRepository? decorations,
   LumaStore? luma,
   PointsRepository? points,
   AccountRepository? account,
@@ -1548,6 +1647,9 @@ Widget scoped(
       invites ?? FakeSpaceInvites(),
     ),
     floorplanRepositoryProvider.overrideWithValue(floorplan ?? FakeFloorplan()),
+    zoneDecorationRepositoryProvider.overrideWithValue(
+      decorations ?? FakeZoneDecorations(),
+    ),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),

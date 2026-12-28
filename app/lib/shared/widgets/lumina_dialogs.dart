@@ -84,6 +84,31 @@ ButtonStyle luminaDestructiveOutlineStyle(BuildContext context) {
   );
 }
 
+/// Cabeçalho dos diálogos da app: o ícone da ação e o título. Com letra muito
+/// grande o ícone sai, para o título não se partir a meio das palavras.
+class LuminaDialogTitle extends StatelessWidget {
+  const LuminaDialogTitle(
+    this.title, {
+    super.key,
+    required this.icon,
+    this.tone = LuminaBadgeTone.success,
+  });
+
+  final String title;
+  final IconData icon;
+  final LuminaBadgeTone tone;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 12,
+    children: [
+      if (MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+        LuminaIconTile(icon, tone: tone),
+      Expanded(child: Text(title)),
+    ],
+  );
+}
+
 /// Pergunta de confirmação da app: título, consequência e dois botões. O foco
 /// começa em «Cancelar», para um Enter distraído não apagar nada.
 ///
@@ -93,6 +118,7 @@ Future<bool> confirmAction(
   required String title,
   required String body,
   required String confirmLabel,
+  String? cancelLabel,
   String? warning,
   Key? bodyKey,
   Key? warningKey,
@@ -100,12 +126,18 @@ Future<bool> confirmAction(
   Key? cancelKey,
   bool destructive = false,
 }) async {
-  final cancel = AppLocalizations.of(context).cancel;
+  final cancel = cancelLabel ?? AppLocalizations.of(context).cancel;
   final confirmed = await openDialog<bool>(
     context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
-      title: Text(title),
+      title: LuminaDialogTitle(
+        title,
+        icon: destructive
+            ? Icons.warning_amber_rounded
+            : Icons.help_outline_rounded,
+        tone: destructive ? LuminaBadgeTone.error : LuminaBadgeTone.success,
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
@@ -148,6 +180,7 @@ class LuminaFormDialog extends StatelessWidget {
   const LuminaFormDialog({
     super.key,
     required this.title,
+    required this.icon,
     required this.children,
     this.submitLabel,
     this.onSubmit,
@@ -161,6 +194,7 @@ class LuminaFormDialog extends StatelessWidget {
   });
 
   final String title;
+  final IconData icon;
   final List<Widget> children;
 
   /// Nulo num diálogo só de leitura: fica apenas o botão «Fechar».
@@ -181,7 +215,11 @@ class LuminaFormDialog extends StatelessWidget {
     canPop: !busy,
     child: AlertDialog(
       scrollable: true,
-      title: Text(title),
+      title: LuminaDialogTitle(
+        title,
+        icon: icon,
+        tone: destructive ? LuminaBadgeTone.error : LuminaBadgeTone.success,
+      ),
       content: SizedBox(
         width: luminaDialogWidth,
         child: Form(

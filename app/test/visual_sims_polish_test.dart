@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/core/theme/lumina_tokens.dart';
 import 'package:lumina/core/theme/lumina_widgets.dart';
@@ -49,7 +50,7 @@ void main() {
     test(
       'tema claro usa Verde profundo nos sublinhados e indicadores ativos',
       () {
-        final light = LuminaTheme.light();
+        final light = LuminaTheme.light(LuminaColorTheme.verdeAgua);
         expect(light.tabBarTheme.indicatorColor, LuminaTokens.verdeProfundo);
         expect(light.navigationBarTheme.backgroundColor, LuminaTokens.marfim);
         expect(
@@ -69,7 +70,7 @@ void main() {
     );
 
     test('tema escuro uniformizado em Azul petroleo, Marfim, Verde Lumina e Lavanda', () {
-      final dark = LuminaTheme.dark();
+      final dark = LuminaTheme.dark(LuminaColorTheme.verdeAgua);
       expect(dark.scaffoldBackgroundColor, LuminaTokens.azulPetroleo);
       expect(dark.colorScheme.onSurface, LuminaTokens.marfim);
       expect(dark.tabBarTheme.indicatorColor, LuminaTokens.turquesa);
@@ -460,7 +461,7 @@ void main() {
           scoped(
             localized(
               child: Theme(
-                data: LuminaTheme.light(),
+                data: LuminaTheme.light(LuminaColorTheme.verdeAgua),
                 child: const DashboardScreen(),
               ),
             ),

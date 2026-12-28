@@ -35,9 +35,9 @@ select set_eq(
     'belongs_or_belonged(uuid,uuid)', 'can_see(uuid,text)',
     'create_expense(uuid,text,bigint,uuid,split_method,jsonb,date,uuid,uuid)',
     'create_space(text,space_kind)', 'delete_my_account()', 'export_my_data()',
-    'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
+    'invite_space_name(text)', 'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
     'my_balance(uuid)', 'my_dashboard(uuid)', 'my_profile()', 'replace_task_rule_members(uuid,uuid[])',
-    'set_my_ranking(uuid,boolean)', 'settlement_people(uuid)', 'space_dashboard(uuid)',
+    'save_zone_decoration(uuid,text,text,jsonb,timestamp with time zone)', 'set_my_ranking(uuid,boolean)', 'settlement_people(uuid)', 'space_dashboard(uuid)',
     'transfer_ownership(uuid,uuid)', 'verify_task(uuid)'],
   'authenticated executa só as funções da app e as que o RLS usa');
 
@@ -58,14 +58,16 @@ select set_eq(
 select set_eq(
   $$ select nome from funcoes where not definer and de_trigger $$,
   array[
-    'admin_visibility()', 'ensure_admin_left()', 'guard_owner()', 'guard_shopping()',
+    'admin_visibility()', 'care_for_plant()', 'ensure_admin_left()', 'guard_owner()', 'guard_shopping()',
     'guard_task_insert()', 'guard_task_supply_update()', 'guard_task_supply_verified()',
-    'guard_task_update()', 'protect_task_assignment()', 'protect_task_points()'],
+    'guard_task_update()', 'protect_task_assignment()', 'protect_task_points()',
+    'start_zone_plant()', 'validate_decor_colors()', 'validate_zone_decor()', 'validate_zone_plant()'],
   'as guardas correm com o papel de quem escreve, que é o que elas verificam');
 select set_eq(
   $$ select nome from funcoes where not definer and not de_trigger $$,
-  array['replace_task_rule_members(uuid,uuid[])'],
-  'todas as RPCs são SECURITY DEFINER, menos a que o RLS já protege');
+  array['replace_task_rule_members(uuid,uuid[])',
+    'save_zone_decoration(uuid,text,text,jsonb,timestamp with time zone)'],
+  'todas as RPCs são SECURITY DEFINER, menos as que o RLS já protege');
 
 -- =========================================================================
 -- 3. RLS e vistas

@@ -9,7 +9,7 @@ lumina/
 │  │  ├─ domain/             # models (enums, dashboards, participantes de despesa)
 │  │  ├─ features/
 │  │  │  ├─ auth/  startup/  spaces/  members/  account/  points/
-│  │  │  ├─ floorplan/       # planta, templates, zonas
+│  │  │  ├─ floorplan/       # planta, templates, zonas e editor da decoração (`decoration/`)
 │  │  │  ├─ tasks/  shopping/  expenses/
 │  │  │  ├─ dashboard/       # pessoal (O meu dia) e espaço (O nosso espaço)
 │  │  │  ├─ luma/            # assistente e aprovações

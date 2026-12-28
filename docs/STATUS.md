@@ -18,6 +18,51 @@
 - **Testes:** `0041_verify_task_unseen.test.sql` (14 asserções) falha antes da correção e passa depois. O caso em `reforco_07_regras.test.sql` deixou de ser um defeito conhecido.
 - **Validação local (28/12/2026):** `dart format` e `flutter analyze` limpos, 898 testes Flutter e 46 ficheiros pgTAP (1181 asserções) sem falhas e sem defeitos conhecidos assinalados. Por cima das migrações `0038` a `0040` dos outros ramos: 49 ficheiros e 1323 asserções, sem falhas.
 
+## Branch `claude/trusting-keller-pznpcy` (tema Azul Lumina e escolha do tema, ADR-064)
+- **ADR-064 (decisão do Filipe, 28/12/2026):** o Azul Lumina passa a ser o tema de origem da app. O Verde-água, com os valores de sempre, passa a ser a segunda opção. Os dois têm modo claro e modo escuro. A entrada usa sempre o Azul Lumina.
+- Branch a partir de `claude/sharp-noether-x1sk5t` (PR #62) a 28/12/2026. Tem de entrar depois dele. Sem migrações novas.
+- **Onde se escolhe:** na Conta, cartão «Aparência», com o tema de cor e o modo. A escolha fica guardada só no aparelho (`lumina_color_theme`), à parte do modo.
+- **Como juntar um tema:** criar uma `LuminaPalette` clara e uma escura e acrescentar uma linha a `LuminaColorTheme` e ao nome no ARB. Os ecrãs pedem as cores por `context.palette`; um teste impede cores fixas fora dos desenhos.
+- **Por aprovar pelo Filipe:** as bordas, o texto secundário e os fundos escuros dos Tokens 1.0, e os tons que faltavam e foram tirados deles (fundos suaves, fundos dos avisos e as divisões que não são quarto, casa de banho, sala ou cozinha). Estão todos em `app/lib/core/theme/azul_lumina_tokens.dart`, marcados como propostas.
+- **Sem alterações:** logótipo, ícone, ecrã de arranque, favicon e cores dos objetos ilustrados. A cor da barra do navegador e do arranque continua a verde até haver logótipo novo.
+- **Verde-água comparado com o ramo de origem:** 264 imagens (132 cenários, claro e escuro, a 360 px). Só mudam a entrada, agora azul, e o cartão «Aparência». O resto difere no máximo 1 em 255, por arredondamento do desenho.
+- **Foco no editor:** o aro do foco por teclado ganhou uma linha de contraste por dentro, porque a Íris não chegava a 3:1 sobre alguns chãos.
+- **Validação local (28/12/2026):** `dart format` e `flutter analyze` limpos, 1552 testes Flutter sem falhas e `flutter build web` a compilar. O pgTAP não foi corrido aqui, porque não há alterações em SQL; corre no CI.
+
+## Branch `claude/sharp-noether-x1sk5t` (mudança de cor e plantas, ADR-062 e ADR-063)
+- **ADR-062 (decisão do Filipe, 27/12/2026):** todos os componentes dos avatares e todos os móveis, eletrodomésticos e elementos de decoração permitem mudar de cor, com critério. Cada objeto declara que partes podem mudar de cor. Numa planta a folhagem não muda de cor, mas o vaso pode.
+- **ADR-063 (decisão do Filipe, 27/12/2026):** há uma variedade considerável de plantas. Cada planta está murcha ou verde e esplendorosa, e é pequena (jovem), média ou grande. As interações são regar e podar.
+- Branch a partir de `feat/personalizacao-espacos` (PR #61) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0040_decor_colors_and_plants.sql`, testada só na base local e **por aplicar** no Lumina prod. Tem de entrar antes de publicar a app: sem ela a decoração não carrega.
+- **Motor de cor (`app/lib/shared/recolor/`):** separa a luz da cor (OKLab), troca só a cor da parte com máscara e mantém sombra e brilho. O que está fora da máscara não muda nem um ponto. Serve para móveis e avatares; o editor de avatares não foi alterado.
+- **Partes e cores:** os 52 objetos têm pelo menos uma parte. As cores são as 6 da paleta aprovada; a madeira aceita 3 tons de madeira, marfim, verde e petróleo. As listas são iguais na app e na `0040`, com teste.
+- **Imagens ilustradas:** a app usa-as assim que existirem em `app/assets/decor/`, pelo nome. Até lá fica o desenho em código, que já muda de cor. Lista em [IMAGENS_GEMINI.md](IMAGENS_GEMINI.md).
+- **Plantas:** 16 espécies (a planta e a floreira que já havia, e 14 novas), numa categoria própria. O estado vive em `zone_plants`. A app só escreve `last_care`; um trigger `security invoker` faz o resto. Sem RPC nova nem `SECURITY DEFINER`.
+- **Regras por confirmar pelo Filipe:** a planta murcha ao fim de 7 dias sem água; nasce jovem; cresce um tamanho ao ser regada, ainda verde, 14 dias ou mais depois da última mudança de tamanho; regar uma murcha recupera-a; podar baixa um tamanho; todos os membros regam e podam, só admins mudam cores.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1393 testes Flutter, 48 ficheiros pgTAP (1309 asserções) sem falhas, com o defeito da `verify_task` assinalado, e `flutter build web` a compilar.
+
+## Branch `feat/personalizacao-espacos` (personalização dos espaços, ADR-054)
+- **ADR-054 (decisão do Filipe, 27/12/2026):** o primeiro incremento da personalização dos espaços entra na 1.0. Substitui, só neste âmbito, a indicação de não antecipar a personalização e a nota do ROADMAP de que os objetos não teriam esquema novo. Avatares, animais, animação e planta isométrica continuam fora.
+- Branch a partir de `feat/prioridades-1-0` (PR #59) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0039_zone_decoration.sql`, testada só na base local e **por aplicar** no Lumina prod.
+- **Base de dados:** `zone_styles` e `zone_objects`, com listas fechadas de 8 chãos, 6 cores e 38 objetos, RLS como em `zones` (membros leem, admins escrevem), limites de 20 objetos por divisão e 200 por espaço, e a RPC `save_zone_decoration`, a única que a app usa para gravar.
+- **Conflito com `PT409`:** o pedido previa o código `40001` quando outra pessoa alterou a divisão. O PostgREST repete sem fim as RPCs que devolvem `40001`, por isso a função devolve `PT409` (HTTP 409). Nada é alterado, como pedido.
+- **Planta:** chão, paredes e objetos desenhados em código. Cada divisão pinta só o seu lado da parede. Sem decoração, a planta fica igual, comparada ponto por ponto a 320, 360 e 1280 px nos dois temas. Se a decoração não carregar, a planta abre na mesma, com aviso.
+- **Editor:** `/floorplan/personalizar/:zoneId`, só para admins, a partir do diálogo da divisão. Prévia, desfazer, refazer, guardar uma só vez, falha, conflito e confirmação ao sair (seta, menu lateral, navegador e botão do Android). Tudo se faz por botões de 48 dp; arrastar e o teclado são alternativas.
+- **Apagar uma divisão ou trocar de modelo** avisa que a decoração também se perde.
+- **Contraste:** sobre o chão escuro por defeito, o contorno de erro usa `#FF9B9F`, porque o `#A02038` pedido não chega a 3:1.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1340 testes Flutter e 47 ficheiros pgTAP (1255 asserções) sem falhas, com o defeito da `verify_task` assinalado.
+
+## Branch `feat/prioridades-1-0` (prioridades da 1.0 aprovadas a 27/12/2026)
+- Branch a partir de `feat/pre-1-0-hardening-a11y-e2e-tests` (PR #58) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0038_invite_space_name.sql`, **por aplicar** no Lumina prod.
+- **Correções:** um link de email expirado ou já usado (`otp_expired`) mostra um aviso e diz como pedir outro; com sessão iniciada continua a ir para a app. Ao sair de um espaço, se o saldo não carregar, a confirmação avisa e deixa tentar de novo.
+- **Primeiro uso:** criar um espaço abre logo o painel dele. O espaço vazio propõe a planta e o convite a quem é admin. Os estados vazios principais usam `LuminaEmptyState`, com ação quando faz sentido. «Tenho um convite» tem sempre texto.
+- **Convite:** o código deixa de aparecer no ecrã do convite. A função `invite_space_name` (`0038`) devolve só o nome do espaço, a quem tem sessão e um convite válido, com as mesmas regras do `accept_invite`. Enquanto a `0038` não estiver aplicada, ou se falhar, fica um texto neutro.
+- **Visual:** `dialogTheme`, cabeçalho comum dos diálogos (`LuminaDialogTitle`) e cartão de lista comum (`LuminaItemCard`). Convite, pontos, detalhe da tarefa e regra da Luma com a linguagem da 1.0. Corrigidos os textos cortados no O meu dia, em Membros e nas Despesas, e o menu do painel passa a escurecer o fundo.
+- **Web de computador:** conteúdo até 1120 px, duas colunas ou grelha a partir de 1024 px (`lumina_page_list.dart`) e botões do tamanho do texto. `desktop_width_test.dart` percorre todos os ecrãs a 1280 e a 1920 px.
+- **Planta:** nomes inteiros nos modelos T2, garagem e armazém, a 320 e a 360 dp, e chão próprio para cada tipo de divisão (`zone_floor.dart`). `floorplan_templates_test.dart` lê os modelos do `0002_floorplan_templates.sql`.
+- **Avatares:** o desenho vem sempre do `userId`, em todos os ecrãs. O anel e o ponto especiais do dono em Membros saíram, para o avatar ser igual ao dos outros ecrãs; «Dono» continua escrito.
+- **Por decidir:** o mínimo de 6 caracteres da palavra-passe não foi alterado.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1152 testes Flutter e 46 ficheiros pgTAP (1185 asserções) sem falhas, com o defeito da `verify_task` assinalado.
+
 ## Branch `feat/pre-1-0-hardening-a11y-e2e-tests` (endurecimento antes da 1.0)
 - Branch a partir do `main` (`99a30d5`) a 27/12/2026, já com o `1c31532`. Sem migrações.
 - **Modo escuro e contraste:** todos os ecrãs, diálogos, menus e avisos revistos em claro e em escuro: texto com pelo menos 4,5:1, contornos e ícones com pelo menos 3:1, só com a paleta oficial. O turquesa não é cor de ação sobre fundos claros.

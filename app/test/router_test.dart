@@ -120,7 +120,7 @@ void main() {
     await tester.pumpWidget(_app(true, '/invite/tok-xyz'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('invite-accept')), findsOneWidget);
-    expect(find.byKey(const Key('invite-token')), findsOneWidget);
-    expect(find.text('tok-xyz'), findsOneWidget);
+    // O código é o que dá acesso: não fica escrito no ecrã.
+    expect(find.textContaining('tok-xyz'), findsNothing);
   });
 }

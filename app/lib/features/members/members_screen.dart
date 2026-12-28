@@ -14,6 +14,7 @@ import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
@@ -203,16 +204,20 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
                   title: t.membersEmpty,
                 )
               else
-                for (final m in items)
-                  _MemberTile(
-                    member: m,
-                    spaceId: spaceId,
-                    myId: myId,
-                    isAdmin: isAdmin,
-                    viewerIsOwner: items.any(
-                      (x) => x.userId == myId && x.isOwner,
-                    ),
-                  ),
+                LuminaCardGrid(
+                  children: [
+                    for (final m in items)
+                      _MemberTile(
+                        member: m,
+                        spaceId: spaceId,
+                        myId: myId,
+                        isAdmin: isAdmin,
+                        viewerIsOwner: items.any(
+                          (x) => x.userId == myId && x.isOwner,
+                        ),
+                      ),
+                  ],
+                ),
               if (isAdmin) _PendingInvites(spaceId: spaceId),
               const SizedBox(height: 24),
               const Divider(),
@@ -431,6 +436,9 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
         ? '${t.roleAdmin} · ${t.roleOwner}'
         : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember);
 
+    final pointsColor = isDark
+        ? context.palette.amber
+        : theme.colorScheme.primary;
     final adjustPoints = !widget.isAdmin
         ? null
         : Tooltip(
@@ -442,15 +450,8 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                   horizontal: 10,
                   vertical: 8,
                 ),
-                side: BorderSide(
-                  color: isDark
-                      ? LuminaTokens.ambar
-                      : LuminaTokens.verdeProfundo,
-                  width: 1.2,
-                ),
-                foregroundColor: isDark
-                    ? LuminaTokens.ambar
-                    : LuminaTokens.verdeProfundo,
+                side: BorderSide(color: pointsColor, width: 1.2),
+                foregroundColor: pointsColor,
               ),
               onPressed: _busy ? null : () => _openAdjustPoints(member),
               icon: const Icon(Icons.stars_rounded, size: 18),
@@ -481,9 +482,8 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                   ExcludeSemantics(
                     child: LuminaMemberAvatar(
                       name: rawName,
-                      seed: member.userId,
+                      userId: member.userId,
                       size: 46,
-                      highlight: member.isOwner,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -553,16 +553,10 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
           if (isSelf || canEdit) ...[
             const SizedBox(height: 10),
             Material(
-              color: isDark
-                  ? LuminaTokens.escuroSuperficie
-                  : LuminaTokens.marfim,
+              color: context.palette.inset,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(LuminaRadius.sm),
-                side: BorderSide(
-                  color: isDark
-                      ? LuminaTokens.escuroBordaSuave
-                      : LuminaTokens.bordaSuave,
-                ),
+                side: BorderSide(color: context.palette.borderSoft),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
@@ -690,7 +684,6 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
 
   Widget _inviteCard(AppLocalizations t, SpaceInvite invite) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final role = invite.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
     return LuminaCard(
       key: Key('members-invite-${invite.id}'),
@@ -705,17 +698,13 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? LuminaTokens.escuroMentaSuave
-                      : LuminaTokens.mentaSuave,
+                  color: context.palette.tint,
                   borderRadius: BorderRadius.circular(LuminaRadius.sm),
                 ),
                 child: Icon(
                   Icons.mail_outline_rounded,
                   size: 20,
-                  color: isDark
-                      ? LuminaTokens.turquesa
-                      : LuminaTokens.verdeProfundo,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -748,9 +737,7 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
           Container(
             padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
             decoration: BoxDecoration(
-              color: isDark
-                  ? LuminaTokens.escuroSuperficie
-                  : LuminaTokens.marfim,
+              color: context.palette.inset,
               borderRadius: BorderRadius.circular(LuminaRadius.sm),
             ),
             child: Row(
@@ -811,7 +798,10 @@ class _InviteCreatedDialogState extends State<_InviteCreatedDialog> {
     final httpLink = inviteHttpLink(token);
     return AlertDialog(
       scrollable: true,
-      title: Text(t.membersInviteTitle),
+      title: LuminaDialogTitle(
+        t.membersInviteTitle,
+        icon: Icons.person_add_alt_1_outlined,
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
@@ -940,6 +930,7 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.membersAdjustPointsTitle,
+      icon: Icons.star_rounded,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -1035,7 +1026,10 @@ Future<void> _showOwnerMustTransfer(
     context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: Text(t.membersLeaveOwnerTitle),
+      title: LuminaDialogTitle(
+        t.membersLeaveOwnerTitle,
+        icon: Icons.key_outlined,
+      ),
       content: Text(
         t.membersLeaveOwnerBody,
         key: const Key('members-leave-owner-body'),
@@ -1073,7 +1067,7 @@ Future<void> _showOwnerMustTransfer(
               onPressed: () => closeDialog(ctx, m),
               child: _PickableMember(
                 name: memberDisplayName(m, t.dashUnknownMember),
-                seed: m.userId,
+                userId: m.userId,
               ),
             ),
         ],
@@ -1085,9 +1079,9 @@ Future<void> _showOwnerMustTransfer(
 }
 
 class _PickableMember extends StatelessWidget {
-  const _PickableMember({required this.name, required this.seed});
+  const _PickableMember({required this.name, required this.userId});
   final String name;
-  final String seed;
+  final String userId;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -1096,12 +1090,94 @@ class _PickableMember extends StatelessWidget {
       spacing: 12,
       children: [
         ExcludeSemantics(
-          child: LuminaMemberAvatar(name: name, seed: seed, size: 36),
+          child: LuminaMemberAvatar(name: name, userId: userId, size: 36),
         ),
         Expanded(child: Text(name)),
       ],
     ),
   );
+}
+
+/// Confirma a saída e avisa de contas por acertar. O saldo é pedido de novo ao
+/// abrir. Se não carregar, diz que não o conseguiu verificar em vez de calar.
+class _LeaveSpaceDialog extends ConsumerStatefulWidget {
+  const _LeaveSpaceDialog({required this.spaceId});
+  final String spaceId;
+
+  @override
+  ConsumerState<_LeaveSpaceDialog> createState() => _LeaveSpaceDialogState();
+}
+
+class _LeaveSpaceDialogState extends ConsumerState<_LeaveSpaceDialog> {
+  void _check() => ref.invalidate(myDashboardProvider(widget.spaceId));
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dash = ref.watch(myDashboardProvider(widget.spaceId));
+    final cents = dash.value?.balanceCents ?? 0;
+    final alert = TextStyle(color: scheme.error, fontWeight: FontWeight.w600);
+    return AlertDialog(
+      scrollable: true,
+      title: LuminaDialogTitle(
+        t.membersLeaveTitle,
+        icon: Icons.logout,
+        tone: LuminaBadgeTone.error,
+      ),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Text(t.membersLeaveBody),
+          if (dash.isLoading)
+            Text(
+              t.membersLeaveBalanceChecking,
+              key: const Key('members-leave-balance-checking'),
+            )
+          else if (dash.hasError) ...[
+            LuminaLiveMessage(
+              message: t.membersLeaveBalanceUnknown,
+              child: Text(
+                t.membersLeaveBalanceUnknown,
+                key: const Key('members-leave-balance-unknown'),
+                style: alert,
+              ),
+            ),
+            OutlinedButton(
+              key: const Key('members-leave-balance-retry'),
+              onPressed: _check,
+              child: Text(t.retry),
+            ),
+          ] else if (cents != 0)
+            Text(
+              t.membersLeaveBalanceWarning(formatEuros(cents)),
+              key: const Key('members-leave-balance-warning'),
+              style: alert,
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => closeDialog(context, false),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          key: const Key('members-leave-confirm'),
+          style: luminaDestructiveStyle(context),
+          onPressed: dash.isLoading ? null : () => closeDialog(context, true),
+          child: Text(t.membersLeaveConfirm),
+        ),
+      ],
+    );
+  }
 }
 
 Future<void> _leaveSpace(
@@ -1118,27 +1194,11 @@ Future<void> _leaveSpace(
     await _showOwnerMustTransfer(context, ref, spaceId, others);
     return;
   }
-  int balanceCents = 0;
-  try {
-    final dash = await container.read(myDashboardProvider(spaceId).future);
-    balanceCents = dash.balanceCents;
-  } catch (_) {
-    // Se o painel não carregar, deixa prosseguir com a confirmação normal.
-  }
-  if (!context.mounted) return;
-  final confirmed = await confirmAction(
+  final confirmed = await openDialog<bool>(
     context,
-    title: t.membersLeaveTitle,
-    body: t.membersLeaveBody,
-    warning: balanceCents == 0
-        ? null
-        : t.membersLeaveBalanceWarning(formatEuros(balanceCents)),
-    warningKey: const Key('members-leave-balance-warning'),
-    confirmKey: const Key('members-leave-confirm'),
-    confirmLabel: t.membersLeaveConfirm,
-    destructive: true,
+    builder: (_) => _LeaveSpaceDialog(spaceId: spaceId),
   );
-  if (!confirmed || !context.mounted) return;
+  if (confirmed != true || !context.mounted) return;
   try {
     await container.read(spaceMembersRepositoryProvider).leaveSpace(spaceId);
     await container.read(currentSpaceProvider.notifier).select(null);
@@ -1171,6 +1231,7 @@ class _CreateInviteRoleDialogState extends State<_CreateInviteRoleDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.membersInvite,
+      icon: Icons.person_add_alt_1_outlined,
       submitKey: const Key('members-invite-create-confirm'),
       submitLabel: t.membersInviteCreateConfirm,
       onSubmit: () => closeDialog(context, _role),

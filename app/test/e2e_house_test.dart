@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
 
 import 'e2e_support.dart';
 
@@ -94,6 +95,63 @@ void main() {
     await tapKey(tester, 'floorplan-zone-delete');
     await tapKey(tester, 'floorplan-zone-delete-confirm');
     expect(server.task('Arrumar prateleiras').zoneId, isNull);
+  });
+
+  testWidgets('decoração: a Ana decora, o Rui vê e o modelo novo limpa', (
+    tester,
+  ) async {
+    final home = _Home();
+    final server = home.server;
+    await home.settleIn();
+    await pickUp(tester, home.anaDevice);
+    await openFromHome(tester, 'Planta');
+    await tapKey(tester, 'floorplan-apply');
+    const template = 'floorplan-template-a0000000-0000-0000-0000-000000000001';
+    await tapKey(tester, template);
+    final kitchen = server.zone('zone.kitchen').id;
+
+    // A Ana põe um fogão e guarda. Volta à planta sem mais perguntas.
+    await tapKey(tester, 'floorplan-item-$kitchen');
+    await tapKey(tester, 'floorplan-zone-customize');
+    await tapKey(tester, 'decor-item-stove');
+    await tapKey(tester, 'decor-add');
+    await tapKey(tester, 'decor-item-plant_fern');
+    await tapKey(tester, 'decor-add');
+    await tapKey(tester, 'decor-color');
+    await tapKey(tester, 'decor-paint-pot-color_lavender');
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+    expect(server.decorationOf('zone.kitchen'), isNull);
+    await tapKey(tester, 'decor-save');
+    await expectMessage(tester, 'Divisão guardada.');
+    final saved = server.decorationOf('zone.kitchen')!.objects;
+    expect([for (final o in saved) o.item], [DecorItem.stove, DecorItem.fern]);
+    expect(saved.last.colors, {'pot': 'color_lavender'});
+    expect(find.textContaining('2 objetos'), findsOneWidget);
+
+    // O Rui vê o mesmo, sem o botão de personalizar, e rega a planta.
+    await pickUp(tester, home.ruiDevice);
+    await openFromHome(tester, 'Planta');
+    expect(find.textContaining('2 objetos'), findsOneWidget);
+    await tapKey(tester, 'floorplan-item-$kitchen');
+    expect(find.text('Personalizar divisão'), findsNothing);
+    await tapKey(tester, 'plant-water-${saved.last.id}');
+    expect(find.text('Regaste: Feto.'), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+
+    // Trocar de modelo avisa e apaga a decoração.
+    await pickUp(tester, home.anaDevice);
+    await openFromHome(tester, 'Planta');
+    await tapKey(tester, 'floorplan-templates');
+    await tapKey(tester, template);
+    expect(
+      find.textContaining('A decoração das divisões atuais também é apagada.'),
+      findsOneWidget,
+    );
+    await tapKey(tester, 'floorplan-apply-confirm-ok');
+    expect(server.decorationOf('zone.kitchen'), isNull);
+    expect(find.textContaining('2 objetos'), findsNothing);
   });
 
   testWidgets('tarefa com material em falta, compra, confirmação e pontos', (

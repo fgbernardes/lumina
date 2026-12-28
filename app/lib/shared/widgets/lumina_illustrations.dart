@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
@@ -111,23 +112,22 @@ class LuminaMemberAvatar extends StatelessWidget {
   const LuminaMemberAvatar({
     super.key,
     required this.name,
-    this.seed,
+    required this.userId,
     this.size = 44,
-    this.highlight = false,
   });
 
   final String name;
-  final String? seed;
+
+  /// O desenho vem só daqui, e nunca do nome: a mesma pessoa tem o mesmo
+  /// avatar em todos os ecrãs, mesmo depois de mudar de nome. Sem pessoa
+  /// atribuída o desenho é sempre o mesmo.
+  final String? userId;
   final double size;
-  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = LuminaAvatarPalette.forKey(seed ?? name);
-    final ringColor = highlight
-        ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
-        : palette.ring;
+    final palette = LuminaAvatarPalette.forKey(userId ?? '');
 
     return Semantics(
       label: name,
@@ -137,7 +137,7 @@ class LuminaMemberAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: palette.bg,
-          border: Border.all(color: ringColor, width: highlight ? 2.8 : 2.2),
+          border: Border.all(color: palette.ring, width: 2.2),
           boxShadow: isDark
               ? const []
               : const [
@@ -149,19 +149,16 @@ class LuminaMemberAvatar extends StatelessWidget {
                 ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: CustomPaint(
-          painter: _MemberAvatarPainter(palette: palette, highlight: highlight),
-        ),
+        child: CustomPaint(painter: _MemberAvatarPainter(palette: palette)),
       ),
     );
   }
 }
 
 class _MemberAvatarPainter extends CustomPainter {
-  const _MemberAvatarPainter({required this.palette, required this.highlight});
+  const _MemberAvatarPainter({required this.palette});
 
   final LuminaAvatarPalette palette;
-  final bool highlight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -301,18 +298,11 @@ class _MemberAvatarPainter extends CustomPainter {
     );
 
     // Pequeno brilho em Ambar no canto superior para o proprietario
-    if (highlight) {
-      canvas.drawCircle(
-        Offset(w * 0.78, h * 0.22),
-        w * 0.07,
-        Paint()..color = LuminaTokens.ambar,
-      );
-    }
   }
 
   @override
   bool shouldRepaint(covariant _MemberAvatarPainter old) =>
-      old.palette != palette || old.highlight != highlight;
+      old.palette != palette;
 }
 
 /// Ilustracao original vista de cima de moveis domesticos (espirito acolhedor
@@ -324,15 +314,20 @@ class LuminaZoneFurniture extends StatelessWidget {
     required this.kind,
     this.size = 44,
     this.showBackdrop = false,
+    this.isDark,
   });
 
   final ZoneKind kind;
   final double size;
   final bool showBackdrop;
 
+  /// Nulo segue o tema.
+  final bool? isDark;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark =
+        this.isDark ?? Theme.of(context).brightness == Brightness.dark;
     final painter = CustomPaint(
       size: Size.square(size),
       painter: LuminaZoneFurniturePainter(kind: kind, isDark: isDark),
@@ -343,15 +338,9 @@ class LuminaZoneFurniture extends StatelessWidget {
       height: size,
       padding: EdgeInsets.all(size * 0.12),
       decoration: BoxDecoration(
-        color: isDark
-            ? LuminaTokens.escuroSuperficieSuave
-            : LuminaTokens.marfim,
+        color: isDark ? context.palette.surfaceSoft : context.palette.inset,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
-        border: Border.all(
-          color: isDark
-              ? LuminaTokens.escuroBordaSuave
-              : LuminaTokens.bordaSuave,
-        ),
+        border: Border.all(color: context.palette.borderSoft),
       ),
       child: painter,
     );
@@ -704,15 +693,28 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     Paint stroke,
     Color ink,
   ) {
-    final mat = Rect.fromCenter(
-      center: Offset(w * 0.5, h * 0.55),
-      width: u * 0.70,
-      height: u * 0.40,
+    // Consola de entrada, encostada, com um vaso e uma taça para as chaves.
+    final console = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.5),
+        width: u * 0.92,
+        height: u * 0.40,
+      ),
+      Radius.circular(u * 0.08),
     );
-    final rr = RRect.fromRectAndRadius(mat, Radius.circular(u * 0.08));
-    canvas.drawRRect(rr.shift(Offset(0, u * 0.03)), shadow);
-    canvas.drawRRect(rr, Paint()..color = LuminaTokens.ambar);
-    canvas.drawRRect(rr, stroke);
+    canvas.drawRRect(console.shift(Offset(0, u * 0.04)), shadow);
+    canvas.drawRRect(console, Paint()..color = LuminaTokens.marfim);
+    canvas.drawRRect(console, stroke);
+    final plant = Offset(w * 0.5 - u * 0.24, h * 0.5);
+    canvas.drawCircle(
+      plant,
+      u * 0.13,
+      Paint()..color = LuminaTokens.verdeProfundo,
+    );
+    canvas.drawCircle(plant, u * 0.05, Paint()..color = LuminaTokens.turquesa);
+    final bowl = Offset(w * 0.5 + u * 0.22, h * 0.5);
+    canvas.drawCircle(bowl, u * 0.11, Paint()..color = LuminaTokens.ambar);
+    canvas.drawCircle(bowl, u * 0.11, stroke);
   }
 
   void _paintGarage(
@@ -756,13 +758,33 @@ class LuminaZoneFurniturePainter extends CustomPainter {
     Paint stroke,
     Color ink,
   ) {
-    final box1 = Rect.fromLTWH(w * 0.18, h * 0.22, u * 0.30, u * 0.30);
-    final box2 = Rect.fromLTWH(w * 0.52, h * 0.48, u * 0.30, u * 0.30);
-    for (final b in [box1, box2]) {
-      final rr = RRect.fromRectAndRadius(b, Radius.circular(u * 0.06));
+    // Duas estantes com caixas, com espaço para passar entre elas.
+    const boxes = [
+      [LuminaTokens.ambar, LuminaTokens.lavanda, LuminaTokens.ambar],
+      [LuminaTokens.lavanda, LuminaTokens.ambar, LuminaTokens.turquesa],
+    ];
+    for (var row = 0; row < 2; row++) {
+      final shelf = Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.5 + u * (row == 0 ? -0.24 : 0.24)),
+        width: u * 0.90,
+        height: u * 0.32,
+      );
+      final rr = RRect.fromRectAndRadius(shelf, Radius.circular(u * 0.05));
       canvas.drawRRect(rr.shift(Offset(0, u * 0.03)), shadow);
-      canvas.drawRRect(rr, Paint()..color = LuminaTokens.ambar);
+      canvas.drawRRect(rr, Paint()..color = LuminaTokens.marfim);
       canvas.drawRRect(rr, stroke);
+      for (var i = 0; i < 3; i++) {
+        final box = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: shelf.center.translate(u * 0.28 * (i - 1), 0),
+            width: u * 0.21,
+            height: u * 0.20,
+          ),
+          Radius.circular(u * 0.03),
+        );
+        canvas.drawRRect(box, Paint()..color = boxes[row][i]);
+        canvas.drawRRect(box, stroke);
+      }
     }
   }
 
@@ -821,9 +843,7 @@ class LuminaCornerBrackets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final c =
-        color ?? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo);
+    final c = color ?? Theme.of(context).colorScheme.primary;
     return IgnorePointer(
       child: CustomPaint(
         key: const Key('floorplan-selection-brackets'),

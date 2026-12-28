@@ -24,6 +24,8 @@ void main() {
         'lib/core/i18n/formatters.dart': {'rotação'},
         // Nomes das fontes.
         'lib/core/theme/lumina_tokens.dart': {'Nunito', 'Inter'},
+        // Letras com acento que a procura do catálogo troca pelas simples.
+        'lib/domain/models/zone_decoration.dart': {'áàâãäéèêëíìîïóòôõöúùûüçñ'},
         // Pedaços de erros do servidor, só para os reconhecer.
         'lib/features/members/members_screen.dart': {
           'pelo menos um admin',

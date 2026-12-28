@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/plant.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fakes.dart';
 import 'hardening_support.dart';
@@ -43,6 +46,36 @@ class AuditScene {
 AuditHousehold _fullHousehold() => AuditHousehold();
 AuditHousehold _emptyHousehold() => AuditHousehold(full: false);
 AuditHousehold _memberHousehold() => AuditHousehold(role: SpaceRole.member);
+
+/// Uma divisão com chão, cor, objetos e duas plantas, e um móvel por cima de
+/// outro.
+AuditHousehold _decoratedHousehold({SpaceRole role = SpaceRole.admin}) =>
+    AuditHousehold(role: role)
+      ..decorations.byZone['z-k'] = ZoneDecoration(
+        floorKey: 'floor_tile_mint',
+        wallColorKey: 'wall_lavender_night',
+        objects: const [
+          DecorObject(id: 'o1', catalogKey: 'stove', x: 100, y: 100),
+          DecorObject(id: 'o2', catalogKey: 'dining_table', x: 600, y: 600),
+          DecorObject(id: 'o3', catalogKey: 'fridge', x: 500, y: 500),
+          DecorObject(
+            id: 'p1',
+            catalogKey: 'plant_monstera',
+            x: 900,
+            y: 100,
+            plant: PlantState(size: PlantSize.large, wilted: true),
+          ),
+          DecorObject(
+            id: 'p2',
+            catalogKey: 'plant_monstera',
+            x: 900,
+            y: 300,
+            colors: {'pot': 'color_lavender'},
+            plant: PlantState.fresh,
+          ),
+        ],
+        version: 'v1',
+      );
 
 AuditHousehold _signedOut() => AuditHousehold()
   ..auth.signedIn = false
@@ -98,6 +131,19 @@ Future<void> _choose(WidgetTester tester, String key, String option) async {
 
 Future<void> _lastTab(WidgetTester tester) async {
   await tester.tap(find.byType(Tab).last);
+  await tester.pumpAndSettle();
+}
+
+final _editKitchen = AppRoutes.customizeZone('z-k');
+
+Future<void> _editorTab(WidgetTester tester, String label) async {
+  final tab = find.descendant(
+    of: find.byKey(const Key('decor-tabs')),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(tab);
+  await tester.pumpAndSettle();
+  await tester.tap(tab);
   await tester.pumpAndSettle();
 }
 
@@ -264,6 +310,96 @@ final auditScreens = <AuditScene>[
     open: _taps(['floorplan-view-toggle']),
   ),
   const AuditScene(
+    'Planta decorada',
+    route: AppRoutes.floorplan,
+    home: _decoratedHousehold,
+  ),
+  AuditScene('Personalizar divisão', route: _editKitchen),
+  AuditScene(
+    'Personalizar divisão decorada',
+    route: _editKitchen,
+    home: _decoratedHousehold,
+  ),
+  AuditScene(
+    'Personalizar divisão de nome comprido',
+    route: AppRoutes.customizeZone('z-comprida'),
+  ),
+  AuditScene(
+    'Personalizar, objeto escolhido',
+    route: _editKitchen,
+    open: _taps(['decor-item-sofa_2']),
+  ),
+  AuditScene(
+    'Personalizar, objeto que não cabe',
+    route: AppRoutes.customizeZone('z-cor'),
+    open: _taps(['decor-item-car']),
+  ),
+  AuditScene(
+    'Personalizar, mover um objeto',
+    route: _editKitchen,
+    home: _decoratedHousehold,
+    open: _taps([
+      'decor-item-chair',
+      'decor-add',
+      'decor-move',
+      'decor-move-up',
+    ]),
+  ),
+  AuditScene(
+    'Personalizar, pesquisa sem resultados',
+    route: _editKitchen,
+    open: (tester) async {
+      await tapKey(tester, 'decor-category-kitchen');
+      await tester.enterText(
+        await reveal(tester, 'decor-search'),
+        'nave espacial',
+      );
+      await tester.pumpAndSettle();
+      await reveal(tester, 'decor-search-everywhere');
+    },
+  ),
+  AuditScene(
+    'Personalizar, chão',
+    route: _editKitchen,
+    open: (tester) async {
+      await _editorTab(tester, 'Chão');
+      await tapKey(tester, 'floor_wood_light');
+    },
+  ),
+  AuditScene(
+    'Personalizar, paredes',
+    route: _editKitchen,
+    open: (tester) async {
+      await _editorTab(tester, 'Paredes');
+      await tapKey(tester, 'wall_ink');
+    },
+  ),
+  AuditScene(
+    'Personalizar, falha ao guardar',
+    route: _editKitchen,
+    home: () => AuditHousehold()..decorations.saveError = StateError('falha'),
+    open: _taps(['decor-item-sofa_2', 'decor-add', 'decor-save']),
+  ),
+  AuditScene(
+    'Personalizar, conflito ao guardar',
+    route: _editKitchen,
+    home: () => AuditHousehold()
+      ..decorations.saveError = const PostgrestException(
+        message: 'conflito',
+        code: 'PT409',
+      ),
+    open: _taps(['decor-item-sofa_2', 'decor-add', 'decor-save']),
+  ),
+  AuditScene(
+    'Personalizar para quem não é admin',
+    route: _editKitchen,
+    home: _memberHousehold,
+  ),
+  AuditScene(
+    'Personalizar divisão que já não existe',
+    route: AppRoutes.customizeZone('apagada'),
+  ),
+  const AuditScene(
     'Planta por criar',
     route: AppRoutes.floorplan,
     home: _emptyHousehold,
@@ -298,7 +434,7 @@ final auditErrorScreens = <AuditScene>[
     AuditScene('$name com erro', route: route, home: _failing),
 ];
 
-const _spaceRoutes = [
+final _spaceRoutes = [
   ('O meu dia', AppRoutes.dashboard),
   ('Tarefas', AppRoutes.tasks),
   ('Compras', AppRoutes.shopping),
@@ -306,6 +442,7 @@ const _spaceRoutes = [
   ('Luma', AppRoutes.luma),
   ('Membros', AppRoutes.members),
   ('Planta', AppRoutes.floorplan),
+  ('Personalizar divisão', _editKitchen),
 ];
 
 /// Diálogos, menus, calendários e avisos por cima dos ecrãs.
@@ -569,6 +706,14 @@ final auditOverlays = <AuditScene>[
     open: _taps(['members-leave-space']),
   ),
   AuditScene(
+    'Membros: sair sem saber o saldo',
+    route: AppRoutes.members,
+    home: () =>
+        _memberHousehold()
+          ..rpc.errors['my_dashboard'] = StateError('falha de teste'),
+    open: _taps(['members-leave-space']),
+  ),
+  AuditScene(
     'Planta: nova zona com erros',
     route: AppRoutes.floorplan,
     open: _taps(['floorplan-add', 'floorplan-zone-save']),
@@ -582,6 +727,62 @@ final auditOverlays = <AuditScene>[
     'Planta: eliminar zona',
     route: AppRoutes.floorplan,
     open: _taps(['floorplan-item-z-comprida', 'floorplan-zone-delete']),
+  ),
+  AuditScene(
+    'Planta: eliminar zona com decoração',
+    route: AppRoutes.floorplan,
+    home: _decoratedHousehold,
+    open: _taps(['floorplan-item-z-k', 'floorplan-zone-delete']),
+  ),
+  AuditScene(
+    'Planta: trocar de modelo com decoração',
+    route: AppRoutes.floorplan,
+    home: _decoratedHousehold,
+    open: _taps(['floorplan-templates', 'floorplan-template-${t2Template.id}']),
+  ),
+  AuditScene(
+    'Personalizar: lista de objetos',
+    route: _editKitchen,
+    home: _decoratedHousehold,
+    open: (tester) async {
+      // Em computador a lista está sempre à vista.
+      if (find.byKey(const Key('decor-open-list')).evaluate().isEmpty) return;
+      await tapKey(tester, 'decor-open-list');
+    },
+  ),
+  AuditScene(
+    'Personalizar: mudar a cor',
+    route: _editKitchen,
+    open: _taps([
+      'decor-item-bed_single',
+      'decor-add',
+      'decor-color',
+      'decor-paint-cushions-color_lavender',
+    ]),
+  ),
+  AuditScene(
+    'Planta: regar e podar',
+    route: AppRoutes.floorplan,
+    home: _decoratedHousehold,
+    open: _taps(['floorplan-item-z-k', 'plant-water-p1']),
+  ),
+  AuditScene(
+    'Planta: regar sem ser admin, com erro',
+    route: AppRoutes.floorplan,
+    home: () =>
+        _decoratedHousehold(role: SpaceRole.member)
+          ..decorations.careError = StateError('falha'),
+    open: _taps(['floorplan-item-z-k', 'plant-prune-p1']),
+  ),
+  AuditScene(
+    'Personalizar: sair sem guardar',
+    route: _editKitchen,
+    open: (tester) async {
+      await tapKey(tester, 'decor-item-sofa_2');
+      await tapKey(tester, 'decor-add');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    },
   ),
   AuditScene(
     'Planta: modelos',

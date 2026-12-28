@@ -7,6 +7,7 @@ Testar em Android (360 dp) e Web, nos temas claro e escuro, com texto normal e e
 - [ ] **RF-01 (Registo e entrada):** criar conta com email e palavra-passe; validar mensagens claras em pt-PT para credenciais inválidas ou campos vazios; sair da conta limpa o espaço atual em memória.
 - [ ] **RF-02 (Recuperação de palavra-passe):** usar «Esqueci-me da palavra-passe» em `/auth`, abrir o link de recuperação e definir nova palavra-passe em `/reset-password`.
 - [ ] **RF-03 (Perfil e conta):** abrir `/account`, alterar o nome visível e confirmar que atualiza nos cartões e listas.
+- [ ] **Tema de cor (ADR-064):** em `/account`, «Aparência», trocar entre Azul Lumina e Verde-água, em claro, escuro e sistema. Fechar e abrir a app e confirmar que a escolha ficou. Com o Verde-água escolhido, terminar sessão e confirmar que a entrada continua azul. No editor de uma divisão, confirmar que os filtros e a seleção seguem o tema.
 - [ ] **RF-04 (Apagar conta):** em `/account`, apagar a conta com confirmação; confirmar remoção dos dados pessoais e manutenção dos saldos do espaço como «Membro removido».
 - [ ] **RF-29 / RF-30 (Privacidade e transparência):** abrir `/privacy`, confirmar explicação clara em pt-PT sobre dados guardados, direitos e ausência de rastreio externo.
 - [ ] **RF-31 (Exportar os meus dados):** em `/privacy`, tocar em «Exportar os meus dados» e confirmar JSON apenas do próprio utilizador.
@@ -25,6 +26,9 @@ Testar em Android (360 dp) e Web, nos temas claro e escuro, com texto normal e e
 - [ ] **RF-12 (Aplicar modelo ou começar em branco):** em `/floorplan`, aplicar modelo de planta ou criar planta vazia.
 - [ ] **RF-13 (Gerir divisões):** criar, editar e apagar divisões como admin; confirmar que membro comum vê mas não altera.
 - [ ] **RF-14 (Acessibilidade da planta):** alternar para «Ver em lista acessível», confirmar divisões, contagem de tarefas em aberto e navegação por teclado/leitor de ecrã sem overflow a 1.5x.
+- [ ] **Personalizar uma divisão (ADR-054):** como admin, tocar numa divisão, «Personalizar divisão», mudar o chão e as paredes, adicionar, mover, rodar e retirar um objeto, desfazer e guardar. Confirmar que um membro comum vê a decoração e não vê o botão, e que sair com alterações pede confirmação. Precisa da migração `0039`.
+- [ ] **Mudar a cor (ADR-062):** no editor, escolher um objeto, «Cor», mudar uma parte, ver a prévia, desfazer e guardar. Confirmar que numa planta só o vaso muda. Precisa da migração `0040`.
+- [ ] **Regar e podar (ADR-063):** como membro comum, tocar numa divisão com plantas, regar e podar. Confirmar o estado e o tamanho por escrito, que uma planta jovem não se poda e que a lista de divisões diz quantas estão murchas. Precisa da migração `0040`.
 
 ## 4. Tarefas e Compras Ligadas (RF-15 a RF-21)
 - [ ] **RF-15 (Criar e editar tarefa):** em `/tasks`, criar tarefa com título, divisão, prazo, responsável e pontos (0 a 100); abrir detalhe e editar campos.

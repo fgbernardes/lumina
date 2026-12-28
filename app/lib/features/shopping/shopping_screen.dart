@@ -308,8 +308,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
+                    LuminaCardAction(
                       child: FilledButton.icon(
                         key: const Key('shopping-create'),
                         onPressed: widget.onCreate,
@@ -330,19 +329,33 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 key: const Key('shopping-section-needed'),
                 showAccent: true,
               ),
-              for (final item in needed) _tile(item, kind: _TileKind.needed),
+              LuminaCardGrid(
+                children: [
+                  for (final item in needed)
+                    _tile(item, kind: _TileKind.needed),
+                ],
+              ),
               LuminaSectionHeader(
                 title: t.shoppingSectionBought,
                 key: const Key('shopping-section-bought'),
               ),
-              for (final item in bought) _tile(item, kind: _TileKind.bought),
+              LuminaCardGrid(
+                children: [
+                  for (final item in bought)
+                    _tile(item, kind: _TileKind.bought),
+                ],
+              ),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.shoppingSectionCancelled,
                   key: const Key('shopping-section-cancelled'),
                 ),
-                for (final item in cancelled)
-                  _tile(item, kind: _TileKind.cancelled),
+                LuminaCardGrid(
+                  children: [
+                    for (final item in cancelled)
+                      _tile(item, kind: _TileKind.cancelled),
+                  ],
+                ),
               ],
             ],
           ),
@@ -391,7 +404,9 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     // com menu, a despesa passa lá para dentro.
     final canCreateExpense = kind == _TileKind.bought;
     final expenseInMenu =
-        canCreateExpense && canManage && MediaQuery.sizeOf(context).width < 600;
+        canCreateExpense &&
+        canManage &&
+        (MediaQuery.sizeOf(context).width < 600 || luminaColumns(context) > 1);
 
     final menu = !canManage
         ? null
@@ -430,8 +445,6 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
             ],
           );
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final trailingActions = canCreateExpense || menu != null
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -474,9 +487,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final isBought = kind == _TileKind.bought;
     return LuminaCard(
       padding: EdgeInsets.zero,
-      borderColor: isBought
-          ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
-          : null,
+      borderColor: isBought ? Theme.of(context).colorScheme.primary : null,
       child: ListTile(
         key: Key('shopping-tile-${item.id}'),
         contentPadding: luminaTilePadding(hasMenu: menu != null),
@@ -560,6 +571,7 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.shoppingCreateTitle,
+      icon: Icons.add_shopping_cart,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -625,6 +637,7 @@ class _EditQuantityDialogState extends State<_EditQuantityDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.shoppingEditQuantity,
+      icon: Icons.edit_outlined,
       submitKey: const Key('shopping-qty-save'),
       submitLabel: t.shoppingSave,
       onSubmit: _save,

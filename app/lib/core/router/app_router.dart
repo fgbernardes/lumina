@@ -11,6 +11,7 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
+import '../../features/floorplan/decoration/decoration_editor_screen.dart';
 import '../../features/floorplan/floorplan_screen.dart';
 import '../../features/luma/luma_screen.dart';
 import '../../features/members/members_screen.dart';
@@ -22,6 +23,7 @@ import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
 import '../config/auth_redirect.dart';
+import '../theme/lumina_auth_theme.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -35,6 +37,10 @@ class AppRoutes {
   static const members = '/members';
   static const invite = '/invite';
   static const floorplan = '/floorplan';
+
+  /// Editor da decoração de uma divisão, por cima da planta.
+  static String customizeZone(String zoneId) =>
+      '$floorplan/personalizar/$zoneId';
   static const tasks = '/tasks';
   static const shopping = '/shopping';
   static const expenses = '/expenses';
@@ -102,10 +108,13 @@ GoRouter buildRouter({
   ),
   routes: [
     GoRoute(path: AppRoutes.start, builder: (_, _) => const StartupScreen()),
-    GoRoute(path: AppRoutes.auth, builder: (_, _) => const AuthScreen()),
+    GoRoute(
+      path: AppRoutes.auth,
+      builder: (_, _) => const LuminaAuthTheme(child: AuthScreen()),
+    ),
     GoRoute(
       path: AppRoutes.resetPassword,
-      builder: (_, _) => const ResetPasswordScreen(),
+      builder: (_, _) => const LuminaAuthTheme(child: ResetPasswordScreen()),
     ),
     GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
     GoRoute(
@@ -117,6 +126,19 @@ GoRouter buildRouter({
     GoRoute(
       path: AppRoutes.floorplan,
       builder: (_, _) => const FloorplanScreen(),
+      routes: [
+        GoRoute(
+          path: 'personalizar/:zoneId',
+          builder: (_, state) =>
+              DecorationEditorScreen(zoneId: state.pathParameters['zoneId']!),
+          onExit: (context, _) async =>
+              await ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(decorationExitGuardProvider).ask?.call() ??
+              true,
+        ),
+      ],
     ),
     GoRoute(
       path: AppRoutes.tasks,

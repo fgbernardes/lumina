@@ -65,6 +65,7 @@
   "authErrSocialEmailInUse": "Já existe uma conta com esse email. Entra com o email e a palavra-passe.",
   "authSocialConfirmEmail": "Enviámos-te um email para confirmares o endereço. Confirma-o e volta a entrar.",
   "authServiceUnavailable": "O serviço está temporariamente indisponível. Tenta novamente dentro de momentos.",
+  "authErrLinkExpired": "Este link expirou ou já foi usado. Se ainda te falta confirmar o email, entra com a tua palavra-passe e pede outro. Se era para mudares a palavra-passe, usa «Recuperar palavra-passe».",
   "authShowPassword": "Mostrar palavra-passe",
   "authHidePassword": "Ocultar palavra-passe",
   "authForgotPassword": "Recuperar palavra-passe",
@@ -84,6 +85,10 @@
   "authTagline": "Tarefas, compras e despesas do teu espaço no mesmo sítio.",
   "authConfirmEmail": "Se este email ainda não tiver conta, enviámos um link para o confirmares. Se já tiveres conta, entra ou recupera a palavra-passe.",
   "themeAppearance": "Aparência",
+  "themeColor": "Tema de cor",
+  "themeColorAzulLumina": "Azul Lumina",
+  "themeColorVerdeAgua": "Verde-água",
+  "themeMode": "Modo",
   "themeLight": "Claro",
   "themeDark": "Escuro",
   "themeSystem": "Sistema",
@@ -134,6 +139,10 @@
   "dashZones": "Divisões",
   "dashNoZone": "Sem divisão",
   "dashZonesEmpty": "Ainda não há divisões nem tarefas.",
+  "dashZonesEmptyAdmin": "Começa pela planta: cada tarefa fica na sua divisão. Depois convida quem partilha este espaço contigo.",
+  "dashZonesEmptyMember": "Quando um administrador criar a planta, as divisões aparecem aqui.",
+  "dashCreateFloorplan": "Criar a planta",
+  "dashInvitePeople": "Convidar pessoas",
   "dashZoneCounts": "Por fazer {todo} · Em curso {inProgress} · Feitas {done} · Canceladas {cancelled}",
   "@dashZoneCounts": {
     "placeholders": {
@@ -422,6 +431,8 @@
       }
     }
   },
+  "membersLeaveBalanceChecking": "A verificar se tens saldo pendente",
+  "membersLeaveBalanceUnknown": "Não foi possível verificar se tens saldo pendente neste espaço. Tenta outra vez ou, se saíres agora, os acertos continuam disponíveis para fechar as contas.",
   "membersLeaveConfirm": "Sair",
   "membersLeaveLastAdmin": "És o último administrador deste espaço. Promove outro membro antes de sair ou apaga o espaço.",
   "membersLeaveOwnerTitle": "És o dono deste espaço",
@@ -564,6 +575,14 @@
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
   "inviteReady": "Aceita este convite para entrares no espaço.",
+  "inviteSpace": "Tens um convite para o espaço «{name}».",
+  "@inviteSpace": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "inviteAccept": "Aceitar convite",
   "inviteEnter": "Entrar para aceitar",
   "floorplanEmpty": "Ainda não há planta neste espaço.",
@@ -646,7 +665,8 @@
   "lumaProposeError": "Não deu para pedir a proposta.",
   "lumaPendingBlocksPropose": "Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.",
   "lumaLoadError": "Não deu para carregar as propostas.",
-  "lumaEmpty": "Ainda não há propostas. Escolhe o período e pede uma à Luma.",
+  "lumaEmpty": "Ainda não há propostas.",
+  "lumaEmptyAsk": "Escolhe o período e pede uma à Luma.",
   "lumaNoItems": "Esta proposta não tem tarefas. Confirma se há regras ativas.",
   "lumaStatusPending": "Pendente",
   "lumaStatusApproved": "Aprovada",
@@ -767,6 +787,7 @@
   "tasksPointsLabel": "Pontos (0 a 100)",
   "tasksPointsInvalid": "Os pontos têm de ser um número inteiro entre 0 e 100.",
   "tasksPointsSave": "Guardar pontos",
+  "tasksDetailsTitle": "Onde, quando e quem",
   "tasksCpeTitle": "Responsabilidade (CPE)",
   "tasksCpeConceived": "Conceção",
   "tasksCpePlanned": "Planeamento",
@@ -898,5 +919,266 @@
   "expensesSettleLumaTip": "Regista o acerto quando receberes ou pagares o dinheiro.",
   "floorplanLegendSelected": "Selecionada",
   "membersInviteCardTitle": "Convite de membro",
-  "membersAdjustPointsShort": "Pontos"
+  "membersAdjustPointsShort": "Pontos",
+  "decorObjectCount": "{count, plural, one {1 objeto} other {{count} objetos}}",
+  "@decorObjectCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "decorLoadError": "Não foi possível carregar a decoração das divisões.",
+  "decorCustomize": "Personalizar divisão",
+  "decorEditing": "A personalizar: {zone}",
+  "@decorEditing": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "decorCount": "{count} de {max} objetos",
+  "@decorCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorUndo": "Desfazer",
+  "decorRedo": "Refazer",
+  "decorSave": "Guardar",
+  "decorSaving": "A guardar",
+  "decorSaved": "Divisão guardada.",
+  "decorSaveError": "Não foi possível guardar.",
+  "decorRetry": "Tentar novamente",
+  "decorPreview": "Prévia, ainda não guardado",
+  "decorConflict": "Outra pessoa alterou esta divisão. Recarrega para veres as alterações.",
+  "decorReload": "Recarregar",
+  "decorReloadTitle": "Recarregar e perder as tuas alterações?",
+  "decorUnsaved": "As alterações desta divisão ainda não foram guardadas.",
+  "decorKeepEditing": "Continuar a editar",
+  "decorLeaveTitle": "Sair sem guardar?",
+  "decorLeave": "Sair sem guardar",
+  "decorForbidden": "Já não tens permissão para personalizar este espaço.",
+  "decorAdminOnly": "Só os admins deste espaço podem personalizar as divisões.",
+  "decorZoneMissing": "Esta divisão já não existe.",
+  "decorBackToPlan": "Voltar à planta",
+  "decorTabObjects": "Objetos",
+  "decorTabFloor": "Chão",
+  "decorTabWalls": "Paredes",
+  "decorCategoryAll": "Tudo",
+  "decorCategoryName": "{category, select, living {Sala} kitchen {Cozinha} bedroom {Quarto} bathroom {Casa de banho} laundry {Lavandaria} office {Escritório} decor {Decoração} plants {Plantas} garage {Garagem e oficina} warehouse {Armazém} other {Tudo}}",
+  "@decorCategoryName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "decorSearch": "Procurar objetos",
+  "decorSearchClear": "Limpar pesquisa",
+  "decorSearchEverywhere": "Procurar em todas as categorias",
+  "decorSearchEmpty": "Não encontrámos objetos. Experimenta outro nome.",
+  "decorAdd": "Adicionar objeto",
+  "decorMove": "Mover",
+  "decorRotate": "Rodar",
+  "decorRemove": "Retirar",
+  "decorDone": "Concluir",
+  "decorMoveUp": "Mover para cima",
+  "decorMoveDown": "Mover para baixo",
+  "decorMoveLeft": "Mover para a esquerda",
+  "decorMoveRight": "Mover para a direita",
+  "decorRemoved": "Objeto retirado.",
+  "decorNoRotation": "Não há espaço para rodar aqui.",
+  "decorTooBigCard": "Não cabe nesta divisão",
+  "decorTooBig": "Este objeto não cabe nesta divisão.",
+  "decorOutside": "O objeto tem de ficar dentro da divisão.",
+  "decorOverlap": "Já há um objeto nesse lugar.",
+  "decorNoRoom": "Não há espaço livre nesta divisão para este objeto.",
+  "decorZoneFull": "Esta divisão já tem {max} objetos. Retira um para adicionares outro.",
+  "@decorZoneFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorSpaceFull": "Este espaço já tem {max} objetos. Retira um objeto para adicionares outro.",
+  "@decorSpaceFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "decorMisfits": "Há objetos que já não cabem nesta divisão. Move-os ou retira-os.",
+  "decorListTitle": "Objetos nesta divisão",
+  "decorListEmpty": "Ainda não há objetos nesta divisão. Escolhe um objeto do catálogo.",
+  "decorPosition": "coluna {column}, linha {row}",
+  "@decorPosition": {
+    "placeholders": {
+      "column": {
+        "type": "int"
+      },
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "decorRotated": "rodado {degrees} graus",
+  "@decorRotated": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "decorDoesNotFit": "não cabe aqui",
+  "decorItemSize": "{name}, {width} por {height} células",
+  "@decorItemSize": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "decorItemName": "{item, select, sofa_2 {Sofá} armchair {Poltrona} coffee_table {Mesa de centro} tv_stand {Móvel de televisão} bookshelf {Estante} rug_round {Tapete redondo} dining_table {Mesa de jantar} chair {Cadeira} stove {Fogão} counter {Bancada} sink_kitchen {Lava-louça} fridge {Frigorífico} dishwasher {Máquina de lavar loiça} bed_double {Cama de casal} bed_single {Cama de solteiro} nightstand {Mesa de cabeceira} wardrobe {Roupeiro} bathtub {Banheira} shower {Chuveiro} toilet {Sanita} basin {Lavatório} washer {Máquina de lavar roupa} laundry_basket {Cesto da roupa} desk {Secretária} office_chair {Cadeira de escritório} filing_cabinet {Arquivo} plant_pot {Planta} floor_lamp {Candeeiro de pé} planter {Floreira} plant_monstera {Monstera} plant_ficus {Ficus} plant_snake {Sansevéria} plant_fern {Feto} plant_palm {Palmeira} plant_cactus {Cato} plant_succulent {Suculenta} plant_aloe {Aloé vera} plant_peace_lily {Lírio da paz} plant_orchid {Orquídea} plant_lavender {Lavanda} plant_basil {Manjerico} plant_olive {Oliveira} plant_lemon {Limoeiro} coat_rack {Cabide de pé} car {Carro} workbench {Bancada de oficina} toolbox {Caixa de ferramentas} bicycle {Bicicleta} metal_shelf {Estante metálica} metal_cabinet {Armário metálico} pallet {Palete} hand_truck {Carro de carga} other {Objeto}}",
+  "@decorItemName": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "decorFloorDefault": "Chão atual",
+  "decorFloorName": "{floor, select, floor_wood_light {Madeira clara} floor_wood_honey {Madeira mel} floor_tile_mint {Azulejo menta} floor_tile_cream {Azulejo creme} floor_concrete {Betão} floor_stone {Pedra} floor_grass {Relva} floor_carpet_lavender {Alcatifa lavanda} other {Chão atual}}",
+  "@decorFloorName": {
+    "placeholders": {
+      "floor": {
+        "type": "String"
+      }
+    }
+  },
+  "decorWallDefault": "Cor atual",
+  "decorWallName": "{wall, select, wall_ink {Petróleo} wall_green_night {Verde noite} wall_teal_night {Turquesa noite} wall_slate {Ardósia} wall_lavender_night {Lavanda noite} wall_amber_night {Âmbar noite} other {Cor atual}}",
+  "@decorWallName": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "floorplanZoneDeleteDecoratedBody": "As tarefas e as regras da Luma ligadas a esta divisão ficam sem divisão. O chão, a cor e os objetos desta divisão também são apagados. Esta ação não pode ser anulada.",
+  "floorplanApplyDecoratedWarning": "A decoração das divisões atuais também é apagada.",
+  "decorColor": "Mudar a cor",
+  "decorColorShort": "Cor",
+  "decorColorHint": "Escolhe a cor de cada parte. O resto do objeto fica como está.",
+  "decorColorPlantHint": "O vaso muda de cor. A folhagem fica como é.",
+  "decorColorOriginal": "Cor de origem",
+  "decorColorOf": "{part}: {color}",
+  "@decorColorOf": {
+    "placeholders": {
+      "part": {
+        "type": "String"
+      },
+      "color": {
+        "type": "String"
+      }
+    }
+  },
+  "decorColorName": "{color, select, color_teal {Turquesa} color_green {Verde} color_petrol {Petróleo} color_ivory {Marfim} color_amber {Âmbar} color_lavender {Lavanda} color_wood_light {Madeira clara} color_wood_honey {Madeira mel} color_wood_dark {Madeira escura} other {Cor de origem}}",
+  "@decorColorName": {
+    "placeholders": {
+      "color": {
+        "type": "String"
+      }
+    }
+  },
+  "decorPartName": "{part, select, fabric {Tecido} cushions {Almofadas} seat {Assento} headboard {Cabeceira} wood {Madeira} body {Corpo} accent {Pormenor} pot {Vaso} other {Objeto}}",
+  "@decorPartName": {
+    "placeholders": {
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "plantsTitle": "Plantas",
+  "plantWilted": "Murcha, precisa de água",
+  "plantGreen": "Verde e esplendorosa",
+  "plantSizeName": "{size, select, small {Pequena, ainda jovem} medium {Média} large {Grande} other {Pequena, ainda jovem}}",
+  "@plantSizeName": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "plantWater": "Regar",
+  "plantPrune": "Podar",
+  "plantCareLabel": "{action}: {name}",
+  "@plantCareLabel": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plantNumbered": "{name} {number}",
+  "@plantNumbered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "plantWatered": "Regaste: {name}.",
+  "@plantWatered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plantGrew": "Regaste: {name}. A planta cresceu.",
+  "@plantGrew": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plantPruned": "Podaste: {name}.",
+  "@plantPruned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plantCareError": "Não foi possível tratar da planta. Tenta outra vez.",
+  "plantWiltedCount": "{count, plural, one {1 planta murcha} other {{count} plantas murchas}}",
+  "@plantWiltedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

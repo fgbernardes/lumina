@@ -31,6 +31,9 @@ import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/floorplan.dart';
+import 'package:lumina/domain/models/plant.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
+import 'package:lumina/data/repositories/zone_decoration_repository.dart';
 import 'package:lumina/domain/models/luma.dart';
 import 'package:lumina/domain/models/points_event.dart';
 import 'package:lumina/domain/models/settlement.dart';
@@ -133,6 +136,7 @@ class HouseServer {
   final _invites = <SpaceInvite>[];
   final _plans = <Floorplan>[];
   final _zones = <Zone>[];
+  final _decorations = <String, ZoneDecoration>{};
   final _tasks = <Task>[];
   final _supplies = <TaskSupply>[];
   final _items = <_Item>[];
@@ -214,6 +218,11 @@ class HouseServer {
   List<Task> get allTasks => List.unmodifiable(_tasks);
   Zone zone(String name) => _zones.firstWhere((z) => z.name == name);
   List<Zone> get allZones => List.unmodifiable(_zones);
+  ZoneDecoration? decorationOf(String zone) => _decorations[this.zone(zone).id];
+
+  /// `on delete cascade`: a decoração vai com a divisão.
+  void _dropOrphanDecorations() =>
+      _decorations.removeWhere((id, _) => !_zones.any((zone) => zone.id == id));
   TaskSupply supply(String name) => _supplies.lastWhere((s) => s.name == name);
   ShoppingItem item(String name) =>
       _items.lastWhere((i) => i.row.name == name).row;
@@ -354,6 +363,7 @@ class HouseServer {
     _invites.removeWhere((i) => i.spaceId == spaceId);
     _plans.removeWhere((p) => p.spaceId == spaceId);
     _zones.removeWhere((z) => z.spaceId == spaceId);
+    _dropOrphanDecorations();
     _tasks.removeWhere((t) => t.spaceId == spaceId);
     _supplies.removeWhere((s) => s.spaceId == spaceId);
     _items.removeWhere((i) => i.row.spaceId == spaceId);
@@ -504,6 +514,7 @@ class HouseDevice {
       members: _MembersTable(server, auth),
       invites: _InvitesTable(server, auth),
       floorplan: _FloorplanTables(server, auth),
+      decorations: _DecorationTables(server, auth),
       tasks: _TasksTable(server, auth),
       shopping: _ShoppingTable(server, auth),
       expenses: _ExpenseTables(server, auth),
@@ -805,18 +816,30 @@ class _InvitesTable extends _Table implements SpaceInvitesRepository {
         server._invites.remove(invite);
       });
 
+  SpaceInvite? _usable(String token) => server._invites
+      .where(
+        (i) =>
+            i.token == normalizeInviteToken(token) &&
+            _isOpen(i) &&
+            server._isAdmin(i.spaceId, i.invitedBy ?? ''),
+      )
+      .firstOrNull;
+
+  /// `invite_space_name`: o nome do espaço, ou null se o convite não servir.
+  @override
+  Future<String?> spaceName(String token) => server._read(() {
+    final invite = _usable(token);
+    return invite == null
+        ? null
+        : server._spaces.firstWhere((s) => s.id == invite.spaceId).name;
+  });
+
   /// `accept_invite`: só serve por usar, dentro do prazo e enquanto quem
   /// convidou for admin.
   @override
   Future<String> accept(String token) => server._write('accept_invite', () {
-    final code = normalizeInviteToken(token);
-    final invite = server._invites
-        .where((i) => i.token == code && _isOpen(i))
-        .firstOrNull;
-    if (invite == null ||
-        !server._isAdmin(invite.spaceId, invite.invitedBy ?? '')) {
-      _refuse('Convite inválido ou expirado');
-    }
+    final invite = _usable(token);
+    if (invite == null) _refuse('Convite inválido ou expirado');
     if (server._isMember(invite.spaceId, me)) return invite.spaceId;
     final joined = _Member(
       invite.spaceId,
@@ -901,6 +924,7 @@ class _FloorplanTables extends _Table implements FloorplanRepository {
           _releaseTasks(z.id);
         }
         server._zones.removeWhere((z) => z.spaceId == spaceId);
+        server._dropOrphanDecorations();
         for (final (order, (name, kind, x, y, w, h)) in _t2.indexed) {
           server._zones.add(
             Zone(
@@ -978,8 +1002,65 @@ class _FloorplanTables extends _Table implements FloorplanRepository {
   @override
   Future<void> deleteZone(String id) => server._write('delete_zone', () {
     server._zones.remove(_managed(id));
+    server._dropOrphanDecorations();
     _releaseTasks(id);
   });
+}
+
+class _DecorationTables extends _Table implements ZoneDecorationRepository {
+  _DecorationTables(super.server, super.auth);
+
+  @override
+  Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) =>
+      server._read(
+        () => {
+          if (server._isMember(spaceId, me))
+            for (final z in server._zones)
+              if (z.spaceId == spaceId) z.id: ?server._decorations[z.id],
+        },
+      );
+
+  @override
+  Future<String> save(String zoneId, ZoneDecoration decoration) =>
+      server._write('save_zone_decoration', () {
+        final zone = server._zones.where((z) => z.id == zoneId).firstOrNull;
+        if (zone == null || !server._isAdmin(zone.spaceId, me)) {
+          throw const PostgrestException(message: 'sem acesso', code: '42501');
+        }
+        if (server._decorations[zoneId]?.version != decoration.version) {
+          throw const PostgrestException(message: 'conflito', code: 'PT409');
+        }
+        final version = server._id('versao');
+        server._decorations[zoneId] = ZoneDecoration(
+          floorKey: decoration.floorKey,
+          wallColorKey: decoration.wallColorKey,
+          objects: decoration.objects,
+          version: version,
+        );
+        return version;
+      });
+
+  @override
+  Future<void> care(String objectId, PlantAction action) =>
+      server._write('care_for_plant', () {
+        final zone = server._zones
+            .where(
+              (z) =>
+                  server._isMember(z.spaceId, me) &&
+                  (server._decorations[z.id]?.plants ?? const []).any(
+                    (o) => o.id == objectId,
+                  ),
+            )
+            .firstOrNull;
+        if (zone == null) {
+          throw const PostgrestException(message: 'vazio', code: 'PGRST116');
+        }
+        server._decorations[zone.id] = careForPlant(
+          server._decorations[zone.id]!,
+          objectId,
+          action,
+        );
+      });
 }
 
 class _TasksTable extends _Table implements TasksRepository {

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,12 +12,16 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/zone_decoration.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
+import 'decoration/plant_care.dart';
+import 'floorplan_grid.dart';
 
 /// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
 /// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
@@ -175,14 +177,17 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
     final t = AppLocalizations.of(context);
     final plan = ref.watch(floorplanForSpaceProvider(spaceId));
     final zones = ref.watch(zonesForSpaceProvider(spaceId));
+    final decorations = ref.watch(zoneDecorationsForSpaceProvider(spaceId));
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(floorplanForSpaceProvider(spaceId));
         ref.invalidate(zonesForSpaceProvider(spaceId));
+        ref.invalidate(zoneDecorationsForSpaceProvider(spaceId));
         try {
           await Future.wait([
             ref.read(floorplanForSpaceProvider(spaceId).future),
             ref.read(zonesForSpaceProvider(spaceId).future),
+            ref.read(zoneDecorationsForSpaceProvider(spaceId).future),
           ]);
         } catch (e) {
           if (context.mounted) {
@@ -222,9 +227,16 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               ],
             );
           }
-          if (zones.isLoading && !zones.hasValue) {
+          // Espera pela decoração para a planta não mudar de aspeto a meio. Se
+          // ela falhar, a planta abre na mesma, com o aspeto de sempre.
+          if ((zones.isLoading && !zones.hasValue) ||
+              (decorations.isLoading &&
+                  !decorations.hasValue &&
+                  !decorations.hasError)) {
             return const LuminaLoading();
           }
+          final decorated =
+              decorations.value ?? const <String, ZoneDecoration>{};
           final items = zones.value ?? const <Zone>[];
           if (fp == null) {
             return LuminaPageList(
@@ -270,46 +282,69 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               ? _selectedZoneId
               : (items.isNotEmpty ? items.first.id : null);
 
+          final rows = [
+            for (final z in items)
+              ListTile(
+                key: Key('floorplan-item-${z.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: LuminaZoneFurniture(
+                  kind: z.kind,
+                  size: 40,
+                  showBackdrop: true,
+                ),
+                title: Text(zoneLabel(t, z.name)),
+                subtitle: Text(
+                  _zoneSubtitle(
+                    t,
+                    z,
+                    statusLabelFor(z),
+                    decorated[z.id] ?? ZoneDecoration.none,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  setState(() => _selectedZoneId = z.id);
+                  _openZone(context, ref, spaceId, fp, items, z);
+                },
+              ),
+          ];
           return LuminaPageList(
             key: listOnly ? const Key('floorplan-accessible-list') : null,
             physics: const AlwaysScrollableScrollPhysics(),
             top: LuminaSpacing.sm,
             children: [
-              if (!listOnly) ...[
-                _FloorplanGrid(
-                  plan: fp,
-                  zones: items,
-                  selectedZoneId: activeZoneId,
-                  openByZone: openByZone,
-                  statusFor: statusLabelFor,
-                  onZoneTap: (z) {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
+              if (decorations.hasError)
+                LuminaInlineError(
+                  key: const Key('floorplan-decor-error'),
+                  message: t.decorLoadError,
+                  onRetry: () =>
+                      ref.invalidate(zoneDecorationsForSpaceProvider(spaceId)),
                 ),
-                const SizedBox(height: 10),
-                _FloorplanLegend(
-                  selectedLabel: t.floorplanLegendSelected,
-                  okLabel: t.floorplanZoneOk,
-                ),
-                const SizedBox(height: 10),
-              ],
-              for (final z in items)
-                ListTile(
-                  key: Key('floorplan-item-${z.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: LuminaZoneFurniture(
-                    kind: z.kind,
-                    size: 40,
-                    showBackdrop: true,
-                  ),
-                  title: Text(zoneLabel(t, z.name)),
-                  subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
+              if (listOnly)
+                ...rows
+              else
+                LuminaTwoColumns(
+                  left: [
+                    FloorplanGrid(
+                      plan: fp,
+                      zones: items,
+                      decorations: decorated,
+                      selectedZoneId: activeZoneId,
+                      openByZone: openByZone,
+                      statusFor: statusLabelFor,
+                      onZoneTap: (z) {
+                        setState(() => _selectedZoneId = z.id);
+                        _openZone(context, ref, spaceId, fp, items, z);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _FloorplanLegend(
+                      selectedLabel: t.floorplanLegendSelected,
+                      okLabel: t.floorplanZoneOk,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  right: rows,
                 ),
             ],
           );
@@ -319,11 +354,22 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
   }
 }
 
-String _zoneSubtitle(AppLocalizations t, Zone z, String status) {
+String _zoneSubtitle(
+  AppLocalizations t,
+  Zone z,
+  String status,
+  ZoneDecoration decoration,
+) {
+  final objects = decoration.known.length;
+  final wilted = decoration.wiltedPlants;
   final name = zoneLabel(t, z.name).trim().toLowerCase();
   final kind = zoneKindLabel(t, z.kind).trim().toLowerCase();
-  if (name == kind) return status;
-  return '${zoneKindLabel(t, z.kind)} · $status';
+  return [
+    if (name != kind) zoneKindLabel(t, z.kind),
+    status,
+    if (objects > 0) t.decorObjectCount(objects),
+    if (wilted > 0) t.plantWiltedCount(wilted),
+  ].join(' · ');
 }
 
 class _FloorplanLegend extends StatelessWidget {
@@ -335,8 +381,7 @@ class _FloorplanLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final accent = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
+    final accent = theme.colorScheme.primary;
     return Wrap(
       key: const Key('floorplan-legend'),
       spacing: 16,
@@ -360,7 +405,11 @@ class _FloorplanLegend extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_rounded, size: 15, color: accent),
+            Icon(
+              Icons.check_circle_rounded,
+              size: 15,
+              color: context.palette.success.foreground,
+            ),
             const SizedBox(width: 5),
             Text(okLabel, style: theme.textTheme.labelSmall),
           ],
@@ -405,487 +454,10 @@ class _MiniCornerIconPainter extends CustomPainter {
       old.color != color;
 }
 
-/// Área de toque de uma divisão: pelo menos 48 dp de lado, sem sair da planta.
-/// Num telemóvel uma divisão com uma só linha fica com 18 dp de altura.
-Rect _touchRect(Rect cell, Size plan) {
-  final width = math.max(
-    cell.width,
-    math.min(LuminaTokens.touchMin, plan.width),
-  );
-  final height = math.max(
-    cell.height,
-    math.min(LuminaTokens.touchMin, plan.height),
-  );
-  return Rect.fromLTWH(
-    (cell.center.dx - width / 2).clamp(0, math.max(0, plan.width - width)),
-    (cell.center.dy - height / 2).clamp(0, math.max(0, plan.height - height)),
-    width,
-    height,
-  );
-}
-
-class _FloorplanGrid extends StatelessWidget {
-  const _FloorplanGrid({
-    required this.plan,
-    required this.zones,
-    required this.selectedZoneId,
-    required this.openByZone,
-    required this.statusFor,
-    required this.onZoneTap,
-  });
-  final Floorplan plan;
-  final List<Zone> zones;
-  final String? selectedZoneId;
-  final Map<String, int> openByZone;
-  final String Function(Zone zone) statusFor;
-  final void Function(Zone zone) onZoneTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final outerWall = isDark
-        ? LuminaTokens.escuroBorda
-        : LuminaTokens.azulPetroleo.withValues(alpha: 0.72);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: AspectRatio(
-          aspectRatio: plan.gridCols / plan.gridRows,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final inner = Size(c.maxWidth - 8, c.maxHeight - 8);
-              final cell = (inner.width / plan.gridCols).clamp(1.0, 200.0);
-              // As mais pequenas ficam por cima, para a área de toque delas
-              // ganhar à da vizinha grande.
-              final bySize = [...zones]
-                ..sort((a, b) => _area(b).compareTo(_area(a)));
-              return Container(
-                key: const Key('floorplan-grid'),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? LuminaTokens.escuroSuperficie
-                      : LuminaTokens.superficieSuave,
-                  borderRadius: BorderRadius.circular(LuminaRadius.md),
-                  border: Border.all(color: outerWall, width: 4),
-                  boxShadow: isDark
-                      ? const []
-                      : const [
-                          BoxShadow(
-                            color: LuminaTokens.sombraPlanta,
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    for (final z in bySize) _zone(t, z, cell, inner),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _FloorplanWallsPainter(
-                            plan: plan,
-                            zones: zones,
-                            cell: cell,
-                            wallColor: isDark
-                                ? LuminaTokens.escuroBorda.withValues(
-                                    alpha: 0.72,
-                                  )
-                                : LuminaTokens.azulPetroleo.withValues(
-                                    alpha: 0.48,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _zone(AppLocalizations t, Zone z, double cell, Size inner) {
-    final visible = Rect.fromLTWH(
-      z.x * cell + 2.5,
-      z.y * cell + 2.5,
-      math.max(12, z.width * cell - 5),
-      math.max(12, z.height * cell - 5),
-    );
-    final touch = _touchRect(visible, inner);
-    return Positioned.fromRect(
-      rect: touch,
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: z.id == selectedZoneId,
-        label:
-            '${zoneLabel(t, z.name)}, ${zoneKindLabel(t, z.kind)}, ${statusFor(z)}',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: () => onZoneTap(z),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              math.max(0, visible.left - touch.left),
-              math.max(0, visible.top - touch.top),
-              math.max(0, touch.right - visible.right),
-              math.max(0, touch.bottom - visible.bottom),
-            ),
-            child: _FloorplanZoneCell(
-              zone: z,
-              label: zoneLabel(t, z.name),
-              selected: z.id == selectedZoneId,
-              isOk: (openByZone[z.id] ?? 0) == 0,
-              onTap: () => onZoneTap(z),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-int _area(Zone zone) => zone.width * zone.height;
-
-/// Desenha divisorias internas entre divisoes com pequenas aberturas de porta.
-class _FloorplanWallsPainter extends CustomPainter {
-  const _FloorplanWallsPainter({
-    required this.plan,
-    required this.zones,
-    required this.cell,
-    required this.wallColor,
-  });
-
-  final Floorplan plan;
-  final List<Zone> zones;
-  final double cell;
-  final Color wallColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wall = Paint()
-      ..color = wallColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round;
-
-    for (final z in zones) {
-      final left = z.x * cell;
-      final top = z.y * cell;
-      final right = (z.x + z.width) * cell;
-      final bottom = (z.y + z.height) * cell;
-      final doorGap = (cell * 0.42).clamp(10.0, 22.0);
-
-      // Divisoria interna direita (quando nao encosta a parede exterior)
-      if (z.x + z.width < plan.gridCols) {
-        final midY = (top + bottom) / 2;
-        if (bottom - top > doorGap + 12) {
-          canvas.drawLine(
-            Offset(right, top + 2),
-            Offset(right, midY - doorGap / 2),
-            wall,
-          );
-          canvas.drawLine(
-            Offset(right, midY + doorGap / 2),
-            Offset(right, bottom - 2),
-            wall,
-          );
-        } else {
-          canvas.drawLine(
-            Offset(right, top + 2),
-            Offset(right, bottom - 2),
-            wall,
-          );
-        }
-      }
-
-      // Divisoria interna inferior (quando nao encosta a parede exterior)
-      if (z.y + z.height < plan.gridRows) {
-        final midX = (left + right) / 2;
-        if (right - left > doorGap + 12) {
-          canvas.drawLine(
-            Offset(left + 2, bottom),
-            Offset(midX - doorGap / 2, bottom),
-            wall,
-          );
-          canvas.drawLine(
-            Offset(midX + doorGap / 2, bottom),
-            Offset(right - 2, bottom),
-            wall,
-          );
-        } else {
-          canvas.drawLine(
-            Offset(left + 2, bottom),
-            Offset(right - 2, bottom),
-            wall,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _FloorplanWallsPainter old) =>
-      old.zones != zones || old.cell != cell || old.wallColor != wallColor;
-}
-
-/// Textura de pavimento subtil (4% a 8% de opacidade) por tipo de divisao,
-/// mais pequeno vaso verde num canto da sala.
-class _RoomFloorTexturePainter extends CustomPainter {
-  const _RoomFloorTexturePainter({required this.kind, required this.isDark});
-
-  final ZoneKind kind;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final baseInk = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
-    final tilePaint = Paint()
-      ..color = baseInk.withValues(alpha: isDark ? 0.07 : 0.055)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-
-    if (kind == ZoneKind.kitchen ||
-        kind == ZoneKind.bathroom ||
-        kind == ZoneKind.laundry) {
-      // Azulejo subtil
-      const step = 14.0;
-      for (double x = step; x < size.width; x += step) {
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), tilePaint);
-      }
-      for (double y = step; y < size.height; y += step) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
-      }
-    } else {
-      // Tabuas de madeira suaves e tapete central quente
-      const plankH = 12.0;
-      for (double y = plankH; y < size.height; y += plankH) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
-      }
-      final rugRect = Rect.fromCenter(
-        center: Offset(size.width * 0.5, size.height * 0.56),
-        width: size.width * 0.62,
-        height: size.height * 0.48,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rugRect, const Radius.circular(8)),
-        Paint()
-          ..color = (isDark ? LuminaTokens.ambar : LuminaTokens.marfim)
-              .withValues(alpha: isDark ? 0.06 : 0.24),
-      );
-    }
-
-    // Micro detalhe de vida: pequena planta verde num canto da sala
-    if (kind == ZoneKind.livingRoom && size.width >= 60 && size.height >= 48) {
-      final plantCenter = Offset(size.width - 14, size.height - 14);
-      canvas.drawCircle(
-        plantCenter.translate(0, 1.5),
-        6.5,
-        Paint()..color = LuminaTokens.azulPetroleo.withValues(alpha: 0.14),
-      );
-      canvas.drawCircle(plantCenter, 5.5, Paint()..color = LuminaTokens.ambar);
-      canvas.drawCircle(
-        plantCenter.translate(-2.2, -1.8),
-        3.2,
-        Paint()..color = LuminaTokens.verdeProfundo,
-      );
-      canvas.drawCircle(
-        plantCenter.translate(2.2, -1.2),
-        3.0,
-        Paint()..color = LuminaTokens.turquesa,
-      );
-      canvas.drawCircle(
-        plantCenter.translate(0, 2.0),
-        2.8,
-        Paint()..color = LuminaTokens.verdeProfundo,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RoomFloorTexturePainter old) =>
-      old.kind != kind || old.isDark != isDark;
-}
-
-class _FloorplanZoneCell extends StatelessWidget {
-  const _FloorplanZoneCell({
-    required this.zone,
-    required this.label,
-    required this.selected,
-    required this.isOk,
-    required this.onTap,
-  });
-
-  final Zone zone;
-  final String label;
-  final bool selected;
-  final bool isOk;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(6),
-    );
-    return Material(
-      color: zoneFill(zone.kind, isDark: isDark),
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('floorplan-zone-${zone.id}'),
-        customBorder: shape,
-        onTap: onTap,
-        // O nome e o estado já vêm na etiqueta da divisão.
-        child: ExcludeSemantics(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // Uma divisão com uma só linha tem 18 dp de altura num telemóvel:
-              // o nome vai ao meio e o selo encolhe, para nada sair cortado. As
-              // divisões não crescem com a letra; os nomes completos, no tamanho
-              // pedido, estão na lista por baixo da planta.
-              final slim = box.maxHeight < 28;
-              return MediaQuery.withClampedTextScaling(
-                maxScaleFactor: slim ? 1 : 1.3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Textura subtil de pavimento + detalhe de planta na sala
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _RoomFloorTexturePainter(
-                            kind: zone.kind,
-                            isDark: isDark,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Moveis vistos de cima com detalhe e ligeiro volume
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 22, 6, 6),
-                        child: LayoutBuilder(
-                          builder: (_, box) {
-                            final side = box.maxWidth < box.maxHeight
-                                ? box.maxWidth
-                                : box.maxHeight;
-                            if (side < 14) return const SizedBox.shrink();
-                            return Center(
-                              child: LuminaZoneFurniture(
-                                kind: zone.kind,
-                                size: side.clamp(14.0, 72.0),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    // Nome da divisao + selo caloroso reservado ao estado Em dia
-                    Positioned(
-                      left: 6,
-                      right: 6,
-                      top: slim ? 0 : 4,
-                      bottom: slim ? 0 : null,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: isDark
-                                        ? LuminaTokens.marfim
-                                        : LuminaTokens.azulPetroleo,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
-                          if (isOk)
-                            Container(
-                              key: Key('floorplan-zone-ok-${zone.id}'),
-                              padding: EdgeInsets.all(slim ? 1 : 2),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? LuminaTokens.escuroSucessoFundo
-                                    : LuminaTokens.mentaSuave,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isDark
-                                      ? LuminaTokens.turquesa
-                                      : LuminaTokens.verdeProfundo,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: slim ? 10 : 12,
-                                color: isDark
-                                    ? LuminaTokens.turquesa
-                                    : LuminaTokens.verdeProfundo,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    // Quatro cantos de selecao (nunca visto) quando selecionada
-                    if (selected)
-                      const Positioned.fill(child: LuminaCornerBrackets()),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Color zoneFill(ZoneKind kind, {bool isDark = false}) {
-  if (isDark) {
-    return switch (kind) {
-      ZoneKind.kitchen => LuminaTokens.escuroDivisaoCozinha,
-      ZoneKind.livingRoom => LuminaTokens.escuroDivisaoSala,
-      ZoneKind.bedroom => LuminaTokens.escuroDivisaoQuarto,
-      ZoneKind.bathroom => LuminaTokens.escuroDivisaoBanho,
-      ZoneKind.laundry => LuminaTokens.escuroDivisaoLavandaria,
-      ZoneKind.balcony => LuminaTokens.escuroDivisaoVaranda,
-      ZoneKind.hallway => LuminaTokens.escuroDivisaoCorredor,
-      ZoneKind.garageBay => LuminaTokens.escuroDivisaoGaragem,
-      ZoneKind.storageArea => LuminaTokens.escuroDivisaoArrumos,
-      ZoneKind.workspace => LuminaTokens.escuroDivisaoEscritorio,
-      ZoneKind.outdoor => LuminaTokens.escuroDivisaoExterior,
-      ZoneKind.other => LuminaTokens.escuroDivisaoOutra,
-    };
-  }
-  return switch (kind) {
-    ZoneKind.kitchen => LuminaTokens.divisaoCozinha,
-    ZoneKind.livingRoom => LuminaTokens.divisaoSala,
-    ZoneKind.bedroom => LuminaTokens.divisaoQuarto,
-    ZoneKind.bathroom => LuminaTokens.divisaoBanho,
-    ZoneKind.laundry => LuminaTokens.mentaSuave,
-    ZoneKind.balcony => LuminaTokens.divisaoVaranda,
-    ZoneKind.hallway => LuminaTokens.marfim,
-    ZoneKind.garageBay => LuminaTokens.divisaoGaragem,
-    ZoneKind.storageArea => LuminaTokens.divisaoArrumos,
-    ZoneKind.workspace => LuminaTokens.divisaoEscritorio,
-    ZoneKind.outdoor => LuminaTokens.divisaoExterior,
-    ZoneKind.other => LuminaTokens.superficieSuave,
-  };
-}
-
 Future<void> _reload(ProviderContainer container, String spaceId) async {
   container.invalidate(floorplanForSpaceProvider(spaceId));
   container.invalidate(zonesForSpaceProvider(spaceId));
+  container.invalidate(zoneDecorationsForSpaceProvider(spaceId));
   await Future.wait([
     container.read(floorplanForSpaceProvider(spaceId).future),
     container.read(zonesForSpaceProvider(spaceId).future),
@@ -953,6 +525,7 @@ Future<void> _pickTemplateLocked(
     context,
     builder: (ctx) => LuminaFormDialog(
       title: t.floorplanApplyTitle,
+      icon: Icons.dashboard_customize_outlined,
       children: [
         Text(t.floorplanApplyHint),
         if (sorted.isEmpty)
@@ -993,7 +566,11 @@ Future<void> _pickTemplateLocked(
     final ok = await confirmAction(
       context,
       title: t.floorplanApplyConfirmTitle,
-      body: t.floorplanApplyConfirmBody,
+      body: [
+        t.floorplanApplyConfirmBody,
+        if (_hasDecoration(container, spaceId))
+          t.floorplanApplyDecoratedWarning,
+      ].join(' '),
       confirmLabel: t.floorplanApplyConfirmAction,
       bodyKey: const Key('floorplan-apply-confirm'),
       confirmKey: const Key('floorplan-apply-confirm-ok'),
@@ -1147,10 +724,22 @@ Future<void> _editZoneDialog(
   final isAdmin = members.any(
     (m) => m.userId == myId && m.role == SpaceRole.admin,
   );
+  final router = GoRouter.maybeOf(context);
   await openDialog<void>(
     context,
     barrierDismissible: false,
     builder: (ctx) => _ZoneDialog(
+      decorated: _hasDecoration(container, spaceId, initial.id),
+      hasPlants:
+          container
+              .read(zoneDecorationsForSpaceProvider(spaceId))
+              .value?[initial.id]
+              ?.plants
+              .isNotEmpty ??
+          false,
+      onCustomize: isNew || router == null
+          ? null
+          : () => router.go(AppRoutes.customizeZone(initial.id)),
       plan: plan,
       existing: existing,
       initial: initial,
@@ -1193,6 +782,20 @@ Future<void> _editZoneDialog(
   );
 }
 
+/// Verdade se há decoração guardada na divisão, ou em qualquer uma do espaço.
+/// Se não se conseguiu ler, conta que sim: mais vale avisar a mais.
+bool _hasDecoration(
+  ProviderContainer container,
+  String spaceId, [
+  String? zoneId,
+]) {
+  final decorations = container.read(zoneDecorationsForSpaceProvider(spaceId));
+  if (!decorations.hasValue) return true;
+  return zoneId == null
+      ? decorations.requireValue.isNotEmpty
+      : decorations.requireValue.containsKey(zoneId);
+}
+
 class _ZoneDialog extends StatefulWidget {
   const _ZoneDialog({
     required this.plan,
@@ -1202,6 +805,9 @@ class _ZoneDialog extends StatefulWidget {
     required this.readOnly,
     required this.onSave,
     this.onDelete,
+    this.onCustomize,
+    this.decorated = false,
+    this.hasPlants = false,
   });
   final Floorplan plan;
   final List<Zone> existing;
@@ -1210,6 +816,15 @@ class _ZoneDialog extends StatefulWidget {
   final bool readOnly;
   final Future<void> Function(Zone zone) onSave;
   final Future<void> Function()? onDelete;
+
+  /// Abre o editor da decoração, depois de este diálogo se fechar.
+  final VoidCallback? onCustomize;
+
+  /// A divisão tem chão, cor ou objetos que se perdem ao apagá-la.
+  final bool decorated;
+
+  /// A divisão tem plantas para regar e podar.
+  final bool hasPlants;
 
   @override
   State<_ZoneDialog> createState() => _ZoneDialogState();
@@ -1328,7 +943,9 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     final ok = await confirmAction(
       context,
       title: t.floorplanZoneDeleteConfirmTitle,
-      body: t.floorplanZoneDeleteConfirmBody,
+      body: widget.decorated
+          ? t.floorplanZoneDeleteDecoratedBody
+          : t.floorplanZoneDeleteConfirmBody,
       confirmLabel: t.floorplanZoneDeleteConfirmAction,
       confirmKey: const Key('floorplan-zone-delete-confirm'),
       destructive: true,
@@ -1357,6 +974,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     if (widget.readOnly) return _readOnly(t);
     return LuminaFormDialog(
       title: widget.isNew ? t.floorplanAdd : t.floorplanEdit,
+      icon: widget.isNew ? Icons.add_home_outlined : Icons.edit_outlined,
       busy: _busy,
       error: _error,
       errorKey: const Key('floorplan-zone-error'),
@@ -1364,6 +982,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
       submitLabel: t.floorplanZoneSave,
       onSubmit: _save,
       children: [
+        if (widget.hasPlants) _plants(),
         TextField(
           key: const Key('floorplan-zone-name'),
           controller: _name,
@@ -1392,6 +1011,18 @@ class _ZoneDialogState extends State<_ZoneDialog> {
             _number('floorplan-zone-height', _height, t.floorplanZoneHeight),
           ],
         ),
+        if (widget.onCustomize != null)
+          OutlinedButton.icon(
+            key: const Key('floorplan-zone-customize'),
+            onPressed: _busy
+                ? null
+                : () {
+                    closeDialog(context);
+                    widget.onCustomize!();
+                  },
+            icon: const Icon(Icons.palette_outlined),
+            label: Text(t.decorCustomize),
+          ),
         if (widget.onDelete != null)
           OutlinedButton.icon(
             key: const Key('floorplan-zone-delete'),
@@ -1403,6 +1034,9 @@ class _ZoneDialogState extends State<_ZoneDialog> {
       ],
     );
   }
+
+  Widget _plants() =>
+      PlantCareList(spaceId: widget.initial.spaceId, zoneId: widget.initial.id);
 
   Widget _number(String key, TextEditingController controller, String label) =>
       Expanded(
@@ -1425,7 +1059,9 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     );
     return LuminaFormDialog(
       title: zoneLabel(t, zone.name),
+      icon: Icons.grid_view_rounded,
       children: [
+        if (widget.hasPlants) _plants(),
         Column(
           children: [
             fact(t.floorplanZoneKind, zoneKindLabel(t, zone.kind)),

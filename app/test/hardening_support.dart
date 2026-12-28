@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/app.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/router/app_router.dart';
+import 'package:lumina/core/theme/color_theme_provider.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/theme_mode_provider.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/domain/models/enums.dart';
@@ -154,6 +156,7 @@ class AuditHousehold {
         plan: full ? const Floorplan(id: 'fp1', spaceId: 's1') : null,
         zones: full ? _zones : const [],
       ),
+      decorations = FakeZoneDecorations(),
       luma = FakeLumaStore(
         rules: full ? _rules : const [],
         proposals: full ? _proposals : const [],
@@ -230,6 +233,7 @@ class AuditHousehold {
   final FakeExpenseStore expenses;
   final FakeSpaceInvites invites;
   final FakeFloorplan floorplan;
+  final FakeZoneDecorations decorations;
   final FakeLumaStore luma;
 
   Widget app() => scoped(
@@ -247,6 +251,7 @@ class AuditHousehold {
     expenses: expenses,
     invites: invites,
     floorplan: floorplan,
+    decorations: decorations,
     luma: luma,
     clock: () => auditNow,
   );
@@ -656,6 +661,7 @@ void prepareDevice(
   WidgetTester tester, {
   Size size = commonPhone,
   ThemeMode mode = ThemeMode.light,
+  LuminaColorTheme colorTheme = LuminaColorTheme.standard,
   double textScale = 1,
   double systemBarHeight = 0,
 }) {
@@ -673,6 +679,7 @@ void prepareDevice(
   WidgetsApp.debugAllowBannerOverride = false;
   SharedPreferences.setMockInitialValues({
     themeModeStorageKey: themeModeToStorage(mode),
+    colorThemeStorageKey: colorTheme.key,
   });
 }
 
@@ -682,6 +689,7 @@ Future<ProviderContainer> openLumina(
   AuditHousehold home, {
   Size size = commonPhone,
   ThemeMode mode = ThemeMode.light,
+  LuminaColorTheme colorTheme = LuminaColorTheme.standard,
   double textScale = 1,
   double systemBarHeight = 0,
   String route = AppRoutes.dashboard,
@@ -691,6 +699,7 @@ Future<ProviderContainer> openLumina(
     tester,
     size: size,
     mode: mode,
+    colorTheme: colorTheme,
     textScale: textScale,
     systemBarHeight: systemBarHeight,
   );

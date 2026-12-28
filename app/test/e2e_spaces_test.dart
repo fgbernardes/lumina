@@ -32,8 +32,7 @@ void main() {
     await tapKey(tester, 'space-create');
     await write(tester, 'space-name', '  Casa da Rua Nova  ');
     await tapKey(tester, 'space-create-submit');
-    await tester.tap(find.text('Casa da Rua Nova'));
-    await tester.pumpAndSettle();
+    // Entra logo no espaço novo, que diz por onde começar.
     expect(find.byKey(const Key('my-all-clear')), findsOneWidget);
 
     await openFromHome(tester, 'Membros');
@@ -57,6 +56,10 @@ void main() {
     await write(tester, 'auth-email', 'rui@exemplo.pt');
     await write(tester, 'auth-password', 'segredo1');
     await tapKey(tester, 'auth-submit');
+    expect(
+      find.text('Tens um convite para o espaço «Casa da Rua Nova».'),
+      findsOneWidget,
+    );
     await tapKey(tester, 'invite-accept');
     expect(find.byKey(const Key('my-all-clear')), findsOneWidget);
     expect(
