@@ -445,8 +445,6 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
               ),
             ],
           );
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final trailingActions = canCreateExpense || menu != null
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -489,9 +487,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final isBought = kind == _TileKind.bought;
     return LuminaCard(
       padding: EdgeInsets.zero,
-      borderColor: isBought
-          ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
-          : null,
+      borderColor: isBought ? Theme.of(context).colorScheme.primary : null,
       child: ListTile(
         key: Key('shopping-tile-${item.id}'),
         contentPadding: luminaTilePadding(hasMenu: menu != null),

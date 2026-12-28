@@ -14,6 +14,7 @@ import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
@@ -435,6 +436,9 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
         ? '${t.roleAdmin} · ${t.roleOwner}'
         : (member.role == SpaceRole.admin ? t.roleAdmin : t.roleMember);
 
+    final pointsColor = isDark
+        ? context.palette.amber
+        : theme.colorScheme.primary;
     final adjustPoints = !widget.isAdmin
         ? null
         : Tooltip(
@@ -446,15 +450,8 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
                   horizontal: 10,
                   vertical: 8,
                 ),
-                side: BorderSide(
-                  color: isDark
-                      ? LuminaTokens.ambar
-                      : LuminaTokens.verdeProfundo,
-                  width: 1.2,
-                ),
-                foregroundColor: isDark
-                    ? LuminaTokens.ambar
-                    : LuminaTokens.verdeProfundo,
+                side: BorderSide(color: pointsColor, width: 1.2),
+                foregroundColor: pointsColor,
               ),
               onPressed: _busy ? null : () => _openAdjustPoints(member),
               icon: const Icon(Icons.stars_rounded, size: 18),
@@ -556,16 +553,10 @@ class _MemberTileState extends ConsumerState<_MemberTile> {
           if (isSelf || canEdit) ...[
             const SizedBox(height: 10),
             Material(
-              color: isDark
-                  ? LuminaTokens.escuroSuperficie
-                  : LuminaTokens.marfim,
+              color: context.palette.inset,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(LuminaRadius.sm),
-                side: BorderSide(
-                  color: isDark
-                      ? LuminaTokens.escuroBordaSuave
-                      : LuminaTokens.bordaSuave,
-                ),
+                side: BorderSide(color: context.palette.borderSoft),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
@@ -693,7 +684,6 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
 
   Widget _inviteCard(AppLocalizations t, SpaceInvite invite) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final role = invite.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
     return LuminaCard(
       key: Key('members-invite-${invite.id}'),
@@ -708,17 +698,13 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? LuminaTokens.escuroMentaSuave
-                      : LuminaTokens.mentaSuave,
+                  color: context.palette.tint,
                   borderRadius: BorderRadius.circular(LuminaRadius.sm),
                 ),
                 child: Icon(
                   Icons.mail_outline_rounded,
                   size: 20,
-                  color: isDark
-                      ? LuminaTokens.turquesa
-                      : LuminaTokens.verdeProfundo,
+                  color: theme.colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -751,9 +737,7 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
           Container(
             padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
             decoration: BoxDecoration(
-              color: isDark
-                  ? LuminaTokens.escuroSuperficie
-                  : LuminaTokens.marfim,
+              color: context.palette.inset,
               borderRadius: BorderRadius.circular(LuminaRadius.sm),
             ),
             child: Row(

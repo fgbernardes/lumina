@@ -299,7 +299,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        // Um visto no modo e outro no tema de cor.
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
       }
       expect(tester.takeException(), isNull);
     });

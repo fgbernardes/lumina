@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/app.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/theme_mode_provider.dart';
 
 import 'hardening_scenes.dart';
@@ -45,6 +46,15 @@ Future<void> _switchTo(WidgetTester tester, ThemeMode mode) async {
   }
 }
 
+/// O tema de origem corre nos três tamanhos. Os outros só mudam as cores, que
+/// não dependem do tamanho: basta-lhes o telemóvel comum.
+final _looks = [
+  for (final MapEntry(key: name, value: size) in auditedSizes.entries)
+    (LuminaColorTheme.standard, name, size),
+  for (final theme in LuminaColorTheme.values)
+    if (theme != LuminaColorTheme.standard) (theme, '360x780', commonPhone),
+];
+
 /// Abre cada cenário nos três tamanhos e confirma, em claro e em escuro, que
 /// nada transborda, que tudo se lê, que os alvos chegam e que o fim da lista
 /// fica à vista.
@@ -53,8 +63,8 @@ void auditScenes(List<AuditScene> scenes) {
 
   for (final scene in scenes) {
     group(scene.name, () {
-      for (final MapEntry(key: name, value: size) in auditedSizes.entries) {
-        testWidgets('$name em claro e em escuro', (tester) async {
+      for (final (theme, name, size) in _looks) {
+        testWidgets('${theme.name} $name em claro e em escuro', (tester) async {
           final issues = <String>[];
           final layout = await collectFlutterErrors(() async {
             for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -65,6 +75,7 @@ void auditScenes(List<AuditScene> scenes) {
                   scene.home(),
                   size: size,
                   mode: mode,
+                  colorTheme: theme,
                   route: scene.route,
                   settle: scene.settle,
                 );

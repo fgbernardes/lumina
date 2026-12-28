@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
@@ -144,7 +145,6 @@ class LuminaScaffold extends ConsumerWidget {
     );
 
     if (isWide) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
       return Scaffold(
         appBar: appBar,
         floatingActionButton: floatingActionButton,
@@ -188,9 +188,7 @@ class LuminaScaffold extends ConsumerWidget {
             VerticalDivider(
               width: 1,
               thickness: 1,
-              color: isDark
-                  ? LuminaTokens.escuroBorda
-                  : LuminaTokens.bordaSuave,
+              color: context.palette.railDivider,
             ),
             Expanded(child: FocusTraversalGroup(child: body)),
           ],
@@ -342,7 +340,6 @@ class _SpacePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     // Menos de quatro letras e reticências não se percebe.
     final showName = nameRoom >= MediaQuery.textScalerOf(context).scale(14) * 4;
     final label = AppLocalizations.of(context).spaceSwitch(name);
@@ -355,9 +352,7 @@ class _SpacePill extends StatelessWidget {
         excludeSemantics: true,
         onTap: onTap,
         child: Material(
-          color: isDark
-              ? LuminaTokens.escuroMentaSuave
-              : LuminaTokens.mentaSuave,
+          color: context.palette.tint,
           borderRadius: BorderRadius.circular(LuminaRadius.pill),
           child: InkWell(
             borderRadius: BorderRadius.circular(LuminaRadius.pill),
@@ -379,9 +374,7 @@ class _SpacePill extends StatelessWidget {
                     Icon(
                       Icons.home_rounded,
                       size: showName ? _iconSize : 22,
-                      color: isDark
-                          ? LuminaTokens.escuroSucessoTexto
-                          : LuminaTokens.verdeProfundo,
+                      color: theme.colorScheme.primary,
                     ),
                     if (showName) ...[
                       const SizedBox(width: _iconGap),

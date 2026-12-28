@@ -3,25 +3,23 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/gen/app_localizations.dart';
+import '../../../core/theme/lumina_palette.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
 import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/zone_decoration.dart';
 import '../../../shared/widgets/lumina_dialogs.dart';
-import '../floorplan_grid.dart';
 import '../zone_floor.dart';
 import 'decor_objects.dart';
 import 'decor_surfaces.dart';
 import 'decoration_draft.dart';
 import 'plant_care.dart';
 
-/// Fundo e contorno do que está escolhido: menta e verde profundo, com um
+/// Fundo e contorno do que está escolhido, nas cores do tema em uso, com um
 /// visto ao lado, para a cor não estar sozinha.
 ({Color fill, Color line}) _chosen(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? (fill: LuminaTokens.escuroMentaSuave, line: LuminaTokens.turquesa)
-    : (fill: LuminaTokens.mentaSuave, line: LuminaTokens.verdeProfundo);
+    (fill: context.palette.tint, line: context.palette.scheme.primary);
 
 /// Cartão que se escolhe com um toque: uma opção do catálogo, um chão, uma cor.
 class _ChoiceCard extends StatelessWidget {
@@ -454,7 +452,7 @@ class DecorFloorChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     final options = <DecorFloor?>[null, ...DecorFloor.values];
     String nameOf(DecorFloor? floor) =>
         floor == null ? t.decorFloorDefault : t.decorFloorName(floor.key);
@@ -469,9 +467,12 @@ class DecorFloorChoices extends StatelessWidget {
             onTap: () => draft.setFloor(floor),
             sample: floor == null
                 ? ColoredBox(
-                    color: zoneFill(kind, isDark: isDark),
+                    color: palette.zones.of(kind),
                     child: CustomPaint(
-                      painter: ZoneFloorPainter(kind: kind, isDark: isDark),
+                      painter: ZoneFloorPainter(
+                        kind: kind,
+                        isDark: palette.darkZones,
+                      ),
                     ),
                   )
                 : CustomPaint(painter: DecorFloorPainter(floor)),
@@ -490,8 +491,7 @@ class DecorWallChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onDark = isDark && draft.current.floor == null;
+    final onDark = context.darkGround(chosenFloor: draft.current.floor != null);
     final options = <DecorWall?>[null, ...DecorWall.values];
     String nameOf(DecorWall? wall) =>
         wall == null ? t.decorWallDefault : t.decorWallName(wall.key);
@@ -508,9 +508,7 @@ class DecorWallChoices extends StatelessWidget {
             sample: ColoredBox(
               color: wall != null
                   ? decorWallColor(wall, onDark: onDark)
-                  : isDark
-                  ? LuminaTokens.escuroBorda.withValues(alpha: 0.72)
-                  : LuminaTokens.azulPetroleo.withValues(alpha: 0.48),
+                  : context.palette.planWall,
             ),
           ),
       ],

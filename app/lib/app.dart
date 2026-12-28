@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/i18n/gen/app_localizations.dart';
 import 'core/router/app_router.dart';
-import 'core/theme/app_theme.dart';
+import 'core/theme/color_theme_provider.dart';
+import 'core/theme/lumina_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'shared/widgets/lumina_focus_ring.dart';
 
@@ -14,8 +15,8 @@ class LuminaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
     onGenerateTitle: (c) => AppLocalizations.of(c).appTitle,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
+    theme: LuminaTheme.light(ref.watch(colorThemeProvider)),
+    darkTheme: LuminaTheme.dark(ref.watch(colorThemeProvider)),
     themeMode: ref.watch(themeModeProvider),
     locale: const Locale('pt', 'PT'),
     supportedLocales: AppLocalizations.supportedLocales,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
@@ -240,11 +241,8 @@ class _SpaceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final role = space.role == SpaceRole.admin ? t.roleAdmin : t.roleMember;
-    final activeColor = isDark
-        ? LuminaTokens.turquesa
-        : LuminaTokens.verdeProfundo;
+    final activeColor = theme.colorScheme.primary;
     final hasMenu = onRename != null || onDelete != null;
     return LuminaCard(
       padding: EdgeInsets.zero,
@@ -257,19 +255,13 @@ class _SpaceTile extends StatelessWidget {
           height: 40,
           decoration: BoxDecoration(
             color: selected
-                ? (isDark
-                      ? LuminaTokens.escuroMentaSuave
-                      : LuminaTokens.mentaSuave)
-                : (isDark
-                      ? LuminaTokens.escuroSuperficieSuave
-                      : LuminaTokens.superficieSuave),
+                ? context.palette.tint
+                : context.palette.surfaceSoft,
             borderRadius: BorderRadius.circular(LuminaRadius.sm),
           ),
           child: Icon(
             spaceKindIcon(space.kind),
-            color: selected
-                ? activeColor
-                : (isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo),
+            color: selected ? activeColor : theme.colorScheme.onSurface,
           ),
         ),
         title: Text(

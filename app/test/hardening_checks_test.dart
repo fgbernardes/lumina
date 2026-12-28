@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
+import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/core/theme/lumina_tokens.dart';
 import 'package:lumina/shared/widgets/lumina_dialogs.dart';
@@ -304,8 +305,10 @@ void main() {
 
   group('cores', () {
     for (final (name, theme) in [
-      ('claro', LuminaTheme.light()),
-      ('escuro', LuminaTheme.dark()),
+      for (final color in LuminaColorTheme.values) ...[
+        ('${color.name} claro', LuminaTheme.light(color)),
+        ('${color.name} escuro', LuminaTheme.dark(color)),
+      ],
     ]) {
       test('os pares de texto e fundo do tema $name leem-se', () {
         final c = theme.colorScheme;
@@ -330,7 +333,7 @@ void main() {
 
     test('o turquesa não é cor de ação sobre fundo claro', () {
       // `secondary` fica de fora: é a cor de marca e nenhum ecrã a usa em ações.
-      final c = LuminaTheme.light().colorScheme;
+      final c = LuminaTheme.light(LuminaColorTheme.verdeAgua).colorScheme;
       for (final color in [c.primary, c.onSurface, c.outline, c.error]) {
         expect(color, isNot(LuminaTokens.turquesa));
       }

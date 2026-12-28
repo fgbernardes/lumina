@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/env.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../core/theme/theme_mode_provider.dart';
@@ -280,14 +281,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 900;
 
     final formCard = _buildFormCard(context, t, theme);
 
     return Scaffold(
-      backgroundColor: isDark ? LuminaTokens.escuroFundo : LuminaTokens.marfim,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -744,12 +744,8 @@ class _AuthThemeToggle extends ConsumerWidget {
 
     return Material(
       key: const Key('auth-theme-toggle'),
-      color: isDark ? LuminaTokens.escuroCartao : LuminaTokens.superficie,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: isDark ? LuminaTokens.escuroBorda : LuminaTokens.borda,
-        ),
-      ),
+      color: context.palette.card,
+      shape: StadiumBorder(side: BorderSide(color: context.palette.border)),
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Row(
@@ -867,25 +863,16 @@ class _BrandHighlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Row(
       children: [
         Container(
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: isDark
-                ? LuminaTokens.escuroMentaSuave
-                : LuminaTokens.mentaSuave,
+            color: context.palette.tint,
             borderRadius: BorderRadius.circular(LuminaRadius.sm),
           ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: isDark
-                ? LuminaTokens.escuroSucessoTexto
-                : LuminaTokens.verdeProfundo,
-          ),
+          child: Icon(icon, size: 20, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 12),
         Text(text, style: theme.textTheme.bodyLarge),
@@ -1004,53 +991,31 @@ class AuthFeedbackBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = switch (tone) {
-      LuminaBadgeTone.error =>
-        isDark
-            ? (LuminaTokens.escuroErroFundo, LuminaTokens.escuroErroTexto)
-            : (LuminaTokens.erroFundo, LuminaTokens.erroTexto),
-      LuminaBadgeTone.warning =>
-        isDark
-            ? (LuminaTokens.escuroAvisoFundo, LuminaTokens.escuroAvisoTexto)
-            : (LuminaTokens.avisoFundo, LuminaTokens.avisoTexto),
-      LuminaBadgeTone.info =>
-        isDark
-            ? (LuminaTokens.escuroInfoFundo, LuminaTokens.escuroInfoTexto)
-            : (LuminaTokens.infoFundo, LuminaTokens.infoTexto),
-      _ =>
-        isDark
-            ? (
-                LuminaTokens.escuroSuperficieSuave,
-                LuminaTokens.escuroTextoPrimario,
-              )
-            : (LuminaTokens.neutroFundo, LuminaTokens.neutroTexto),
-    };
+    final palette = context.palette;
+    final colors = luminaToneColors(
+      palette,
+      // Um resultado bom diz-se sem cor própria.
+      tone == LuminaBadgeTone.success ? LuminaBadgeTone.neutral : tone,
+    );
     final box = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: subtle
-            ? (isDark ? LuminaTokens.escuroSuperficie : LuminaTokens.marfim)
-            : bg,
+        color: subtle ? palette.inset : colors.background,
         borderRadius: BorderRadius.circular(LuminaRadius.sm),
-        border: subtle
-            ? Border.all(
-                color: isDark
-                    ? LuminaTokens.escuroBordaSuave
-                    : LuminaTokens.bordaSuave,
-              )
-            : null,
+        border: subtle ? Border.all(color: palette.borderSoft) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: fg),
+          Icon(icon, size: 18, color: colors.foreground),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.foreground,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

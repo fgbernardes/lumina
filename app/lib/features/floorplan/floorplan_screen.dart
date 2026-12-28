@@ -13,6 +13,7 @@ import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/zone_decoration.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_back_button.dart';
@@ -21,8 +22,6 @@ import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import 'decoration/plant_care.dart';
 import 'floorplan_grid.dart';
-
-export 'floorplan_grid.dart' show zoneFill;
 
 /// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
 /// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
@@ -382,8 +381,7 @@ class _FloorplanLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final accent = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
+    final accent = theme.colorScheme.primary;
     return Wrap(
       key: const Key('floorplan-legend'),
       spacing: 16,
@@ -407,7 +405,11 @@ class _FloorplanLegend extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_rounded, size: 15, color: accent),
+            Icon(
+              Icons.check_circle_rounded,
+              size: 15,
+              color: context.palette.success.foreground,
+            ),
             const SizedBox(width: 5),
             Text(okLabel, style: theme.textTheme.labelSmall),
           ],

@@ -9,6 +9,17 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `claude/trusting-keller-pznpcy` (tema Azul Lumina e escolha do tema, ADR-064)
+- **ADR-064 (decisão do Filipe, 28/12/2026):** o Azul Lumina passa a ser o tema de origem da app. O Verde-água, com os valores de sempre, passa a ser a segunda opção. Os dois têm modo claro e modo escuro. A entrada usa sempre o Azul Lumina.
+- Branch a partir de `claude/sharp-noether-x1sk5t` (PR #62) a 28/12/2026. Tem de entrar depois dele. Sem migrações novas.
+- **Onde se escolhe:** na Conta, cartão «Aparência», com o tema de cor e o modo. A escolha fica guardada só no aparelho (`lumina_color_theme`), à parte do modo.
+- **Como juntar um tema:** criar uma `LuminaPalette` clara e uma escura e acrescentar uma linha a `LuminaColorTheme` e ao nome no ARB. Os ecrãs pedem as cores por `context.palette`; um teste impede cores fixas fora dos desenhos.
+- **Por aprovar pelo Filipe:** as bordas, o texto secundário e os fundos escuros dos Tokens 1.0, e os tons que faltavam e foram tirados deles (fundos suaves, fundos dos avisos e as divisões que não são quarto, casa de banho, sala ou cozinha). Estão todos em `app/lib/core/theme/azul_lumina_tokens.dart`, marcados como propostas.
+- **Sem alterações:** logótipo, ícone, ecrã de arranque, favicon e cores dos objetos ilustrados. A cor da barra do navegador e do arranque continua a verde até haver logótipo novo.
+- **Verde-água comparado com o ramo de origem:** 264 imagens (132 cenários, claro e escuro, a 360 px). Só mudam a entrada, agora azul, e o cartão «Aparência». O resto difere no máximo 1 em 255, por arredondamento do desenho.
+- **Foco no editor:** o aro do foco por teclado ganhou uma linha de contraste por dentro, porque a Íris não chegava a 3:1 sobre alguns chãos.
+- **Validação local (28/12/2026):** `dart format` e `flutter analyze` limpos, 1552 testes Flutter sem falhas e `flutter build web` a compilar. O pgTAP não foi corrido aqui, porque não há alterações em SQL; corre no CI.
+
 ## Branch `claude/sharp-noether-x1sk5t` (mudança de cor e plantas, ADR-062 e ADR-063)
 - **ADR-062 (decisão do Filipe, 27/12/2026):** todos os componentes dos avatares e todos os móveis, eletrodomésticos e elementos de decoração permitem mudar de cor, com critério. Cada objeto declara que partes podem mudar de cor. Numa planta a folhagem não muda de cor, mas o vaso pode.
 - **ADR-063 (decisão do Filipe, 27/12/2026):** há uma variedade considerável de plantas. Cada planta está murcha ou verde e esplendorosa, e é pequena (jovem), média ou grande. As interações são regar e podar.

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
-import '../../domain/models/enums.dart';
 import '../../domain/models/floorplan.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
@@ -67,10 +67,7 @@ class FloorplanGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final outerWall = isDark
-        ? LuminaTokens.escuroBorda
-        : LuminaTokens.azulPetroleo.withValues(alpha: 0.72);
+    final palette = context.palette;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
@@ -87,20 +84,17 @@ class FloorplanGrid extends StatelessWidget {
               return Container(
                 key: const Key('floorplan-grid'),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? LuminaTokens.escuroSuperficie
-                      : LuminaTokens.superficieSuave,
+                  color: palette.planBackground,
                   borderRadius: BorderRadius.circular(LuminaRadius.md),
-                  border: Border.all(color: outerWall, width: 4),
-                  boxShadow: isDark
-                      ? const []
-                      : const [
-                          BoxShadow(
-                            color: LuminaTokens.sombraPlanta,
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
+                  border: Border.all(color: palette.planOuterWall, width: 4),
+                  boxShadow: [
+                    if (palette.planShadow case final shadow?)
+                      BoxShadow(
+                        color: shadow,
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                  ],
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Stack(
@@ -113,21 +107,16 @@ class FloorplanGrid extends StatelessWidget {
                             plan: plan,
                             zones: zones,
                             cell: cell,
-                            wallColor: isDark
-                                ? LuminaTokens.escuroBorda.withValues(
-                                    alpha: 0.72,
-                                  )
-                                : LuminaTokens.azulPetroleo.withValues(
-                                    alpha: 0.48,
-                                  ),
+                            wallColor: palette.planWall,
                             colors: {
                               for (final z in zones)
                                 if (decorations[z.id] case final decoration?)
                                   if (decoration.wall case final wall?)
                                     z.id: decorWallColor(
                                       wall,
-                                      onDark:
-                                          isDark && decoration.floor == null,
+                                      onDark: context.darkGround(
+                                        chosenFloor: decoration.floor != null,
+                                      ),
                                     ),
                             },
                           ),
@@ -276,24 +265,26 @@ class _FloorplanZoneCell extends StatelessWidget {
   final _ZoneLook look;
   final bool showFurniture;
 
-  /// Um chão escolhido é claro nos dois temas: por cima dele usam-se as cores
-  /// do tema claro.
-  bool _isDark(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark &&
-      decoration.floor == null;
+  /// Um chão escolhido é claro em todos os temas: por cima dele usam-se as
+  /// cores do modo claro.
+  bool _onDark(BuildContext context) =>
+      context.darkGround(chosenFloor: decoration.floor != null);
+
+  Color _floorColor(BuildContext context) => switch (decoration.floor) {
+    final floor? => decorFloorColor(floor),
+    null => context.palette.zones.of(zone.kind),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final isDark = _isDark(context);
+    final onDark = _onDark(context);
     final floor = decoration.floor;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(6),
     );
     if (look == _ZoneLook.name) return LayoutBuilder(builder: _content);
     return Material(
-      color: floor == null
-          ? zoneFill(zone.kind, isDark: isDark)
-          : decorFloorColor(floor),
+      color: _floorColor(context),
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -304,7 +295,7 @@ class _FloorplanZoneCell extends StatelessWidget {
         child: ExcludeSemantics(
           child: CustomPaint(
             painter: floor == null
-                ? ZoneFloorPainter(kind: zone.kind, isDark: isDark)
+                ? ZoneFloorPainter(kind: zone.kind, isDark: onDark)
                 : DecorFloorPainter(floor),
             child: decoration.known.isEmpty
                 ? LayoutBuilder(builder: _content)
@@ -314,7 +305,8 @@ class _FloorplanZoneCell extends StatelessWidget {
                       decoration: decoration,
                       room: DecorRoom(zone.width, zone.height),
                       cell: cell,
-                      onDark: isDark,
+                      onDark: onDark,
+                      ground: context.groundPalette(dark: onDark),
                       origin: const Offset(-_wallRoom, -_wallRoom),
                     ),
                     child: LayoutBuilder(builder: _content),
@@ -330,7 +322,8 @@ class _FloorplanZoneCell extends StatelessWidget {
   /// uma palavra não couber, encolhe um pouco. Um nome comprido demais para a
   /// divisão está completo na lista ao lado da planta.
   Widget _content(BuildContext context, BoxConstraints box) {
-    final isDark = _isDark(context);
+    final onDark = _onDark(context);
+    final ground = context.groundPalette(dark: onDark);
     // Com objetos colocados o móvel automático sai da frente.
     final furnished =
         decoration.known.isNotEmpty || !showFurniture || look == _ZoneLook.name;
@@ -340,11 +333,11 @@ class _FloorplanZoneCell extends StatelessWidget {
     // vai ao meio, com o selo ao lado.
     final slim = height < 36;
     final badge = isOk && look == _ZoneLook.full
-        ? _okBadge(isDark, small: slim || width < 56)
+        ? _okBadge(ground, small: slim || width < 56)
         : null;
     final selected = this.selected && look == _ZoneLook.full;
     final style = Theme.of(context).textTheme.labelSmall!.copyWith(
-      color: isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo,
+      color: ground.scheme.onSurface,
       fontWeight: FontWeight.w700,
       letterSpacing: 0,
     );
@@ -365,7 +358,7 @@ class _FloorplanZoneCell extends StatelessWidget {
               child: LuminaZoneFurniture(
                 kind: zone.kind,
                 size: side,
-                isDark: isDark,
+                isDark: onDark,
               ),
             );
     }
@@ -378,7 +371,7 @@ class _FloorplanZoneCell extends StatelessWidget {
           children: [
             Flexible(
               child: _plate(
-                isDark,
+                context,
                 Text(
                   label,
                   maxLines: 1,
@@ -427,7 +420,7 @@ class _FloorplanZoneCell extends StatelessWidget {
           child: Align(
             alignment: Alignment.topLeft,
             child: _plate(
-              isDark,
+              context,
               Text(
                 label,
                 maxLines: maxLines,
@@ -448,7 +441,7 @@ class _FloorplanZoneCell extends StatelessWidget {
               child: LuminaZoneFurniture(
                 kind: zone.kind,
                 size: beside ? math.min(side, width - 30) : side,
-                isDark: isDark,
+                isDark: onDark,
               ),
             ),
           ),
@@ -461,11 +454,7 @@ class _FloorplanZoneCell extends StatelessWidget {
         // Quatro cantos de seleção, nunca um visto, que é do «Em dia».
         if (selected)
           Positioned.fill(
-            child: LuminaCornerBrackets(
-              color: isDark
-                  ? LuminaTokens.turquesa
-                  : LuminaTokens.verdeProfundo,
-            ),
+            child: LuminaCornerBrackets(color: ground.scheme.primary),
           ),
       ],
     );
@@ -473,17 +462,18 @@ class _FloorplanZoneCell extends StatelessWidget {
 
   /// Fundo atrás do nome quando há objetos por baixo dele, da cor do chão.
   /// Não muda o tamanho nem o lugar do texto.
-  Widget _plate(bool isDark, Widget name) {
+  Widget _plate(BuildContext context, Widget name) {
     if (look == _ZoneLook.backdrop) {
       return const SizedBox.shrink();
     }
-    final floor = decoration.floor;
-    // Um chão claro esbatido sobre o tema escuro fica a meio tom.
-    final faded = look == _ZoneLook.name && floor != null;
+    // Um chão claro esbatido sobre o modo escuro fica a meio tom.
+    final faded =
+        look == _ZoneLook.name &&
+        (decoration.floor != null ||
+            Theme.of(context).brightness == Brightness.dark &&
+                !_onDark(context));
     if (decoration.known.isEmpty && !faded) return name;
-    final color = floor == null
-        ? zoneFill(zone.kind, isDark: isDark)
-        : decorFloorColor(floor);
+    final color = _floorColor(context);
     return CustomPaint(
       painter: _NamePlatePainter(color.withValues(alpha: 0.92)),
       child: name,
@@ -522,15 +512,13 @@ class _FloorplanZoneCell extends StatelessWidget {
       .map((word) => luminaTextWidth(context, word, style, scaler))
       .reduce(math.max);
 
-  Widget _okBadge(bool isDark, {required bool small}) {
-    final color = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
+  Widget _okBadge(LuminaPalette ground, {required bool small}) {
+    final color = ground.success.foreground;
     return Container(
       key: Key('floorplan-zone-ok-${zone.id}'),
       padding: EdgeInsets.all(small ? 1 : 2),
       decoration: BoxDecoration(
-        color: isDark
-            ? LuminaTokens.escuroSucessoFundo
-            : LuminaTokens.mentaSuave,
+        color: ground.success.background,
         shape: BoxShape.circle,
         border: Border.all(color: color, width: 1.2),
       ),
@@ -555,37 +543,4 @@ class _NamePlatePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_NamePlatePainter old) => old.color != color;
-}
-
-Color zoneFill(ZoneKind kind, {bool isDark = false}) {
-  if (isDark) {
-    return switch (kind) {
-      ZoneKind.kitchen => LuminaTokens.escuroDivisaoCozinha,
-      ZoneKind.livingRoom => LuminaTokens.escuroDivisaoSala,
-      ZoneKind.bedroom => LuminaTokens.escuroDivisaoQuarto,
-      ZoneKind.bathroom => LuminaTokens.escuroDivisaoBanho,
-      ZoneKind.laundry => LuminaTokens.escuroDivisaoLavandaria,
-      ZoneKind.balcony => LuminaTokens.escuroDivisaoVaranda,
-      ZoneKind.hallway => LuminaTokens.escuroDivisaoCorredor,
-      ZoneKind.garageBay => LuminaTokens.escuroDivisaoGaragem,
-      ZoneKind.storageArea => LuminaTokens.escuroDivisaoArrumos,
-      ZoneKind.workspace => LuminaTokens.escuroDivisaoEscritorio,
-      ZoneKind.outdoor => LuminaTokens.escuroDivisaoExterior,
-      ZoneKind.other => LuminaTokens.escuroDivisaoOutra,
-    };
-  }
-  return switch (kind) {
-    ZoneKind.kitchen => LuminaTokens.divisaoCozinha,
-    ZoneKind.livingRoom => LuminaTokens.divisaoSala,
-    ZoneKind.bedroom => LuminaTokens.divisaoQuarto,
-    ZoneKind.bathroom => LuminaTokens.divisaoBanho,
-    ZoneKind.laundry => LuminaTokens.mentaSuave,
-    ZoneKind.balcony => LuminaTokens.divisaoVaranda,
-    ZoneKind.hallway => LuminaTokens.marfim,
-    ZoneKind.garageBay => LuminaTokens.divisaoGaragem,
-    ZoneKind.storageArea => LuminaTokens.divisaoArrumos,
-    ZoneKind.workspace => LuminaTokens.divisaoEscritorio,
-    ZoneKind.outdoor => LuminaTokens.divisaoExterior,
-    ZoneKind.other => LuminaTokens.superficieSuave,
-  };
 }

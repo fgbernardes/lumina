@@ -361,7 +361,6 @@ class _TaskListState extends ConsumerState<_TaskList> {
 
   Widget _tile(Task task, {required _TileKind kind}) {
     final t = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final sub = _subtitle(task);
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
@@ -400,9 +399,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
     return LuminaCard(
       padding: EdgeInsets.zero,
       margin: const EdgeInsets.symmetric(vertical: 4),
-      borderColor: isDone
-          ? (isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo)
-          : null,
+      borderColor: isDone ? Theme.of(context).colorScheme.primary : null,
       child: ListTile(
         key: Key('task-tile-${task.id}'),
         dense: true,

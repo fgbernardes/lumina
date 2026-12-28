@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/color_theme_provider.dart';
+import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../core/theme/theme_mode_provider.dart';
@@ -355,15 +357,22 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
   }
 }
 
-/// Cartão «Aparência»: claro, escuro ou predefinição do sistema.
+/// Nome de cada tema de cor.
+String colorThemeLabel(AppLocalizations t, LuminaColorTheme theme) =>
+    switch (theme) {
+      LuminaColorTheme.azulLumina => t.themeColorAzulLumina,
+      LuminaColorTheme.verdeAgua => t.themeColorVerdeAgua,
+    };
+
+/// Cartão «Aparência»: o tema de cor e o modo (claro, escuro ou sistema).
 class _AppearanceCard extends ConsumerWidget {
   const _AppearanceCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
+    final colorTheme = ref.watch(colorThemeProvider);
     final mode = ref.watch(themeModeProvider);
-    final notifier = ref.read(themeModeProvider.notifier);
     final options = [
       (
         mode: ThemeMode.light,
@@ -387,28 +396,73 @@ class _AppearanceCard extends ConsumerWidget {
         activeIcon: Icons.brightness_auto,
       ),
     ];
+    final titles = Theme.of(context).textTheme;
+    Widget heading(String text, TextStyle? style) =>
+        Semantics(header: true, child: Text(text, style: style));
     return LuminaCard(
       key: const Key('account-appearance'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              t.themeAppearance,
-              style: Theme.of(context).textTheme.titleMedium,
+          heading(t.themeAppearance, titles.titleMedium),
+          const SizedBox(height: 12),
+          heading(t.themeColor, titles.labelMedium),
+          const SizedBox(height: 4),
+          for (final option in LuminaColorTheme.values)
+            _AppearanceOption(
+              optionKey: Key('account-color-${option.key}'),
+              label: colorThemeLabel(t, option),
+              leading: _ColorThemeSample(option),
+              selected: colorTheme == option,
+              onTap: () =>
+                  ref.read(colorThemeProvider.notifier).setTheme(option),
             ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          heading(t.themeMode, titles.labelMedium),
+          const SizedBox(height: 4),
           for (final option in options)
             _AppearanceOption(
               optionKey: option.key,
               label: option.label,
-              icon: mode == option.mode ? option.activeIcon : option.icon,
+              leading: Icon(
+                mode == option.mode ? option.activeIcon : option.icon,
+              ),
               selected: mode == option.mode,
-              onTap: () => notifier.setMode(option.mode),
+              onTap: () =>
+                  ref.read(themeModeProvider.notifier).setMode(option.mode),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Amostra redonda de um tema: metade da cor de ação, metade do fundo suave.
+/// Só enfeita, porque o nome está ao lado.
+class _ColorThemeSample extends StatelessWidget {
+  const _ColorThemeSample(this.colorTheme);
+
+  final LuminaColorTheme colorTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = colorTheme.of(Theme.of(context).brightness);
+    return Container(
+      width: 24,
+      height: 24,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: palette.tint,
+        border: Border.all(color: context.palette.border, width: 1.5),
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: 0.5,
+          heightFactor: 1,
+          child: ColoredBox(color: palette.scheme.primary),
+        ),
       ),
     );
   }
@@ -418,14 +472,14 @@ class _AppearanceOption extends StatelessWidget {
   const _AppearanceOption({
     required this.optionKey,
     required this.label,
-    required this.icon,
+    required this.leading,
     required this.selected,
     required this.onTap,
   });
 
   final Key optionKey;
   final String label;
-  final IconData icon;
+  final Widget leading;
   final bool selected;
   final VoidCallback onTap;
 
@@ -463,7 +517,10 @@ class _AppearanceOption extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, color: fg),
+                    IconTheme.merge(
+                      data: IconThemeData(color: fg),
+                      child: leading,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
