@@ -32,13 +32,13 @@ select set_eq(
   $$ select nome from funcoes where has_function_privilege('authenticated', oid, 'execute') $$,
   array[
     'accept_invite(text)', 'adjust_points(uuid,uuid,integer,text)', 'apply_floorplan_template(uuid,uuid)',
-    'belongs_or_belonged(uuid,uuid)', 'can_see(uuid,text)',
+    'belongs_or_belonged(uuid,uuid)', 'can_see(uuid,text)', 'choose_space_goal(uuid,text)',
     'create_expense(uuid,text,bigint,uuid,split_method,jsonb,date,uuid,uuid)',
     'create_expense_once(uuid,uuid,text,bigint,uuid,split_method,jsonb,date,uuid,uuid)',
     'create_settlement_once(uuid,uuid,uuid,uuid,bigint)',
     'create_space(text,space_kind)', 'delete_my_account()', 'export_my_data()',
-    'invite_space_name(text)', 'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)',
-    'my_admin_space_ids()', 'my_balance(uuid)', 'my_dashboard(uuid)', 'my_profile()', 'my_space_ids()', 'my_visible_space_ids(text)', 'replace_task_rule_members(uuid,uuid[])',
+    'interact_with_animal(uuid,text)', 'invite_space_name(text)', 'is_admin(uuid)', 'is_member(uuid)', 'luma_approve(uuid)', 'luma_propose(uuid,date,date)', 'luma_reject(uuid)', 'move_animal(uuid,uuid)',
+    'my_admin_space_ids()', 'my_balance(uuid)', 'my_dashboard(uuid)', 'my_profile()', 'my_space_ids()', 'my_visible_space_ids(text)', 'pause_space_goal(uuid,text)', 'replace_task_rule_members(uuid,uuid[])',
     'save_zone_decoration(uuid,text,text,jsonb,timestamp with time zone)', 'set_my_ranking(uuid,boolean)',
     'set_task_status(uuid,task_status,timestamp with time zone)', 'settlement_people(uuid)', 'space_dashboard(uuid)',
     'transfer_ownership(uuid,uuid)', 'verify_task(uuid)',
@@ -55,18 +55,19 @@ select set_eq(
   $$ select nome from funcoes where definer and de_trigger $$,
   array[
     'cleanup_rules_on_leave()', 'clear_zone_responsible()', 'expire_invites_on_admin_leave()',
-    'handle_new_space()', 'handle_new_user()', 'handle_user_deleted()', 'reset_verification()',
+    'goal_on_item_bought()', 'goal_on_plant_watered()', 'goal_on_task_verified()',
+    'handle_new_space()', 'handle_new_user()', 'handle_user_deleted()', 'remove_children_on_delete()', 'reset_verification()',
     'shopping_bought()', 'shopping_bought_sync()', 'sync_supply_to_shopping()',
     'validate_floorplan()', 'validate_task()', 'validate_task_rule()', 'validate_zone()'],
   'só os triggers que precisam de ver para lá do RLS são SECURITY DEFINER');
 select set_eq(
   $$ select nome from funcoes where not definer and de_trigger $$,
   array[
-    'admin_visibility()', 'care_for_plant()', 'check_grid_holds_zones()', 'check_text_limits()',
+    'admin_visibility()', 'care_for_plant()', 'check_grid_holds_zones()', 'check_reward_unlocked()', 'check_text_limits()',
     'check_zone_in_grid()', 'ensure_admin_left()', 'guard_owner()', 'guard_shopping()',
     'guard_task_insert()', 'guard_task_supply_update()', 'guard_task_supply_verified()',
-    'guard_task_update()', 'guard_verified_task()', 'limit_animal_avatars()', 'protect_task_assignment()', 'protect_task_points()',
-    'start_zone_plant()', 'validate_decor_colors()', 'validate_zone_decor()', 'validate_zone_plant()', 'validate_zone_style()'],
+    'guard_task_update()', 'guard_verified_task()', 'limit_animal_avatars()', 'limit_child_profiles()', 'protect_task_assignment()', 'protect_task_points()',
+    'stamp_child_task()', 'start_zone_plant()', 'validate_space_animal()', 'validate_decor_colors()', 'validate_zone_decor()', 'validate_zone_plant()', 'validate_zone_style()'],
   'as guardas correm com o papel de quem escreve, que é o que elas verificam');
 select set_eq(
   $$ select nome from funcoes where not definer and not de_trigger $$,

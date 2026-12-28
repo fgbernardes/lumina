@@ -9,6 +9,17 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/v2-onda2a-backend` (2.0, onda 2A: objetivos, animais e crianças)
+
+- **Só base de dados.** Branch a partir do `main` (`48a607f`) a 28/12/2026. A pasta `app/` não muda, por causa do PR #69. Três migrações novas, testadas só na base local e **por aplicar** no Lumina prod. Entram depois da `0046` e a app 1.0 funciona antes e depois delas.
+- **`0047` (V2, objetivos do espaço):** quatro objetivos (semana leve, jardim feliz, garagem em ordem e despensa cheia). Qualquer membro escolhe e só um admin põe em pausa, sem perder progresso. Guarda-se o total do espaço, e nunca quem contribuiu. A recompensa entra sozinha quando o objetivo se cumpre, uma vez por espaço. São quatro peças novas (`plant_daisy`, `watering_can`, `tool_board` e `fruit_basket`), que só se colocam depois de ganhas e que a base de dados não deixa ter preço. Tudo atrás do interruptor `space_goals`, que continua desligado.
+- **Como conta o jardim feliz:** duas semanas, contadas a partir do dia da escolha, em que todas as plantas foram regadas. Não precisam de ser seguidas.
+- **`0048` (A2, animais do espaço):** até 10 cães e gatos por espaço, com nome, divisão e desenho opcional. Todos os membros dão festas, brincam, alimentam e mudam de divisão. Só admins criam, mudam ou retiram. Não há estados de doença, fuga ou morte. Os animais que cada pessoa desenha na sua conta (`avatars`) ficam como estavam.
+- **`0049` (crianças sem conta):** até 10 perfis por espaço, só com nome e avatar, e tarefas simples que um admin confirma. Só os admins do espaço os veem. Sem idade, email, pontos, compras ou despesas. A exportação passa a trazer as crianças a quem as registou. Se o único admin apagar a conta, os perfis são apagados, para não passarem a quem fica com o espaço.
+- **Por decidir pelo Filipe:** as tarefas das crianças não contam para os objetivos, para o progresso não revelar nada a quem não as vê. Num espaço com uma só pessoa, a semana leve e a garagem em ordem não avançam, porque ninguém confirma a própria tarefa (decisão 28).
+- **Antes de a app mostrar isto:** faltam as imagens das quatro recompensas, os textos dos objetivos, o aviso ao apagar a conta e juntar os dados de crianças à política de privacidade.
+- **Validação local (28/12/2026):** 57 ficheiros pgTAP (1826 asserções) sem falhas, com a CLI 3.8.0. Os testes novos falham sem as migrações e apanharam as 19 regras que foram estragadas de propósito. Com ligações em paralelo, 16 confirmações ao mesmo tempo entregaram uma só recompensa. Os testes Flutter correm no CI, porque não há Flutter neste ambiente.
+
 ## Branch `feat/v2-onda1a-backend` (2.0, onda 1A: blocos C1, C2, C3 e F1)
 
 - **Só base de dados.** Branch a partir do `main` (`3777944`) a 28/12/2026. A pasta `app/` não muda. Quatro migrações novas, testadas só na base local e **por aplicar** no Lumina prod. Aplicam-se por ordem e a app 1.0 funciona antes e depois delas.

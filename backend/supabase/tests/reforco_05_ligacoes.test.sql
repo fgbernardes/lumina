@@ -80,6 +80,10 @@ insert into settlements (space_id, from_user, to_user, amount_cents, created_by)
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', '00000000-0000-0000-0000-0000000055b1', 200, '00000000-0000-0000-0000-0000000055b1');
 insert into avatars (owner_id, kind, recipe) values
   ('00000000-0000-0000-0000-0000000055b1', 'pessoa', '{"type": "pessoa"}');
+insert into child_profiles (id, space_id, name, created_by) values
+  ('00000000-0000-0000-0000-000000005581', '00000000-0000-0000-0000-000000005501', 'Rita', '00000000-0000-0000-0000-0000000055b1');
+insert into child_tasks (child_id, title, status, done_at, confirmed_at, confirmed_by) values
+  ('00000000-0000-0000-0000-000000005581', 'Arrumar os brinquedos', 'confirmed', now(), now(), '00000000-0000-0000-0000-0000000055b1');
 insert into points_events (space_id, user_id, reason, points, note, created_by) values
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055b1', 'manual_adjust', 5, 'do Bruno', '00000000-0000-0000-0000-0000000055a1'),
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', 'manual_adjust', 9, 'da Ana',   '00000000-0000-0000-0000-0000000055b1');
