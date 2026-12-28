@@ -1,4 +1,4 @@
--- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0040).
+-- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0049).
 -- Cada restrição CHECK é posta à prova no valor que ainda passa e no primeiro
 -- que já não passa, e cada chave única com um repetido. Corre como dono das
 -- tabelas: o que segura aqui é a base de dados, mesmo que uma RPC se engane.
@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(169);
+select plan(205);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -49,10 +49,19 @@ insert into space_invites (space_id, token, invited_by) values
   ('00000000-0000-0000-0000-000000005101', 'codigo-51', '00000000-0000-0000-0000-0000000051a1');
 insert into zones (id, floorplan_id, space_id, name, x, y, width, height) values
   ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', 0, 0, 3, 3);
+insert into child_profiles (id, space_id, name) values
+  ('00000000-0000-0000-0000-000000005171', '00000000-0000-0000-0000-000000005101', 'Rita');
 
 -- Modelos de comando: %s leva o valor a experimentar
 create temp table modelos (alvo text primary key, comando text) on commit drop;
 insert into modelos values
+  ('peça.recompensa',   $$insert into decor_catalog (key, kind, category, width, height, is_reward, is_premium, price_cents) values ('piano', 'object', 'living', 1, 1, true, %s)$$),
+  ('meta.catálogo',     $$insert into goal_catalog (key, metric, target, reward_key) values (%s)$$),
+  ('meta.espaço',       $$insert into space_goals (space_id, goal_key, target, progress, completed_at) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('meta.repetida',     $$insert into space_goals (space_id, goal_key, target) values ('00000000-0000-0000-0000-000000005101', 'light_week', 10), ('00000000-0000-0000-0000-000000005101', %s, 10)$$),
+  ('animal',            $$insert into space_animals (space_id, species, name, recipe) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('criança',           $$insert into child_profiles (space_id, name, recipe) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('criança.tarefa',    $$insert into child_tasks (child_id, title, status, done_at, confirmed_at) values ('00000000-0000-0000-0000-000000005171', %s)$$),
   ('espaço.nome',       $$insert into spaces (name, created_by) values (%s, '00000000-0000-0000-0000-0000000051a1')$$),
   ('perfil.nome',       $$update profiles set display_name = %s where id = '00000000-0000-0000-0000-0000000051b1'$$),
   ('perfil.nascimento', $$update profiles set birth_date = %s where id = '00000000-0000-0000-0000-0000000051b1'$$),
@@ -273,6 +282,45 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('catálogo.preço',  'true, null',                      'aceite',                      'catálogo: premium ainda sem preço'),
   ('catálogo.preço',  'true, 0',                         'decor_catalog_price_check',   'catálogo: premium a zero'),
   ('catálogo.preço',  'false, 50',                       'decor_catalog_price_check',   'catálogo: com preço mas sem o símbolo premium'),
+  -- Objetivos (0047)
+  ('peça.recompensa', 'false, null', 'aceite',                         'recompensa: sem preço'),
+  ('peça.recompensa', 'true, null',  'decor_catalog_reward_check',     'recompensa: com o símbolo premium'),
+  ('peça.recompensa', 'true, 50',    'decor_catalog_reward_check',     'recompensa: à venda'),
+  ('meta.catálogo', $$'nova', 'tasks', 1, 'sofa_2'$$,  'aceite',                    'objetivo: um novo'),
+  ('meta.catálogo', $$'Nova', 'tasks', 1, 'sofa_2'$$,  'goal_catalog_key_check',    'objetivo: chave com maiúsculas'),
+  ('meta.catálogo', $$'nova', 'horas', 1, 'sofa_2'$$,  'goal_catalog_metric_check', 'objetivo: conta uma coisa que não existe'),
+  ('meta.catálogo', $$'nova', 'tasks', 0, 'sofa_2'$$,  'goal_catalog_target_check', 'objetivo: sem nada para fazer'),
+  ('meta.catálogo', $$'nova', 'tasks', 1, 'tool_board'$$, 'goal_catalog_reward_key_key', 'objetivo: recompensa de outro objetivo'),
+  ('meta.espaço', $$'light_week', 5, 5, now()$$,  'aceite',                      'objetivo do espaço: cumprido'),
+  ('meta.espaço', $$'light_week', 5, 5, null$$,   'space_goals_completed_check', 'objetivo do espaço: no fim, mas sem data'),
+  ('meta.espaço', $$'light_week', 5, 4, now()$$,  'space_goals_completed_check', 'objetivo do espaço: com data antes do fim'),
+  ('meta.espaço', $$'light_week', 5, 6, null$$,   'space_goals_progress_check',  'objetivo do espaço: para lá do fim'),
+  ('meta.espaço', $$'light_week', 5, -1, null$$,  'space_goals_progress_check',  'objetivo do espaço: progresso negativo'),
+  ('meta.espaço', $$'light_week', 0, 0, now()$$,  'space_goals_target_check',    'objetivo do espaço: sem nada para fazer'),
+  ('meta.repetida', $$'full_pantry'$$, 'aceite',                          'objetivo do espaço: dois diferentes'),
+  ('meta.repetida', $$'light_week'$$,  'space_goals_space_id_goal_key_key', 'objetivo do espaço: o mesmo duas vezes'),
+  -- Animais do espaço (0048)
+  ('animal', $$'cao', repeat('a', 40), null$$, 'aceite',                     'animal: nome no limite, sem receita'),
+  ('animal', $$'cao', repeat('a', 41), null$$, 'space_animals_name_check',   'animal: nome comprido demais'),
+  ('animal', $$'cao', '  ', null$$,            'space_animals_name_check',   'animal: nome só com espaços'),
+  ('animal', $$'peixe', 'Bolha', null$$,       'space_animals_species_check', 'animal: nem cão nem gato'),
+  ('animal', $$'gato', 'Mia', '{"type": "animal", "species": "gato"}'$$, 'aceite', 'animal: receita de gato num gato'),
+  ('animal', $$'gato', 'Mia', '{"type": "animal", "species": "cao"}'$$, 'space_animals_recipe_check', 'animal: receita de cão num gato'),
+  ('animal', $$'gato', 'Mia', '{"type": "animal"}'$$, 'space_animals_recipe_check', 'animal: receita sem espécie'),
+  ('animal', $$'gato', 'Mia', '[]'$$,          'space_animals_recipe_check', 'animal: receita que não é um objeto'),
+  -- Crianças (0049)
+  ('criança', $$repeat('a', 40), null$$, 'aceite',                      'criança: nome no limite'),
+  ('criança', $$repeat('a', 41), null$$, 'child_profiles_name_check',   'criança: nome comprido demais'),
+  ('criança', $$' ', null$$,             'child_profiles_name_check',   'criança: nome só com espaços'),
+  ('criança', $$'Rita', '{"type": "pessoa"}'$$, 'aceite',               'criança: avatar de pessoa'),
+  ('criança', $$'Rita', '{"type": "animal"}'$$, 'child_profiles_recipe_check', 'criança: avatar de animal'),
+  ('criança', $$'Rita', jsonb_build_object('type', 'pessoa', 'x', repeat('a', 4000))$$, 'child_profiles_recipe_check', 'criança: receita enorme'),
+  ('criança.tarefa', $$repeat('a', 120), 'todo', null, null$$, 'aceite',                   'tarefa de criança: título no limite'),
+  ('criança.tarefa', $$repeat('a', 121), 'todo', null, null$$, 'child_tasks_title_check',  'tarefa de criança: título comprido demais'),
+  ('criança.tarefa', $$' ', 'todo', null, null$$,              'child_tasks_title_check',  'tarefa de criança: título só com espaços'),
+  ('criança.tarefa', $$'Pôr a mesa', 'perdida', now(), null$$, 'child_tasks_status_check', 'tarefa de criança: estado que não existe'),
+  ('criança.tarefa', $$'Pôr a mesa', 'done', null, null$$,     'child_tasks_dates_check',  'tarefa de criança: feita sem data'),
+  ('criança.tarefa', $$'Pôr a mesa', 'done', now(), now()$$,   'child_tasks_dates_check',  'tarefa de criança: confirmada sem o dizer'),
   -- Pedidos numerados (0044)
   ('despesa.pedido', 'null::uuid',                                      'aceite',                  'despesa: dois pedidos sem número, como na app 1.0'),
   ('despesa.pedido', $$'00000000-0000-0000-0000-0000000051e1'::uuid$$,  'expenses_request_idx',    'despesa: dois pedidos com o mesmo número'),

@@ -45,19 +45,19 @@ create temp table paredes_1_0 on commit drop as select unnest(array['wall_ink', 
 grant select on objetos_1_0, chaos_1_0, paredes_1_0 to authenticated;
 
 select is((select count(*)::int from objetos_1_0), 52, 'a 1.0 tem 52 objetos');
-select set_eq($$ select key from decor_catalog where kind = 'object' $$, $$ select key from objetos_1_0 $$,
-  'o catálogo tem esses 52, nem mais nem menos');
+select set_eq($$ select key from decor_catalog where kind = 'object' and not is_reward $$, $$ select key from objetos_1_0 $$,
+  'o catálogo tem esses 52, nem mais nem menos (as recompensas são da 0047)');
 select set_eq($$ select key from decor_catalog where kind = 'floor' $$, $$ select key from chaos_1_0 $$, 'os 8 chãos');
 select set_eq($$ select key from decor_catalog where kind = 'wall' $$, $$ select key from paredes_1_0 $$, 'as 6 paredes');
 select set_eq($$ select key from decor_catalog where kind = 'extra' $$, array['pebbles_white'], 'e as pedras brancas');
-select set_eq($$ select key from decor_catalog where 'pebbles_white' = any (extras) $$,
+select set_eq($$ select key from decor_catalog where 'pebbles_white' = any (extras) and not is_reward $$,
   $$ select key from objetos_1_0 where key like 'plant%' $$, 'só as 16 plantas levam pedras');
 select is_empty($$ select e from decor_catalog c, unnest(c.extras) e
                     where not exists (select 1 from decor_catalog x where x.key = e and x.kind = 'extra') $$,
   'todos os extras indicados existem');
 select is_empty($$ select key from decor_catalog where is_premium or price_cents is not null $$,
   'tudo o que existe na 1.0 é gratuito e sem símbolo premium');
-select results_eq($$ select category, count(*)::int from decor_catalog where kind = 'object' group by 1 order by 1 $$,
+select results_eq($$ select category, count(*)::int from decor_catalog where kind = 'object' and not is_reward group by 1 order by 1 $$,
   $$ values ('bathroom', 4), ('bedroom', 4), ('decor', 2), ('garage', 4), ('kitchen', 5), ('laundry', 2), ('living', 8),
             ('office', 3), ('plants', 16), ('warehouse', 4) $$, 'nas mesmas categorias');
 
@@ -78,7 +78,7 @@ create function pg_temp.partes_0040(k text) returns text[] language sql immutabl
     when k in ('coffee_table', 'tv_stand', 'bookshelf', 'nightstand', 'laundry_basket', 'desk', 'workbench', 'pallet') then '{wood}'
     else '{body}' end::text[]
 $$;
-select is_empty($$ select key from decor_catalog where kind = 'object' and color_parts <> pg_temp.partes_0040(key) $$,
+select is_empty($$ select key from decor_catalog where kind = 'object' and not is_reward and color_parts <> pg_temp.partes_0040(key) $$,
   'cada objeto muda de cor nas mesmas partes');
 
 create function pg_temp.aceita(p_key text, p_colors jsonb, p_pebbles boolean) returns boolean language plpgsql as $$
