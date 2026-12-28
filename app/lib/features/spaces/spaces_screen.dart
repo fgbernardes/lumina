@@ -138,6 +138,13 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
     }
   }
 
+  Widget _redeem(AppLocalizations t) => TextButton.icon(
+    key: const Key('space-redeem'),
+    onPressed: () => GoRouter.maybeOf(context)?.push(AppRoutes.redeemCode),
+    icon: const Icon(Icons.workspace_premium_outlined),
+    label: Text(t.redeemTitle),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -173,18 +180,21 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
           onRetry: () => ref.invalidate(mySpacesProvider),
         ),
         data: (list) => list.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(LuminaSpacing.lg),
-                child: LuminaEmptyState(
-                  showLogo: true,
-                  title: t.spacesEmpty,
-                  actionLabel: t.spaceCreate,
-                  actionKey: const Key('space-create'),
-                  onAction: _create,
-                  secondaryActionLabel: t.spacesAcceptInvite,
-                  secondaryActionKey: const Key('space-accept-invite'),
-                  onSecondaryAction: _accept,
-                ),
+            ? LuminaPageList(
+                top: LuminaSpacing.lg,
+                children: [
+                  LuminaEmptyState(
+                    showLogo: true,
+                    title: t.spacesEmpty,
+                    actionLabel: t.spaceCreate,
+                    actionKey: const Key('space-create'),
+                    onAction: _create,
+                    secondaryActionLabel: t.spacesAcceptInvite,
+                    secondaryActionKey: const Key('space-accept-invite'),
+                    onSecondaryAction: _accept,
+                  ),
+                  Center(child: _redeem(t)),
+                ],
               )
             : RefreshIndicator(
                 onRefresh: _refresh,
@@ -194,14 +204,18 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                   // Folga para o botão flutuante não tapar o último espaço.
                   bottom: 96,
                   children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: OutlinedButton.icon(
-                        key: const Key('space-accept-invite'),
-                        onPressed: _accept,
-                        icon: const Icon(Icons.mail_outline),
-                        label: Text(t.spacesAcceptInvite),
-                      ),
+                    Wrap(
+                      spacing: LuminaSpacing.sm,
+                      runSpacing: LuminaSpacing.sm,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('space-accept-invite'),
+                          onPressed: _accept,
+                          icon: const Icon(Icons.mail_outline),
+                          label: Text(t.spacesAcceptInvite),
+                        ),
+                        _redeem(t),
+                      ],
                     ),
                     const SizedBox(height: LuminaSpacing.sm),
                     LuminaCardGrid(

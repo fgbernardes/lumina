@@ -30,10 +30,11 @@ Set<String> _sqlKeys(String column, String sql) {
 void main() {
   group('catálogo', () {
     test('as listas da app e da base de dados são iguais', () {
-      expect(DecorItem.values, hasLength(52));
+      expect(DecorItem.values.where((i) => !i.isReward), hasLength(52));
       final sql = _migration('0039_zone_decoration');
       expect({
-        for (final i in DecorItem.values) i.key,
+        for (final i in DecorItem.values)
+          if (!i.isReward) i.key,
       }, _sqlKeys('catalog_key', _sql0040));
       expect({
         for (final f in DecorFloor.values) f.key,
@@ -41,6 +42,24 @@ void main() {
       expect({
         for (final w in DecorWall.values) w.key,
       }, _sqlKeys('wall_color_key', sql));
+    });
+
+    test('as recompensas são as da base de dados, com o mesmo tamanho', () {
+      final rows = RegExp(
+        r"\('(\w+)',\s*'object',\s*'(\w+)',\s*(\d), (\d), '\{(\w+)\}'",
+      ).allMatches(_migration('0047_v2_v2_space_goals'));
+      expect(
+        {
+          for (final i in DecorItem.values)
+            if (i.isReward)
+              (i.key, i.category.name, i.width, i.height, i.parts.single.name),
+        },
+        {
+          for (final m in rows)
+            (m[1]!, m[2]!, int.parse(m[3]!), int.parse(m[4]!), m[5]!),
+        },
+      );
+      expect(rows, hasLength(4));
     });
 
     test('as partes e as cores são as da base de dados', () {
@@ -54,7 +73,7 @@ void main() {
         }
       }
       expect(branches, hasLength(18));
-      for (final item in DecorItem.values) {
+      for (final item in DecorItem.values.where((i) => !i.isReward)) {
         expect(
           {for (final part in item.parts) part.name},
           (item.isPlant ? ['pot'] : branches[item.key] ?? ['body']).toSet(),
@@ -79,7 +98,7 @@ void main() {
       for (final item in DecorItem.values) {
         expect(item.isPlant, item.key.startsWith('plant'), reason: item.key);
       }
-      expect(DecorItem.values.where((i) => i.isPlant), hasLength(16));
+      expect(DecorItem.values.where((i) => i.isPlant), hasLength(17));
     });
 
     test('todos os objetos mudam de cor em pelo menos uma parte', () {

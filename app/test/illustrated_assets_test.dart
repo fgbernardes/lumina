@@ -14,7 +14,8 @@ void main() {
 
   test('cada objeto tem a sua imagem e a máscara de cada parte', () {
     final expected = {
-      for (final item in DecorItem.values)
+      // As recompensas dos objetivos ainda só têm o desenho feito em código.
+      for (final item in DecorItem.values.where((i) => !i.isReward))
         for (final name in [
           if (item.isPlant) ...[
             '${item.key}.green',

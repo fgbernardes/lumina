@@ -4,7 +4,13 @@ import '../../core/config/env.dart';
 import '../../core/network/deadline.dart';
 import '../../domain/models/avatar_recipe.dart';
 import '../../domain/models/saved_avatar.dart';
+import '../../domain/models/child_profile.dart';
 import '../../domain/models/dashboard.dart';
+import '../../domain/models/decor_access.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/space_animal.dart';
+import '../../domain/models/space_edition.dart';
+import '../../domain/models/space_goal.dart';
 import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
 import '../../domain/models/task.dart';
@@ -21,11 +27,16 @@ import '../supabase_client.dart';
 import 'account_repository.dart';
 import 'avatars_repository.dart';
 import 'auth_repository.dart';
+import 'children_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
+import 'decor_access_repository.dart';
+import 'editions_repository.dart';
 import 'expenses_repository.dart';
 import 'floorplan_repository.dart';
+import 'goals_repository.dart';
 import 'list_limits.dart';
+import 'space_animals_repository.dart';
 import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
@@ -459,3 +470,74 @@ final myDisplayNameProvider = FutureProvider.autoDispose<String>((ref) {
   final repository = ref.watch(accountRepositoryProvider);
   return ref.withDeadline(repository.getMyDisplayName);
 }, retry: (_, _) => null);
+
+/// Se sou admin do espaço. Falso enquanto não se sabe. Só serve para mostrar ou
+/// esconder botões: quem manda é a base de dados.
+final isSpaceAdminProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  spaceId,
+) {
+  final me = ref.watch(currentUserIdProvider);
+  final members = ref.watch(spaceMembersForSpaceProvider(spaceId)).value;
+  return members?.any((m) => m.userId == me && m.role == SpaceRole.admin) ??
+      false;
+});
+
+final goalsRepositoryProvider = Provider<GoalsRepository>(
+  (ref) => SupabaseGoalsRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Objetivos do espaço. Sem retry automático.
+final goalsForSpaceProvider = FutureProvider.autoDispose
+    .family<SpaceGoals, String>((ref, spaceId) {
+      final repository = ref.watch(goalsRepositoryProvider);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
+    }, retry: (_, _) => null);
+
+final spaceAnimalsRepositoryProvider = Provider<SpaceAnimalsRepository>(
+  (ref) => SupabaseSpaceAnimalsRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Animais do espaço. Sem retry automático.
+final animalsForSpaceProvider = FutureProvider.autoDispose
+    .family<List<SpaceAnimal>, String>((ref, spaceId) {
+      final repository = ref.watch(spaceAnimalsRepositoryProvider);
+      return ref.withDeadline(() => repository.listForSpace(spaceId));
+    }, retry: (_, _) => null);
+
+final childrenRepositoryProvider = Provider<ChildrenRepository>(
+  (ref) => SupabaseChildrenRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Perfis de crianças do espaço. Só os admins os veem (RLS). Ligados ao
+/// utilizador atual, para nunca passarem de uma conta para a seguinte.
+final childrenForSpaceProvider = FutureProvider.autoDispose
+    .family<List<ChildProfile>, String>((ref, spaceId) {
+      if (ref.watch(currentUserIdProvider) == null) return const [];
+      final repository = ref.watch(childrenRepositoryProvider);
+      return ref.withDeadline(() => repository.listForSpace(spaceId));
+    }, retry: (_, _) => null);
+
+final editionsRepositoryProvider = Provider<EditionsRepository>(
+  (ref) => SupabaseEditionsRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// A Edição Especial do espaço, ou nulo. Sem retry automático: enquanto o
+/// servidor não a conhecer, a app funciona como num espaço normal.
+final editionForSpaceProvider = FutureProvider.autoDispose
+    .family<SpaceEdition?, String>((ref, spaceId) {
+      final repository = ref.watch(editionsRepositoryProvider);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
+    }, retry: (_, _) => null);
+
+final decorAccessRepositoryProvider = Provider<DecorAccessRepository>(
+  (ref) => SupabaseDecorAccessRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Artigos premium e recompensas ganhas. Se falhar, decora-se na mesma: só não
+/// se veem os símbolos nem as recompensas.
+final decorAccessForSpaceProvider = FutureProvider.autoDispose
+    .family<DecorAccess, String>((ref, spaceId) {
+      final repository = ref.watch(decorAccessRepositoryProvider);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
+    }, retry: (_, _) => null);

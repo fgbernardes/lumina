@@ -346,6 +346,8 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
             Text(t.accountDeleteKept),
             const SizedBox(height: 12),
             Text(t.accountDeleteSpaces),
+            const SizedBox(height: 12),
+            Text(t.accountDeleteChildren),
             if (_error != null) ...[
               const SizedBox(height: 12),
               LuminaErrorText(_error!, key: const Key('account-delete-error')),

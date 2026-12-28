@@ -23,6 +23,20 @@ void ensureRowUpdated(List<dynamic> rows) {
   }
 }
 
+/// Verdade se o servidor ainda não tem a tabela, a coluna ou a função que a app
+/// pediu, ou se a tem desligada. Acontece quando a app chega antes da migração.
+bool isFeatureMissing(Object? error) =>
+    error is PostgrestException &&
+    const {
+      'PGRST202',
+      'PGRST204',
+      'PGRST205',
+      '42883',
+      '42P01',
+      '42703',
+      '0A000',
+    }.contains(error.code?.trim());
+
 /// A rede não respondeu a tempo. O `gotrue` embrulha a causa num erro dele e só
 /// a deixa no texto.
 bool _isTimeout(Object error) =>
@@ -85,6 +99,7 @@ String friendlyErrorMessage(
   if (error is AuthException) {
     return t.errorSessionExpired;
   }
+  if (isFeatureMissing(error)) return t.featureMissingTitle;
   if (error is PostgrestException) {
     final code = (error.code ?? '').trim();
     switch (code) {

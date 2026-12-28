@@ -43,6 +43,13 @@ import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
 import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
+import 'package:lumina/data/repositories/children_repository.dart';
+import 'package:lumina/data/repositories/decor_access_repository.dart';
+import 'package:lumina/data/repositories/editions_repository.dart';
+import 'package:lumina/data/repositories/goals_repository.dart';
+import 'package:lumina/data/repositories/space_animals_repository.dart';
+
+import 'space_life_fakes.dart';
 
 class FakeAuth implements AuthRepository {
   FakeAuth({
@@ -1751,6 +1758,11 @@ Widget scoped(
   PointsRepository? points,
   AccountRepository? account,
   PrivacyRepository? privacy,
+  GoalsRepository? goals,
+  SpaceAnimalsRepository? spaceAnimals,
+  ChildrenRepository? children,
+  EditionsRepository? editions,
+  DecorAccessRepository? decorAccess,
   DateTime Function()? clock,
   Stream<Uri>? deepLinks,
   LuminaCuePlayer? haptics,
@@ -1782,6 +1794,15 @@ Widget scoped(
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     privacyRepositoryProvider.overrideWithValue(privacy ?? FakePrivacy()),
+    goalsRepositoryProvider.overrideWithValue(goals ?? FakeGoals()),
+    spaceAnimalsRepositoryProvider.overrideWithValue(
+      spaceAnimals ?? FakeSpaceAnimals(),
+    ),
+    childrenRepositoryProvider.overrideWithValue(children ?? FakeChildren()),
+    editionsRepositoryProvider.overrideWithValue(editions ?? FakeEditions()),
+    decorAccessRepositoryProvider.overrideWithValue(
+      decorAccess ?? FakeDecorAccess(),
+    ),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (haptics != null) hapticPlayerProvider.overrideWithValue(haptics),
     if (deepLinks != null) deepLinksProvider.overrideWithValue(deepLinks),

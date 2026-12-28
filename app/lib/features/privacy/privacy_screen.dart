@@ -101,6 +101,12 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
               ),
               const SizedBox(height: 20),
               _PrivacyTopicBlock(
+                icon: Icons.child_care_outlined,
+                title: t.privacyChildrenTitle,
+                body: t.privacyChildren,
+              ),
+              const SizedBox(height: 20),
+              _PrivacyTopicBlock(
                 icon: Icons.download_for_offline_outlined,
                 title: t.privacyExportTitle,
                 body: t.privacyExport,

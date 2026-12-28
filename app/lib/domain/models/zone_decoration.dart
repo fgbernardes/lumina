@@ -75,7 +75,12 @@ enum DecorItem implements CustomizationItem {
   metalShelf('metal_shelf', DecorCategory.warehouse, 2, 1),
   metalCabinet('metal_cabinet', DecorCategory.warehouse, 2, 1),
   pallet('pallet', DecorCategory.warehouse, 2, 2),
-  handTruck('hand_truck', DecorCategory.warehouse, 1, 2);
+  handTruck('hand_truck', DecorCategory.warehouse, 1, 2),
+  // Recompensas dos objetivos em conjunto (0047).
+  daisy('plant_daisy', DecorCategory.plants, 1, 1),
+  wateringCan('watering_can', DecorCategory.decor, 1, 1),
+  toolBoard('tool_board', DecorCategory.garage, 2, 1),
+  fruitBasket('fruit_basket', DecorCategory.kitchen, 1, 1);
 
   const DecorItem(
     this.key,
@@ -97,6 +102,12 @@ enum DecorItem implements CustomizationItem {
 
   /// Os tapetes ficam no chão, por baixo dos outros objetos.
   bool get isRug => this == rugRound;
+
+  /// Só se ganha com um objetivo em conjunto. Nunca se vende.
+  bool get isReward => switch (this) {
+    daisy || wateringCan || toolBoard || fruitBasket => true,
+    _ => false,
+  };
 
   /// As plantas regam-se, podam-se e crescem (ADR-063).
   bool get isPlant => category == DecorCategory.plants;
@@ -124,6 +135,8 @@ enum DecorItem implements CustomizationItem {
     laundryBasket ||
     desk ||
     workbench ||
+    toolBoard ||
+    fruitBasket ||
     pallet => const [DecorPart.wood],
     _ => const [DecorPart.body],
   };

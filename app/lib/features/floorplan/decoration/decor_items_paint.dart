@@ -681,6 +681,43 @@ void _paintItem(DecorPen p, DecorItem item, PlantState plant) {
       p.box(16, 74, 84, 190, 9, p.tint(DecorPart.body, _turquoise));
       p.box(25, 88, 75, 160, 6, _woodLight, shadow: false);
       p.stroke(50, 92, 50, 156, 6, _amber);
+    case DecorItem.wateringCan:
+      // O bico para a esquerda, a pega por cima do corpo.
+      p.stroke(14, 30, 40, 48, 9, p.tint(DecorPart.body, _green));
+      p.disc(15, 30, 11, p.tint(DecorPart.body, _turquoise, main: _green));
+      for (final (x, y) in const [(12.0, 27.0), (18.0, 28.0), (14.0, 34.0)]) {
+        p.spot(x, y, 2, p.ink);
+      }
+      p.disc(60, 56, 29, p.tint(DecorPart.body, _green));
+      p.spot(60, 56, 19, _water);
+      p.stroke(60, 24, 60, 88, 7, _amber);
+    case DecorItem.toolBoard:
+      p.box(6, 12, 194, 88, 8, p.tint(DecorPart.wood, _wood));
+      p.patch(
+        16,
+        22,
+        184,
+        78,
+        5,
+        p.tint(DecorPart.wood, _woodLight, main: _wood),
+      );
+      // Martelo, chave, serrote e fita: contornos que se reconhecem de cima.
+      p.stroke(36, 38, 36, 70, 7, _woodDark);
+      p.stroke(26, 34, 48, 34, 10, _inkSoft);
+      p.stroke(74, 40, 74, 70, 7, _metal);
+      p.ring(74, 35, 7, 5, _metal);
+      p.stroke(100, 66, 128, 38, 11, _metalLight);
+      p.stroke(97, 69, 104, 62, 12, _amber);
+      p.disc(158, 50, 16, _lavender);
+      p.spot(158, 50, 6, _ink);
+    case DecorItem.fruitBasket:
+      p.disc(50, 50, 42, p.tint(DecorPart.wood, _woodMid));
+      p.spot(50, 50, 34, p.tint(DecorPart.wood, _woodLight, main: _woodMid));
+      p.disc(36, 40, 14, _amber);
+      p.disc(63, 38, 14, _leaf);
+      p.disc(50, 62, 15, _lavender);
+      p.spot(36, 36, 2.5, _woodDark);
+      p.spot(63, 34, 2.5, _ink);
     case DecorItem.plantPot ||
         DecorItem.planter ||
         DecorItem.monstera ||
@@ -696,7 +733,8 @@ void _paintItem(DecorPen p, DecorItem item, PlantState plant) {
         DecorItem.lavender ||
         DecorItem.basil ||
         DecorItem.olive ||
-        DecorItem.lemon:
+        DecorItem.lemon ||
+        DecorItem.daisy:
       paintPlant(p, item, plant);
   }
 }

@@ -14,6 +14,7 @@ import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
 import '../../../data/repositories/providers.dart';
 import '../../../data/repositories/zone_decoration_repository.dart';
+import '../../../domain/models/decor_access.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/floorplan.dart';
 import '../../../domain/models/zone_decoration.dart';
@@ -327,6 +328,7 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
         icon: Icons.chair_outlined,
         children: [
           DecorObjectList(
+            premium: _premium,
             draft: _draft,
             onPick: () => closeDialog(dialogContext),
           ),
@@ -471,7 +473,7 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      DecorObjectList(draft: _draft),
+                      DecorObjectList(draft: _draft, premium: _premium),
                     ],
                   ),
                 ),
@@ -733,9 +735,15 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
   );
 
   Widget _panel({required bool wide}) => switch (_tabs.index) {
-    1 => DecorFloorChoices(draft: _draft, kind: widget.zone.kind),
-    2 => DecorWallChoices(draft: _draft),
+    1 => DecorFloorChoices(
+      draft: _draft,
+      kind: widget.zone.kind,
+      premium: _premium,
+    ),
+    2 => DecorWallChoices(draft: _draft, premium: _premium),
     _ => DecorCatalog(
+      access: _access,
+      premium: _premium,
       draft: _draft,
       search: _search,
       suggested: suggestedCategory(widget.zone.kind, _spaceKind),
@@ -743,6 +751,23 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
       showCategories: wide || _draft.selected == null,
     ),
   };
+
+  /// Sem resposta do servidor, decora-se na mesma, sem símbolos.
+  DecorAccess get _access =>
+      ref.watch(decorAccessForSpaceProvider(widget.spaceId)).value ??
+      DecorAccess.none;
+
+  DecorPremium get _premium => DecorPremium(
+    keys: _access.premium,
+    // O nome vem do servidor, se o disser. Fora de uma edição não há nenhum.
+    editionName: switch (ref
+        .watch(editionForSpaceProvider(widget.spaceId))
+        .value) {
+      null => null,
+      final edition =>
+        edition.name ?? AppLocalizations.of(context).editionShortName,
+    },
+  );
 
   SpaceKind? get _spaceKind => ref
       .watch(mySpacesProvider)

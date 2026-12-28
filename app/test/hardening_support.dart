@@ -39,6 +39,7 @@ import 'package:lumina/shared/widgets/lumina_focus_ring.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
+import 'space_life_fakes.dart';
 
 /// Tamanhos auditados: telemóvel mais estreito que ainda se vende, telemóvel
 /// comum e Web em computador.
@@ -257,6 +258,11 @@ class AuditHousehold {
   final FakeZoneDecorations decorations;
   final FakeAvatars avatars;
   final FakeLumaStore luma;
+  final goals = FakeGoals();
+  final spaceAnimals = FakeSpaceAnimals(null, () => auditNow);
+  final children = FakeChildren();
+  final editions = FakeEditions();
+  final decorAccess = FakeDecorAccess();
 
   Widget app() => scoped(
     const LuminaApp(),
@@ -276,6 +282,11 @@ class AuditHousehold {
     decorations: decorations,
     avatars: avatars,
     luma: luma,
+    goals: goals,
+    spaceAnimals: spaceAnimals,
+    children: children,
+    editions: editions,
+    decorAccess: decorAccess,
     clock: () => auditNow,
     haptics: (cue) async => cues.add(cue),
   );
