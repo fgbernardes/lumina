@@ -662,7 +662,7 @@ void main() {
       for (final size in [commonPhone, webDesktop]) {
         await _openEditor(tester, AuditHousehold(), size: size);
         final cards = [
-          for (final item in DecorItem.values)
+          for (final item in DecorItem.values.where((i) => !i.isReward))
             tester.getRect(
               find.byKey(Key('decor-item-${item.key}'), skipOffstage: false),
             ),

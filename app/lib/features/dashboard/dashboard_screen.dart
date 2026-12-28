@@ -70,6 +70,13 @@ class DashboardScreen extends ConsumerWidget {
                   onPressed: refreshBoth,
                 ),
                 IconButton(
+                  key: const Key('dash-space'),
+                  tooltip: t.spaceHomeTitle,
+                  icon: const Icon(Icons.cottage_outlined),
+                  onPressed: () =>
+                      GoRouter.maybeOf(context)?.push(AppRoutes.spaceHome),
+                ),
+                IconButton(
                   key: const Key('dash-members'),
                   tooltip: t.navMembers,
                   icon: const Icon(Icons.group),
@@ -337,6 +344,7 @@ Future<void> _openMenu(BuildContext context) async {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (route, icon, label) in [
+              (AppRoutes.spaceHome, Icons.cottage_outlined, t.spaceHomeTitle),
               (AppRoutes.floorplan, Icons.grid_view_rounded, t.navFloorplan),
               (AppRoutes.members, Icons.group_outlined, t.navMembers),
               (AppRoutes.account, Icons.person_outline, t.navAccount),

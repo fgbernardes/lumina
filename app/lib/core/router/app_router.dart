@@ -19,6 +19,12 @@ import '../../features/members/members_screen.dart';
 import '../../features/points/points_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
 import '../../features/shopping/shopping_screen.dart';
+import '../../features/space_life/animals_screen.dart';
+import '../../features/space_life/children_screen.dart';
+import '../../features/space_life/edition_screens.dart';
+import '../../features/space_life/goals_screen.dart';
+import '../../features/space_life/space_avatar_screen.dart';
+import '../../features/space_life/space_home_screen.dart';
 import '../../features/spaces/invite_screen.dart';
 import '../../features/spaces/spaces_screen.dart';
 import '../../features/startup/startup_screen.dart';
@@ -58,6 +64,18 @@ class AppRoutes {
 
   /// Editor de um dos meus animais.
   static String animalAvatar(String id) => '$avatars/animal/$id';
+
+  /// O que o espaço faz em conjunto e as configurações dele.
+  static const spaceHome = '/espaco';
+  static const spaceGoals = '$spaceHome/objetivos';
+  static const spaceAnimals = '$spaceHome/animais';
+  static const spaceChildren = '$spaceHome/criancas';
+  static const editionInvite = '$spaceHome/convite-edicao';
+  static String spaceAnimalAvatar(String id) => '$spaceAnimals/$id/avatar';
+  static String spaceChildAvatar(String id) => '$spaceChildren/$id/avatar';
+
+  /// Resgatar um código da Edição Especial.
+  static const redeemCode = '$spaces/codigo';
 
   /// Rotas retiradas da 1.0 (ADR-032 e ADR-033): redirecionadas para o fluxo normal.
   static const removedV1 = {'/onboarding', '/admin-panel'};
@@ -125,7 +143,54 @@ GoRouter buildRouter({
       path: AppRoutes.resetPassword,
       builder: (_, _) => const LuminaAuthTheme(child: ResetPasswordScreen()),
     ),
-    GoRoute(path: AppRoutes.spaces, builder: (_, _) => const SpacesScreen()),
+    GoRoute(
+      path: AppRoutes.spaces,
+      builder: (_, _) => const SpacesScreen(),
+      routes: [
+        GoRoute(path: 'codigo', builder: (_, _) => const RedeemCodeScreen()),
+      ],
+    ),
+    GoRoute(
+      path: AppRoutes.spaceHome,
+      builder: (_, _) => const SpaceHomeScreen(),
+      routes: [
+        GoRoute(path: 'objetivos', builder: (_, _) => const GoalsScreen()),
+        GoRoute(
+          path: 'animais',
+          builder: (_, _) => const SpaceAnimalsScreen(),
+          routes: [
+            GoRoute(
+              path: ':id/avatar',
+              builder: (_, state) => SpaceAvatarScreen(
+                kind: SpaceAvatarKind.animal,
+                id: state.pathParameters['id']!,
+                listRoute: AppRoutes.spaceAnimals,
+              ),
+              onExit: (context, _) => askExitGuard(context),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: 'criancas',
+          builder: (_, _) => const ChildrenScreen(),
+          routes: [
+            GoRoute(
+              path: ':id/avatar',
+              builder: (_, state) => SpaceAvatarScreen(
+                kind: SpaceAvatarKind.child,
+                id: state.pathParameters['id']!,
+                listRoute: AppRoutes.spaceChildren,
+              ),
+              onExit: (context, _) => askExitGuard(context),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: 'convite-edicao',
+          builder: (_, _) => const EditionInviteScreen(),
+        ),
+      ],
+    ),
     GoRoute(
       path: '${AppRoutes.invite}/:token',
       builder: (_, state) =>

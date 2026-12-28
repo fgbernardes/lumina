@@ -49,7 +49,7 @@ class _Species {
 enum _Mark { none, vein, cuts, edge, fronds, dots }
 
 /// O que aparece por cima das folhas quando a planta está bem tratada.
-enum _Flower { none, lily, orchid, spike, olives, lemons }
+enum _Flower { none, lily, orchid, spike, olives, lemons, daisy }
 
 _Species _speciesOf(DecorItem item) => switch (item) {
   DecorItem.monstera => const _Species(6, 0.95, mark: _Mark.cuts),
@@ -74,6 +74,7 @@ _Species _speciesOf(DecorItem item) => switch (item) {
     flower: _Flower.olives,
   ),
   DecorItem.lemon => const _Species(9, 0.55, flower: _Flower.lemons),
+  DecorItem.daisy => const _Species(10, 0.4, flower: _Flower.daisy),
   _ => const _Species(8, 0.5),
 };
 
@@ -266,6 +267,19 @@ void _flowers(DecorPen p, _Flower flower, double reach) {
           );
         }
         p.spot(x, y, reach * 0.06, _ivory);
+      });
+    case _Flower.daisy:
+      around(5, 0.52, (x, y) {
+        for (var i = 0; i < 8; i++) {
+          final angle = i * math.pi / 4;
+          p.spot(
+            x + reach * 0.13 * math.cos(angle),
+            y + reach * 0.13 * math.sin(angle),
+            reach * 0.075,
+            _ivory,
+          );
+        }
+        p.spot(x, y, reach * 0.085, _amber);
       });
     case _Flower.spike:
       around(9, 0.78, (x, y) {

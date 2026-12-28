@@ -10,6 +10,11 @@ import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/plant.dart';
+import 'package:lumina/domain/models/child_profile.dart';
+import 'package:lumina/domain/models/decor_access.dart';
+import 'package:lumina/domain/models/space_animal.dart';
+import 'package:lumina/domain/models/space_edition.dart';
+import 'package:lumina/domain/models/space_goal.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -18,6 +23,7 @@ import 'fakes.dart';
 import 'package:lumina/features/avatars/avatar_editor.dart';
 
 import 'hardening_support.dart';
+import 'space_life_fakes.dart';
 
 /// Um estado do ecrã que se quer ver: a rota e o que tocar para lá chegar.
 class AuditScene {
@@ -80,6 +86,90 @@ AuditHousehold _decoratedHousehold({SpaceRole role = SpaceRole.admin}) =>
         version: 'v1',
       );
 
+/// Um espaço da Edição Especial com objetivos em todos os estados, animais,
+/// crianças e artigos premium.
+AuditHousehold _livelyHousehold() {
+  final home = AuditHousehold();
+  home.goals.goals
+    ..clear()
+    ..addAll(const [
+      SpaceGoal(
+        key: 'light_week',
+        target: 10,
+        rewardKey: 'plant_daisy',
+        progress: 4,
+        started: true,
+      ),
+      SpaceGoal(
+        key: 'happy_garden',
+        target: 2,
+        rewardKey: 'watering_can',
+        progress: 1,
+        started: true,
+        paused: true,
+      ),
+      SpaceGoal(
+        key: 'tidy_garage',
+        target: 5,
+        rewardKey: 'tool_board',
+        progress: 5,
+        started: true,
+        completed: true,
+      ),
+      SpaceGoal(key: 'full_pantry', target: 15, rewardKey: 'fruit_basket'),
+    ]);
+  home.spaceAnimals.animals.addAll([
+    SpaceAnimal(
+      id: 'a1',
+      species: 'cao',
+      name: 'Dona Farrusca de Trás-os-Montes e Douro',
+      zoneId: 'z-k',
+      attention: {AnimalAction.pet: auditNow},
+    ),
+    const SpaceAnimal(id: 'a2', species: 'gato', name: 'Tareco'),
+  ]);
+  home.children.children.addAll(const [
+    ChildProfile(
+      id: 'c1',
+      name: 'Constança Figueiredo de Mascarenhas',
+      tasks: [
+        ChildTask(id: 'ct1', title: 'Pôr a mesa'),
+        ChildTask(
+          id: 'ct2',
+          title: longTaskTitle,
+          status: ChildTaskStatus.done,
+        ),
+        ChildTask(
+          id: 'ct3',
+          title: 'Arrumar os brinquedos',
+          status: ChildTaskStatus.confirmed,
+        ),
+      ],
+    ),
+    ChildProfile(id: 'c2', name: 'Zé'),
+  ]);
+  home.editions
+    ..edition = const SpaceEdition(name: 'Lumina AVA')
+    ..redeemedSpace = 's2';
+  home.decorAccess.access = const DecorAccess(
+    premium: {'sofa_2', 'floor_stone', 'wall_slate'},
+    unlocked: {'tool_board'},
+  );
+  return home;
+}
+
+AuditHousehold _outdatedServer() {
+  final home = AuditHousehold();
+  home.goals.listError = missingTable;
+  home.spaceAnimals.listError = missingTable;
+  home.children.listError = missingTable;
+  home.editions
+    ..listError = missingFunction
+    ..writeError = missingFunction;
+  home.decorAccess.listError = missingTable;
+  return home;
+}
+
 AuditHousehold _signedOut() => AuditHousehold()
   ..auth.signedIn = false
   ..auth.socialProviders = {SocialProvider.google, SocialProvider.spotify};
@@ -116,7 +206,11 @@ AuditHousehold _failing() {
     ..luma.rulesListError = error
     ..points.listError = error
     ..account.loadError = error
-    ..avatars.listError = error;
+    ..avatars.listError = error
+    ..goals.listError = error
+    ..spaceAnimals.listError = error
+    ..children.listError = error
+    ..editions.listError = error;
   return home;
 }
 
@@ -426,6 +520,25 @@ final auditScreens = <AuditScene>[
     'Editor de um animal',
     route: AppRoutes.animalAvatar('av-animal-1'),
   ),
+  for (final (name, route) in _lifeRoutes) ...[
+    AuditScene(name, route: route, home: _livelyHousehold),
+    AuditScene('$name por estrear', route: route),
+    AuditScene(
+      '$name sem servidor atualizado',
+      route: route,
+      home: _outdatedServer,
+    ),
+  ],
+  AuditScene(
+    'Editor de uma criança',
+    route: AppRoutes.spaceChildAvatar('c1'),
+    home: _livelyHousehold,
+  ),
+  AuditScene(
+    'Personalizar com artigos premium',
+    route: _editKitchen,
+    home: _livelyHousehold,
+  ),
   AuditScene(
     'Editor de um animal que já não existe',
     route: AppRoutes.animalAvatar('apagado'),
@@ -450,8 +563,19 @@ final auditErrorScreens = <AuditScene>[
     ('Pontos', AppRoutes.points),
     ('Conta', AppRoutes.account),
     ('Avatares', AppRoutes.avatars),
+    for (final life in _lifeRoutes)
+      if (life.$2 != AppRoutes.redeemCode) life,
   ])
     AuditScene('$name com erro', route: route, home: _failing),
+];
+
+final _lifeRoutes = [
+  ('Espaço e configurações', AppRoutes.spaceHome),
+  ('Objetivos', AppRoutes.spaceGoals),
+  ('Animais do espaço', AppRoutes.spaceAnimals),
+  ('Crianças', AppRoutes.spaceChildren),
+  ('Convite da edição', AppRoutes.editionInvite),
+  ('Resgatar código', AppRoutes.redeemCode),
 ];
 
 final _spaceRoutes = [
@@ -832,6 +956,56 @@ final auditOverlays = <AuditScene>[
       'avatars-animal-menu-av-animal-1',
       'avatars-animal-delete-av-animal-1',
     ]),
+  ),
+  AuditScene(
+    'Animais do espaço: juntar',
+    route: AppRoutes.spaceAnimals,
+    home: _livelyHousehold,
+    open: _taps(['animal-add', 'name-dialog-save']),
+  ),
+  AuditScene(
+    'Animais do espaço: mudar de divisão',
+    route: AppRoutes.spaceAnimals,
+    home: _livelyHousehold,
+    open: _taps(['animal-move-a1']),
+  ),
+  AuditScene(
+    'Animais do espaço: retirar',
+    route: AppRoutes.spaceAnimals,
+    home: _livelyHousehold,
+    open: _taps(['animal-menu-a1', 'animal-remove-a1']),
+  ),
+  AuditScene(
+    'Crianças: criar',
+    route: AppRoutes.spaceChildren,
+    home: _livelyHousehold,
+    open: _taps(['child-add', 'name-dialog-save']),
+  ),
+  AuditScene(
+    'Convite da edição pronto',
+    route: AppRoutes.editionInvite,
+    home: _livelyHousehold,
+    open: (tester) async {
+      await tester.enterText(
+        find.byKey(const Key('edition-name')),
+        'Maria José',
+      );
+      await tester.enterText(
+        find.byKey(const Key('edition-email')),
+        'maria@exemplo.pt',
+      );
+      await tapKey(tester, 'edition-submit');
+      await tapKey(tester, 'edition-copy');
+    },
+  ),
+  AuditScene(
+    'Código resgatado',
+    route: AppRoutes.redeemCode,
+    home: _livelyHousehold,
+    open: (tester) async {
+      await tester.enterText(find.byKey(const Key('redeem-code')), 'avamaria1');
+      await tapKey(tester, 'redeem-submit');
+    },
   ),
   AuditScene(
     'Editor do avatar: sair sem guardar',

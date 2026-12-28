@@ -6,10 +6,12 @@ import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/theme/lumina_palette.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
+import '../../../domain/models/decor_access.dart';
 import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/zone_decoration.dart';
 import '../../../shared/widgets/lumina_dialogs.dart';
+import '../../../shared/widgets/premium_badge.dart';
 import '../zone_floor.dart';
 import 'decor_objects.dart';
 import 'decor_surfaces.dart';
@@ -73,6 +75,33 @@ class _ChoiceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Que artigos são premium e, se for o caso, que edição os oferece. O símbolo
+/// mostra-se sempre, mesmo quando são gratuitos (ADR-066).
+class DecorPremium {
+  const DecorPremium({this.keys = const {}, this.editionName});
+
+  final Set<String> keys;
+  final String? editionName;
+
+  /// O que o leitor de ecrã junta ao nome do artigo.
+  String? labelOf(AppLocalizations t, String? key) => keys.contains(key)
+      ? PremiumBadge.labelFor(t, editionName: editionName)
+      : null;
+
+  Widget? badgeOf(String? key) => keys.contains(key)
+      ? PremiumBadge.compact(editionName: editionName)
+      : null;
+
+  /// Porque é que há símbolos no catálogo. Só aparece se houver algum.
+  Widget? hint(BuildContext context, AppLocalizations t) => keys.isEmpty
+      ? null
+      : Text(
+          editionName == null ? t.editionElsewhere : t.editionIncluded,
+          key: const Key('decor-premium-hint'),
+          style: Theme.of(context).textTheme.bodySmall,
+        );
 }
 
 class _ChosenMark extends StatelessWidget {
@@ -155,7 +184,12 @@ class DecorCatalog extends StatefulWidget {
     required this.suggested,
     required this.wrapCategories,
     required this.showCategories,
+    this.access = DecorAccess.none,
+    this.premium = const DecorPremium(),
   });
+
+  final DecorAccess access;
+  final DecorPremium premium;
 
   final DecorationDraft draft;
   final DecorSearch search;
@@ -187,7 +221,8 @@ class _DecorCatalogState extends State<DecorCatalog> {
     final wanted = searchable(_search.text);
     final found = [
       for (final item in DecorItem.values)
-        if ((_category == null || item.category == _category) &&
+        if (widget.access.offers(item) &&
+            (_category == null || item.category == _category) &&
             searchable(t.decorItemName(item.key)).contains(wanted))
           item,
     ];
@@ -214,6 +249,7 @@ class _DecorCatalogState extends State<DecorCatalog> {
           ),
         ),
         if (widget.showCategories) _categories(t),
+        ?widget.premium.hint(context, t),
         if (found.isEmpty) _nothing(t) else _cards(t, found),
       ],
     );
@@ -319,6 +355,8 @@ class _DecorCatalogState extends State<DecorCatalog> {
       clipBehavior: Clip.none,
       children: [
         DecorItemThumbnail(item),
+        if (widget.premium.badgeOf(item.key) case final badge?)
+          Positioned(left: -4, top: -4, child: badge),
         if (selected)
           const Positioned(right: -4, top: -4, child: _ChosenMark()),
       ],
@@ -329,6 +367,7 @@ class _DecorCatalogState extends State<DecorCatalog> {
       label: [
         t.decorItemSize(name, item.width, item.height),
         if (!fits) t.decorTooBigCard,
+        ?widget.premium.labelOf(t, item.key),
       ].join(', '),
       onTap: () => widget.draft.choose(selected ? null : item),
       minHeight: single ? 80 : 112,
@@ -363,7 +402,12 @@ class _Swatch extends StatelessWidget {
     required this.onTap,
     required this.sample,
     this.round = false,
+    this.premiumLabel,
+    this.premiumBadge,
   });
+
+  final String? premiumLabel;
+  final Widget? premiumBadge;
 
   final String name;
   final bool selected;
@@ -377,7 +421,7 @@ class _Swatch extends StatelessWidget {
     final radius = BorderRadius.circular(round ? 24 : 10);
     return _ChoiceCard(
       selected: selected,
-      label: name,
+      label: [name, ?premiumLabel].join(', '),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -401,6 +445,8 @@ class _Swatch extends StatelessWidget {
                   ),
                   child: ClipRRect(borderRadius: radius, child: sample),
                 ),
+                if (premiumBadge != null)
+                  Positioned(left: -5, top: -5, child: premiumBadge!),
                 if (selected)
                   const Positioned(right: -5, top: -5, child: _ChosenMark()),
               ],
@@ -444,7 +490,14 @@ class _Swatches extends StatelessWidget {
 
 /// Os 9 chãos: o de sempre e os 8 à escolha.
 class DecorFloorChoices extends StatelessWidget {
-  const DecorFloorChoices({super.key, required this.draft, required this.kind});
+  const DecorFloorChoices({
+    super.key,
+    required this.draft,
+    required this.kind,
+    this.premium = const DecorPremium(),
+  });
+
+  final DecorPremium premium;
 
   final DecorationDraft draft;
   final ZoneKind kind;
@@ -463,6 +516,8 @@ class DecorFloorChoices extends StatelessWidget {
           _Swatch(
             key: Key(floor?.key ?? 'floor_default'),
             name: nameOf(floor),
+            premiumLabel: premium.labelOf(t, floor?.key),
+            premiumBadge: premium.badgeOf(floor?.key),
             selected: draft.current.floor == floor,
             onTap: () => draft.setFloor(floor),
             sample: floor == null
@@ -484,7 +539,13 @@ class DecorFloorChoices extends StatelessWidget {
 
 /// As 7 cores de parede: a de sempre e as 6 à escolha.
 class DecorWallChoices extends StatelessWidget {
-  const DecorWallChoices({super.key, required this.draft});
+  const DecorWallChoices({
+    super.key,
+    required this.draft,
+    this.premium = const DecorPremium(),
+  });
+
+  final DecorPremium premium;
 
   final DecorationDraft draft;
 
@@ -502,6 +563,8 @@ class DecorWallChoices extends StatelessWidget {
           _Swatch(
             key: Key(wall?.key ?? 'wall_default'),
             name: nameOf(wall),
+            premiumLabel: premium.labelOf(t, wall?.key),
+            premiumBadge: premium.badgeOf(wall?.key),
             selected: draft.current.wall == wall,
             onTap: () => draft.setWall(wall),
             round: true,
@@ -861,7 +924,14 @@ class _ColorDot extends StatelessWidget {
 
 /// Objetos da divisão em lista: a maneira de os escolher sem tocar na planta.
 class DecorObjectList extends StatelessWidget {
-  const DecorObjectList({super.key, required this.draft, this.onPick});
+  const DecorObjectList({
+    super.key,
+    required this.draft,
+    this.onPick,
+    this.premium = const DecorPremium(),
+  });
+
+  final DecorPremium premium;
 
   final DecorationDraft draft;
 
@@ -901,7 +971,7 @@ class DecorObjectList extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      label: '$name, $details',
+      label: [name, ?premium.labelOf(t, object.catalogKey), details].join(', '),
       excludeSemantics: true,
       onTap: () => _pick(object),
       child: ListTile(
@@ -916,7 +986,16 @@ class DecorObjectList extends StatelessWidget {
         ),
         tileColor: selected ? chosen.fill : null,
         leading: DecorItemThumbnail.of(object, size: 40),
-        title: Text(name),
+        title: switch (premium.badgeOf(object.catalogKey)) {
+          null => Text(name),
+          final badge => Row(
+            spacing: LuminaSpacing.sm,
+            children: [
+              Flexible(child: Text(name)),
+              badge,
+            ],
+          ),
+        },
         subtitle: Text(details),
         trailing: misfit
             ? Icon(

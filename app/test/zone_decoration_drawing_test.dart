@@ -107,7 +107,7 @@ bool _paints<T extends CustomPainter>(String id) => _inZone(
 void main() {
   setUpAll(loadLuminaFonts);
 
-  test('os 52 objetos desenham-se dentro da caixa deles', () async {
+  test('todos os objetos se desenham dentro da caixa deles', () async {
     const cell = 40.0;
     const margin = 6;
     for (final item in DecorItem.values) {

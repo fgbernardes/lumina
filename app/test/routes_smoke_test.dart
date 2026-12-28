@@ -80,6 +80,14 @@ void main() {
         AppRoutes.avatars,
         AppRoutes.myAvatar,
         AppRoutes.animalAvatar('a1'),
+        AppRoutes.spaceHome,
+        AppRoutes.spaceGoals,
+        AppRoutes.spaceAnimals,
+        AppRoutes.spaceAnimalAvatar('a1'),
+        AppRoutes.spaceChildren,
+        AppRoutes.spaceChildAvatar('c1'),
+        AppRoutes.editionInvite,
+        AppRoutes.redeemCode,
       ];
 
       final router = buildRouter(
