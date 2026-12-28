@@ -9,6 +9,20 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/v2-onda2b-backend` (2.0, onda 2B: Luma 2.0 e Edições Especiais)
+
+- **Só base de dados.** Branch a partir do `main` (`1d50840`) a 28/12/2026, já com a onda 2A. A pasta `app/` não muda. Quatro migrações novas, testadas só na base local e **por aplicar** no Lumina prod. Entram depois da `0049`.
+- **`0050` (L1, manutenção preventiva):** itens com divisão, intervalo editável, última vez e próximo prazo, e 12 modelos (casa, garagem e armazém). Ao abrir a app, `refresh_maintenance` faz uma proposta para o que está a chegar (7 dias antes, editável). A tarefa só nasce com `accept_maintenance`, de um admin. Confirmá-la calcula o prazo seguinte, e `skip_maintenance` salta uma vez.
+- **`0051` (L2, distribuição justa):** `luma_propose_fair` soma os pontos dos últimos 30 dias (20% conceber, 20% planear, 60% executar), ajusta à disponibilidade (metade pesa o dobro, pouco pesa o quádruplo), tira quem está ausente e desempata pela rotação. Com menos de 10 tarefas concluídas, usa só a rotação. A `luma_propose` da app 1.0 não muda. `luma_workload` mostra a carga ao próprio e aos admins.
+- **`0052` (L3, compras sugeridas):** `suggest_shopping` calcula na hora, sem gravar nada. O artigo tem de ter sido comprado em 3 dias diferentes no último ano. «Não sugerir mais» fica em `shopping_mutes`, para o espaço todo.
+- **`0053` (D1, desbloqueios e Edições Especiais):** uma peça premium nova é recusada se não estiver desbloqueada para o espaço (casa) ou para a pessoa (avatar). Um convidado de uma edição usa tudo em qualquer espaço, e a família não herda. Convites com código único, ligado ao email confirmado e de uso único.
+- **Email dos convites:** não há no repositório uma integração que envie emails próprios (a app só usa os da autenticação do Supabase). O convite fica gravado com `emailed_at` vazio, e o admin vê o código para o entregar.
+- **Para a edição funcionar:** falta ligar os espaços da AVA em `edition_spaces`, no servidor, com o OK do Filipe.
+- **Por decidir pelo Filipe:** aceitar um convite da edição dá o acesso premium, mas não faz da pessoa membro do espaço que convidou.
+- **Ficou de fora:** a preferência «prefiro não», que só desempatava, e a sugestão da peça de um item de manutenção.
+- **Limites:** num espaço com uma só pessoa ninguém confirma as próprias tarefas, por isso o prazo da manutenção atualiza-se ao editar a última vez. Mudar uma peça premium de divisão conta como peça nova.
+- **Validação local (28/12/2026):** 61 ficheiros pgTAP (2050 asserções) sem falhas, com a CLI 3.8.0. Os testes novos falham sem as migrações e apanharam as 34 regras estragadas de propósito. Com ligações em paralelo, 12 aparelhos a abrir a app fizeram uma só proposta, 6 a aceitar criaram uma só tarefa e 20 convites deram 20 números seguidos. Os testes Flutter correm no CI.
+
 ## Branch `feat/v2-onda2a-backend` (2.0, onda 2A: objetivos, animais e crianças)
 
 - **Só base de dados.** Branch a partir do `main` (`48a607f`) a 28/12/2026. A pasta `app/` não muda, por causa do PR #69. Três migrações novas, testadas só na base local e **por aplicar** no Lumina prod. Entram depois da `0046` e a app 1.0 funciona antes e depois delas.

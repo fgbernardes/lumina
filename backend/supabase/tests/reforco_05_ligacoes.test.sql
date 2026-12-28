@@ -84,6 +84,15 @@ insert into child_profiles (id, space_id, name, created_by) values
   ('00000000-0000-0000-0000-000000005581', '00000000-0000-0000-0000-000000005501', 'Rita', '00000000-0000-0000-0000-0000000055b1');
 insert into child_tasks (child_id, title, status, done_at, confirmed_at, confirmed_by) values
   ('00000000-0000-0000-0000-000000005581', 'Arrumar os brinquedos', 'confirmed', now(), now(), '00000000-0000-0000-0000-0000000055b1');
+insert into maintenance_items (id, space_id, title, every_count, created_by) values
+  ('00000000-0000-0000-0000-000000005591', '00000000-0000-0000-0000-000000005501', 'Caldeira', 12, '00000000-0000-0000-0000-0000000055b1');
+insert into maintenance_proposals (item_id, due_on, status, reviewed_by, reviewed_at) values
+  ('00000000-0000-0000-0000-000000005591', '2026-12-01', 'rejected', '00000000-0000-0000-0000-0000000055b1', now());
+insert into avatar_premium_items (key) values ('avatar-coroa-55');
+insert into person_unlocks (user_id, item_key) values ('00000000-0000-0000-0000-0000000055b1', 'avatar-coroa-55');
+insert into edition_guests (edition_key, user_id) values ('lumina_ava', '00000000-0000-0000-0000-0000000055b1');
+insert into edition_invites (edition_key, space_id, guest_name, email, code, invited_by, accepted_by, accepted_at) values
+  ('lumina_ava', '00000000-0000-0000-0000-000000005501', 'Bruno', 'bruno55@test.pt', 'AVAbruno55', '00000000-0000-0000-0000-0000000055b1', '00000000-0000-0000-0000-0000000055b1', now());
 insert into points_events (space_id, user_id, reason, points, note, created_by) values
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055b1', 'manual_adjust', 5, 'do Bruno', '00000000-0000-0000-0000-0000000055a1'),
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', 'manual_adjust', 9, 'da Ana',   '00000000-0000-0000-0000-0000000055b1');
