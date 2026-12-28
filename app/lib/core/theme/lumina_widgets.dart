@@ -332,42 +332,103 @@ double luminaTextWidth(
   return width;
 }
 
+/// Tamanho de letra a que cada um dos [pieces] cabe em [maxWidth]. Parte do que
+/// a pessoa escolheu no telemóvel e nunca desce abaixo do tamanho normal.
+TextScaler luminaFitScaler(
+  BuildContext context,
+  Iterable<String> pieces,
+  TextStyle style,
+  double maxWidth,
+) {
+  final size = style.fontSize ?? 14;
+  var scaler = MediaQuery.textScalerOf(context);
+  var scale = scaler.scale(size) / size;
+  while (scale > 1) {
+    final widest = pieces
+        .map((piece) => luminaTextWidth(context, piece, style, scaler))
+        .reduce(math.max);
+    if (widest <= maxWidth) break;
+    // O espaço entre letras não encolhe com elas: daí a folga e a repetição.
+    scale = math.max(1, scale * maxWidth / widest - 0.01);
+    scaler = scaler.clamp(maxScaleFactor: scale);
+  }
+  return scaler;
+}
+
 /// Texto que, com a letra do sistema aumentada, encolhe o que for preciso para
 /// não se partir uma palavra nem um valor em euros. Com [oneLine] encolhe até
-/// caber numa linha. Nunca fica mais pequeno do que o tamanho normal.
+/// caber numa linha. Nunca fica mais pequeno do que o tamanho normal: se nem
+/// assim couber, usa até [maxLines] linhas (uma, se não se disser).
 class LuminaFitText extends StatelessWidget {
-  const LuminaFitText(this.text, {super.key, this.style, this.oneLine = false});
+  const LuminaFitText(
+    this.text, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.oneLine = false,
+    this.maxLines,
+  });
 
   final String text;
   final TextStyle? style;
+  final TextAlign? textAlign;
   final bool oneLine;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final full = DefaultTextStyle.of(context).style.merge(style);
-      final size = full.fontSize ?? 14;
-      final pieces = oneLine ? [text] : text.split(' ');
-      var scaler = MediaQuery.textScalerOf(context);
-      var scale = scaler.scale(size) / size;
-      while (scale > 1) {
-        final widest = pieces
-            .map((piece) => luminaTextWidth(context, piece, full, scaler))
-            .reduce(math.max);
-        if (widest <= box.maxWidth) break;
-        // O espaço entre letras não encolhe com elas: daí a folga e a repetição.
-        scale = math.max(1, scale * box.maxWidth / widest - 0.01);
-        scaler = scaler.clamp(maxScaleFactor: scale);
-      }
-      return Text(
-        text,
-        style: style,
-        maxLines: oneLine ? 1 : null,
-        overflow: oneLine ? TextOverflow.ellipsis : null,
-        textScaler: scaler,
-      );
-    },
+    builder: (context, box) => Text(
+      text,
+      style: style,
+      textAlign: textAlign,
+      maxLines: maxLines ?? (oneLine ? 1 : null),
+      overflow: oneLine || maxLines != null ? TextOverflow.ellipsis : null,
+      textScaler: luminaFitScaler(
+        context,
+        oneLine ? [text] : text.split(' '),
+        DefaultTextStyle.of(context).style.merge(style),
+        box.maxWidth,
+      ),
+    ),
   );
+}
+
+/// Imagem, texto e menu lado a lado. Com letra muito grande num ecrã estreito,
+/// o texto passa para baixo com a largura toda, em vez de ficar espremido.
+class LuminaLeadRow extends StatelessWidget {
+  const LuminaLeadRow({
+    super.key,
+    this.leading,
+    required this.child,
+    this.trailing,
+  });
+
+  final Widget? leading;
+  final Widget child;
+  final Widget? trailing;
+
+  static bool stacks(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.5 &&
+      MediaQuery.sizeOf(context).width < LuminaTokens.compactBreakpoint;
+
+  @override
+  Widget build(BuildContext context) => stacks(context)
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: LuminaSpacing.sm,
+          children: [
+            Row(children: [?leading, const Spacer(), ?trailing]),
+            child,
+          ],
+        )
+      : Row(
+          spacing: 12,
+          children: [
+            ?leading,
+            Expanded(child: child),
+            ?trailing,
+          ],
+        );
 }
 
 /// Texto de uma etiqueta, sempre por inteiro. Com espaços, passa à linha de
@@ -896,7 +957,7 @@ class LuminaEmptyState extends StatelessWidget {
                         ),
                 ),
                 const SizedBox(height: 16),
-                Text(
+                LuminaFitText(
                   title,
                   style: theme.textTheme.titleMedium,
                   textAlign: TextAlign.center,
@@ -918,7 +979,7 @@ class LuminaEmptyState extends StatelessWidget {
                           key: actionKey,
                           onPressed: onAction,
                           icon: Icon(actionIcon),
-                          label: Text(actionLabel!),
+                          label: LuminaFitText(actionLabel!),
                         )
                       : FilledButton(
                           key: actionKey,
@@ -979,7 +1040,7 @@ class LuminaLumaBanner extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                LuminaFitText(
                   message,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface,

@@ -84,7 +84,7 @@ class _NameDialogState extends State<NameDialog> {
     busy: _busy,
     error: _error,
     errorKey: const Key('name-dialog-error'),
-    submitLabel: AppLocalizations.of(context).accountSave,
+    submitLabel: AppLocalizations.of(context).lumaRuleSave,
     submitKey: const Key('name-dialog-save'),
     cancelKey: const Key('name-dialog-cancel'),
     onSubmit: _save,

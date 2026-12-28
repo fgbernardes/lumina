@@ -131,25 +131,21 @@ class _GoalCardState extends ConsumerState<_GoalCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: LuminaSpacing.sm,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              // Uma recompensa que esta versão não conhece fica só com o nome.
-              if (reward != null)
-                ExcludeSemantics(child: DecorItemThumbnail(reward, size: 56)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      goal.completed ? t.livingGoalDone(name) : name,
-                      style: text.titleMedium,
-                    ),
-                    Text(t.livingGoalBody(goalTextKey(goal.key))),
-                  ],
+          LuminaLeadRow(
+            // Uma recompensa que esta versão não conhece fica só com o nome.
+            leading: reward == null
+                ? null
+                : ExcludeSemantics(child: DecorItemThumbnail(reward, size: 56)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LuminaFitText(
+                  goal.completed ? t.livingGoalDone(name) : name,
+                  style: text.titleMedium,
                 ),
-              ),
-            ],
+                LuminaFitText(t.livingGoalBody(goalTextKey(goal.key))),
+              ],
+            ),
           ),
           Text(
             goal.completed

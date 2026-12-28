@@ -32,7 +32,7 @@ class SpacePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const LuminaBackButton(),
-        title: LuminaFitText(title, oneLine: true),
+        title: LuminaFitText(title, oneLine: true, maxLines: 2),
         actions: [
           if (spaceId != null && onRefresh != null)
             LuminaRefreshButton(

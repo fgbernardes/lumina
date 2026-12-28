@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space_member.dart';
+import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/floorplan_screen.dart';
 
 import 'fakes.dart';
@@ -20,6 +21,7 @@ Future<void> _pump(
   FakeFloorplan? floorplan,
   FakeSpaceMembers? members,
   FakeTasks? tasks,
+  FakeZoneDecorations? decorations,
   bool signedIn = true,
   SpaceRole myRole = SpaceRole.admin,
   String? space = 's1',
@@ -47,6 +49,7 @@ Future<void> _pump(
       localized(child: const FloorplanScreen()),
       auth: FakeAuth(signedIn: signedIn),
       members: list,
+      decorations: decorations,
       floorplan: floorplan ?? FakeFloorplan(),
       tasks: tasks,
     ),
@@ -518,6 +521,38 @@ void main() {
       expect(fp.calls, isNot(contains('delete:z-k')));
       expect(fp.zones.any((z) => z.id == 'z-k'), isTrue);
     });
+
+    testWidgets(
+      'Com decoração, diz que também se perde, e tocar fora cancela',
+      (tester) async {
+        final fp = FakeFloorplan(
+          plan: emptyPlan,
+          zones: [livingZone, kitchenZone],
+        );
+        await _pump(
+          tester,
+          floorplan: fp,
+          decorations: FakeZoneDecorations({
+            'z-k': ZoneDecoration(floorKey: 'floor_tile_mint'),
+          }),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('floorplan-item-z-k')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('floorplan-zone-delete')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('também são apagados'), findsOneWidget);
+        expect(find.textContaining('não pode ser anulada'), findsOneWidget);
+
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('floorplan-zone-delete-confirm')),
+          findsNothing,
+        );
+        expect(fp.calls, isNot(contains('delete:z-k')));
+      },
+    );
 
     testWidgets('W12: onRefresh com erro não deixa exceção por tratar', (
       tester,

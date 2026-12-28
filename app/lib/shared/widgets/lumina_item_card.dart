@@ -46,7 +46,10 @@ class LuminaItemCard extends StatelessWidget {
           children: [
             leading,
             Expanded(
-              child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+              child: LuminaFitText(
+                title,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
             ?trailing,
             ?menu,

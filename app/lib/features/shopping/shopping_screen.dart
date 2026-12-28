@@ -410,7 +410,9 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         ? t.shoppingFromTask(item.sourceTaskTitle!)
         : (item.sourceTaskId != null ? t.shoppingFromTaskUnknown : null);
     final subParts = [?qtyLabel, ?fromTask];
-    final subtitle = subParts.isEmpty ? null : Text(subParts.join(' · '));
+    final subtitle = subParts.isEmpty
+        ? null
+        : LuminaFitText(subParts.join(' · '));
     final busy = _busy.contains(item.id);
 
     Future<void> createExpenseFromItem() async {
@@ -499,7 +501,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
         child: ListTile(
           key: Key('shopping-tile-${item.id}'),
           contentPadding: luminaTilePadding(hasMenu: menu != null),
-          title: Text(item.name),
+          title: LuminaFitText(item.name),
           subtitle: buildSubtitleWithBadge(
             LuminaStatusBadge(
               label: t.shoppingBadgeCancelled,
@@ -524,7 +526,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
           value: isBought,
           onChanged: isBought || busy ? null : (_) => _buy(item),
         ),
-        title: Text(
+        title: LuminaFitText(
           item.name,
           style: isBought
               ? TextStyle(

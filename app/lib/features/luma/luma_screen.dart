@@ -575,21 +575,17 @@ class _ProposalCard extends StatelessWidget {
             )
           else
             for (final item in proposal.items)
-              ListTile(
+              _ProposalLine(
                 key: Key('luma-item-${item.id}'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                dense: true,
                 leading: LuminaMemberAvatar(
                   name: nameOf(item.assigneeId),
                   userId: item.assigneeId,
                   size: 32,
                 ),
-                title: Text(
-                  proposalItemLine(
-                    t,
-                    item: item,
-                    assigneeName: nameOf(item.assigneeId),
-                  ),
+                text: proposalItemLine(
+                  t,
+                  item: item,
+                  assigneeName: nameOf(item.assigneeId),
                 ),
                 trailing: !proposal.isPending
                     ? null
@@ -623,6 +619,38 @@ class _ProposalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Uma tarefa da proposta: quem a faz, o texto e o botão para trocar.
+class _ProposalLine extends StatelessWidget {
+  const _ProposalLine({
+    super.key,
+    required this.leading,
+    required this.text,
+    this.trailing,
+  });
+
+  final Widget leading;
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => LuminaLeadRow.stacks(context)
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: LuminaLeadRow(
+            leading: leading,
+            trailing: trailing,
+            child: LuminaFitText(text),
+          ),
+        )
+      : ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          dense: true,
+          leading: leading,
+          title: Text(text),
+          trailing: trailing,
+        );
 }
 
 /// Escolhe outra pessoa para uma tarefa proposta. Devolve o id dela.
@@ -702,10 +730,9 @@ class _ProposalPeopleGrid extends StatelessWidget {
                           size: 40,
                         ),
                         const SizedBox(height: 4),
-                        Text(
+                        LuminaFitText(
                           nameOf(userId),
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurface,

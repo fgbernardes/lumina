@@ -210,55 +210,51 @@ class _AnimalCardState extends ConsumerState<_AnimalCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              AvatarFrame(recipe: _animal.look, size: 72),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LuminaFitText(_animal.name, style: text.titleMedium),
-                    Text(
-                      zone == null ? t.animalNoZone : zoneLabel(t, zone),
-                      style: text.bodySmall,
-                    ),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(mood, key: Key('animal-mood-$id')),
-                    ),
-                  ],
+          LuminaLeadRow(
+            leading: AvatarFrame(recipe: _animal.look, size: 72),
+            trailing: !widget.isAdmin
+                ? null
+                : LuminaItemMenu(
+                    key: Key('animal-menu-$id'),
+                    itemName: _animal.name,
+                    enabled: !_busy,
+                    actions: [
+                      LuminaMenuAction(
+                        key: Key('animal-edit-$id'),
+                        label: t.avatarsEditAnimal,
+                        icon: Icons.brush_outlined,
+                        onSelected: () =>
+                            context.push(AppRoutes.spaceAnimalAvatar(id)),
+                      ),
+                      LuminaMenuAction(
+                        key: Key('animal-rename-$id'),
+                        label: t.avatarsRenameAnimal,
+                        icon: Icons.edit_outlined,
+                        onSelected: _rename,
+                      ),
+                      LuminaMenuAction(
+                        key: Key('animal-remove-$id'),
+                        label: t.animalRemove,
+                        icon: Icons.delete_outline,
+                        destructive: true,
+                        onSelected: _remove,
+                      ),
+                    ],
+                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LuminaFitText(_animal.name, style: text.titleMedium),
+                LuminaFitText(
+                  zone == null ? t.animalNoZone : zoneLabel(t, zone),
+                  style: text.bodySmall,
                 ),
-              ),
-              if (widget.isAdmin)
-                LuminaItemMenu(
-                  key: Key('animal-menu-$id'),
-                  itemName: _animal.name,
-                  enabled: !_busy,
-                  actions: [
-                    LuminaMenuAction(
-                      key: Key('animal-edit-$id'),
-                      label: t.avatarsEditAnimal,
-                      icon: Icons.brush_outlined,
-                      onSelected: () =>
-                          context.push(AppRoutes.spaceAnimalAvatar(id)),
-                    ),
-                    LuminaMenuAction(
-                      key: Key('animal-rename-$id'),
-                      label: t.avatarsRenameAnimal,
-                      icon: Icons.edit_outlined,
-                      onSelected: _rename,
-                    ),
-                    LuminaMenuAction(
-                      key: Key('animal-remove-$id'),
-                      label: t.animalRemove,
-                      icon: Icons.delete_outline,
-                      destructive: true,
-                      onSelected: _remove,
-                    ),
-                  ],
+                Semantics(
+                  liveRegion: true,
+                  child: LuminaFitText(mood, key: Key('animal-mood-$id')),
                 ),
-            ],
+              ],
+            ),
           ),
           Wrap(
             spacing: LuminaSpacing.sm,
@@ -335,7 +331,7 @@ class _MoveDialogState extends State<_MoveDialog> {
     return LuminaFormDialog(
       title: t.animalMove,
       icon: Icons.meeting_room_outlined,
-      submitLabel: t.accountSave,
+      submitLabel: t.lumaRuleSave,
       submitKey: const Key('animal-move-save'),
       onSubmit: () => closeDialog(context, (zoneId: _zoneId)),
       children: [

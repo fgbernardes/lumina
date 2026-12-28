@@ -87,16 +87,36 @@ class _Door extends StatelessWidget {
   final String route;
 
   @override
-  Widget build(BuildContext context) => LuminaCard(
-    padding: EdgeInsets.zero,
-    child: ListTile(
-      leading: LuminaIconTile(icon),
-      title: Text(title, style: Theme.of(context).textTheme.titleSmall),
-      subtitle: Text(body),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => GoRouter.of(context).push(route),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    void open() => GoRouter.of(context).push(route);
+    if (LuminaLeadRow.stacks(context)) {
+      return LuminaCard(
+        onTap: open,
+        child: LuminaLeadRow(
+          leading: LuminaIconTile(icon),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LuminaFitText(title, style: text.titleSmall),
+              LuminaFitText(body, style: text.bodyMedium),
+            ],
+          ),
+        ),
+      );
+    }
+    return LuminaCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: LuminaIconTile(icon),
+        title: Text(title, style: text.titleSmall),
+        subtitle: Text(body),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: open,
+      ),
+    );
+  }
 }
 
 /// O que a Edição Especial oferece, e onde deixa de o fazer.

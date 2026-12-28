@@ -1156,6 +1156,7 @@ class _CreateSettlementDialogState
     String? myId,
     int? balance,
     bool isAdmin,
+    List<UserAmount> balances,
   ) {
     if (_inited || people.length < 2) return;
     _inited = true;
@@ -1170,6 +1171,16 @@ class _CreateSettlementDialogState
     final other = people
         .firstWhere((p) => p.userId != me, orElse: () => people.last)
         .userId;
+    // K1: só sugere a outra pessoa se a conta dela for o reverso da minha. Se
+    // não for, falta alguém na lista (um ex-membro com contas por acertar, por
+    // exemplo) e o dinheiro pode ser com essa pessoa.
+    final otherBalance = balances
+        .where((b) => b.userId == other)
+        .fold<int>(0, (sum, b) => sum + b.value);
+    if ((balance ?? 0) + otherBalance != 0) {
+      _to = isAdmin ? null : me;
+      return;
+    }
     if (!isAdmin) {
       _from = other;
       _to = me;
@@ -1199,7 +1210,11 @@ class _CreateSettlementDialogState
     return '$euros,${rem.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _submit(List<_SettlePerson> people, String? myId) async {
+  Future<void> _submit(
+    List<_SettlePerson> people,
+    String? myId, {
+    required String? to,
+  }) async {
     if (_busy) return;
     final t = AppLocalizations.of(context);
     setState(() => _error = null);
@@ -1210,7 +1225,7 @@ class _CreateSettlementDialogState
       return;
     }
     if (!validateForm(_form)) return;
-    if (_from == null || _to == null || !isSettlementPairValid(_from!, _to!)) {
+    if (_from == null || to == null || !isSettlementPairValid(_from!, to)) {
       setState(() => _error = t.expensesSettleSamePerson);
       return;
     }
@@ -1226,7 +1241,7 @@ class _CreateSettlementDialogState
           .createSettlement(
             spaceId: widget.spaceId,
             fromUser: _from!,
-            toUser: _to!,
+            toUser: to,
             amountCents: amount,
           );
       if (mounted) closeDialog(context, true);
@@ -1323,7 +1338,13 @@ class _CreateSettlementDialogState
         _from == null &&
         _to == null &&
         _amount.text.isEmpty) {
-      _ensureDefaults(people, myId, balance, isAdmin);
+      _ensureDefaults(
+        people,
+        myId,
+        balance,
+        isAdmin,
+        dashboard?.balances ?? const <UserAmount>[],
+      );
     }
     final fromPeople = isAdmin
         ? people
@@ -1332,6 +1353,8 @@ class _CreateSettlementDialogState
         ? people
         : people.where((p) => p.userId == myId).toList();
     final toIsMe = !isAdmin && !balancesHidden;
+    // O que se vê no campo é o que se envia, mesmo sem nada pré-preenchido.
+    final to = toIsMe ? myId : _to;
 
     return LuminaFormDialog(
       title: t.expensesSettleTitle,
@@ -1342,7 +1365,7 @@ class _CreateSettlementDialogState
       errorKey: const Key('expenses-settle-error'),
       submitKey: const Key('expenses-settle-submit'),
       submitLabel: t.expensesSettle,
-      onSubmit: ready ? () => _submit(people, myId) : null,
+      onSubmit: ready ? () => _submit(people, myId, to: to) : null,
       children: [
         if (membersAsync.hasError)
           LuminaInlineError(
@@ -1354,6 +1377,16 @@ class _CreateSettlementDialogState
         else if (!ready)
           const LuminaLoading()
         else ...[
+          // K1: sem saldos e sem a lista de quem saiu, pode faltar a pessoa
+          // certa nos campos de baixo.
+          if (balancesHidden && rpcPeopleAsync.hasError)
+            LuminaInlineError(
+              key: const Key('expenses-settle-people-error'),
+              message: t.expensesSettlePeopleError,
+              error: rpcPeopleAsync.error,
+              onRetry: () =>
+                  ref.invalidate(settlementPeopleForSpaceProvider(spaceId)),
+            ),
           luminaDropdown<String>(
             context,
             key: const Key('expenses-settle-from'),
@@ -1366,7 +1399,7 @@ class _CreateSettlementDialogState
             context,
             key: const Key('expenses-settle-to'),
             label: t.expensesSettleTo,
-            value: toIsMe ? myId : _to,
+            value: to,
             options: _options(t, toPeople, myId),
             onChanged: toIsMe || _busy ? null : (v) => setState(() => _to = v),
           ),

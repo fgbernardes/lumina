@@ -201,44 +201,39 @@ class _ChildCardState extends ConsumerState<_ChildCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: LuminaSpacing.sm,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              AvatarFrame(recipe: _child.look, size: 72),
-              Expanded(
-                child: LuminaFitText(
-                  _child.name,
-                  style: Theme.of(context).textTheme.titleMedium,
+          LuminaLeadRow(
+            leading: AvatarFrame(recipe: _child.look, size: 72),
+            trailing: LuminaItemMenu(
+              key: Key('child-menu-$id'),
+              itemName: _child.name,
+              enabled: !_busy,
+              actions: [
+                LuminaMenuAction(
+                  key: Key('child-edit-$id'),
+                  label: t.avatarsEditAnimal,
+                  icon: Icons.brush_outlined,
+                  onSelected: () =>
+                      context.push(AppRoutes.spaceChildAvatar(id)),
                 ),
-              ),
-              LuminaItemMenu(
-                key: Key('child-menu-$id'),
-                itemName: _child.name,
-                enabled: !_busy,
-                actions: [
-                  LuminaMenuAction(
-                    key: Key('child-edit-$id'),
-                    label: t.avatarsEditAnimal,
-                    icon: Icons.brush_outlined,
-                    onSelected: () =>
-                        context.push(AppRoutes.spaceChildAvatar(id)),
-                  ),
-                  LuminaMenuAction(
-                    key: Key('child-rename-$id'),
-                    label: t.avatarsRenameAnimal,
-                    icon: Icons.edit_outlined,
-                    onSelected: _rename,
-                  ),
-                  LuminaMenuAction(
-                    key: Key('child-delete-$id'),
-                    label: t.childDelete,
-                    icon: Icons.delete_outline,
-                    destructive: true,
-                    onSelected: _delete,
-                  ),
-                ],
-              ),
-            ],
+                LuminaMenuAction(
+                  key: Key('child-rename-$id'),
+                  label: t.avatarsRenameAnimal,
+                  icon: Icons.edit_outlined,
+                  onSelected: _rename,
+                ),
+                LuminaMenuAction(
+                  key: Key('child-delete-$id'),
+                  label: t.childDelete,
+                  icon: Icons.delete_outline,
+                  destructive: true,
+                  onSelected: _delete,
+                ),
+              ],
+            ),
+            child: LuminaFitText(
+              _child.name,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
           if (_child.tasks.isEmpty) Text(t.childTasksEmpty),
           for (final task in _child.tasks) _task(t, task),
