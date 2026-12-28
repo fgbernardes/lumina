@@ -62,7 +62,7 @@
 - Branch a partir de `claude/sharp-noether-x1sk5t` (PR #62) a 28/12/2026. Tem de entrar depois dele. Sem migrações novas.
 - **Onde se escolhe:** na Conta, cartão «Aparência», com o tema de cor e o modo. A escolha fica guardada só no aparelho (`lumina_color_theme`), à parte do modo.
 - **Como juntar um tema:** criar uma `LuminaPalette` clara e uma escura e acrescentar uma linha a `LuminaColorTheme` e ao nome no ARB. Os ecrãs pedem as cores por `context.palette`; um teste impede cores fixas fora dos desenhos.
-- **Por aprovar pelo Filipe:** as bordas, o texto secundário e os fundos escuros dos Tokens 1.0, e os tons que faltavam e foram tirados deles (fundos suaves, fundos dos avisos e as divisões que não são quarto, casa de banho, sala ou cozinha). Estão todos em `app/lib/core/theme/azul_lumina_tokens.dart`, marcados como propostas.
+- **Tons aprovados pelo Filipe (28/12/2026):** as bordas, o texto secundário e os fundos escuros dos Tokens 1.0, e os tons de apoio que faltavam e foram tirados deles (fundos suaves, fundos dos avisos e as divisões que não são quarto, casa de banho, sala ou cozinha). Estão todos em `app/lib/core/theme/azul_lumina_tokens.dart`. A paleta do `CLAUDE.md` passou a indicar os dois temas.
 - **Sem alterações:** logótipo, ícone, ecrã de arranque, favicon e cores dos objetos ilustrados. A cor da barra do navegador e do arranque continua a verde até haver logótipo novo.
 - **Verde-água comparado com o ramo de origem:** 264 imagens (132 cenários, claro e escuro, a 360 px). Só mudam a entrada, agora azul, e o cartão «Aparência». O resto difere no máximo 1 em 255, por arredondamento do desenho.
 - **Foco no editor:** o aro do foco por teclado ganhou uma linha de contraste por dentro, porque a Íris não chegava a 3:1 sobre alguns chãos.

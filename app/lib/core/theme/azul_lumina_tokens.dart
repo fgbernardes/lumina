@@ -2,8 +2,8 @@ import 'package:flutter/painting.dart';
 
 /// Tokens do tema Azul Lumina (Tokens 1.0, ADR-064), modo claro.
 ///
-/// É o único sítio com estes valores: mudar aqui muda a app toda. As cores
-/// marcadas como proposta esperam pela aprovação do Filipe.
+/// É o único sítio com estes valores: mudar aqui muda a app toda. Todos foram
+/// aprovados pelo Filipe a 28/12/2026.
 abstract final class AzulLumina {
   // Marca
   static const marfim = Color(0xFFF7F5EF);
@@ -43,12 +43,11 @@ abstract final class AzulLumina {
   static const living = Color(0xFFFFE3B5);
   static const kitchen = Color(0xFFC7F8F1);
 
-  // Propostas dos Tokens 1.0, por aprovar
+  // Contorno e texto secundário
   static const border = Color(0xFF717E97);
   static const secondary = Color(0xFF516182);
 
-  // Propostas que não vêm nos Tokens 1.0, por aprovar: a app precisa delas e
-  // foram tiradas das cores de cima
+  // Tons de apoio, tirados das cores de cima. Não vêm nos Tokens 1.0
   static const surfaceSoft = Color(0xFFEDEFF6);
   static const borderSoft = Color(0xFFD0D6E6);
   static const tintBorder = Color(0xFFBCC6E6);
@@ -87,13 +86,13 @@ abstract final class AzulLuminaEscuro {
   static const onBrand = AzulLumina.noite;
   static const track = Color(0xFF0E2966);
 
-  // Propostas dos Tokens 1.0, por aprovar
+  // Superfícies, contorno e texto secundário
   static const surface = Color(0xFF1E3461);
   static const card = Color(0xFF273C67);
   static const border = Color(0xFF848EA4);
   static const secondary = Color(0xFFADB3BF);
 
-  // Propostas que não vêm nos Tokens 1.0, por aprovar
+  // Tons de apoio. Não vêm nos Tokens 1.0
   static const surfaceSoft = Color(0xFF2C416C);
   static const borderSoft = Color(0xFF455880);
   static const successSoft = Color(0xFF204364);
