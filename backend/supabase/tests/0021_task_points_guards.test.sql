@@ -17,9 +17,13 @@ $$;
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 insert into spaces (id, name, created_by) values
   ('11111111-1111-1111-1111-111111111111', 'Casa', '00000000-0000-0000-0000-00000000000a'), ('11111111-1111-1111-1111-111111111112', 'Dupla', '00000000-0000-0000-0000-00000000000a');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id, token, invited_by) values
   ('11111111-1111-1111-1111-111111111111', 'tok-b', '00000000-0000-0000-0000-00000000000a'), ('11111111-1111-1111-1111-111111111111', 'tok-c', '00000000-0000-0000-0000-00000000000a'), ('11111111-1111-1111-1111-111111111111', 'tok-e', '00000000-0000-0000-0000-00000000000a'),
   ('11111111-1111-1111-1111-111111111112', 'tok-b2', '00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000b'); select accept_invite('tok-b'); select accept_invite('tok-b2');
 select pg_temp.login('00000000-0000-0000-0000-00000000000c'); select accept_invite('tok-c');
 select pg_temp.login('00000000-0000-0000-0000-00000000000e'); select accept_invite('tok-e');
@@ -99,7 +103,7 @@ select lives_ok($$ select luma_propose('11111111-1111-1111-1111-111111111111', c
 -- ===== N8 =====
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace
              and proname in ('guard_task_insert', 'guard_task_update', 'protect_task_points', 'protect_task_assignment')
-             and not prosecdef and proconfig @> array['search_path=public']
+             and not prosecdef and proconfig @> array['search_path=public, pg_temp']
              and prosrc like '%current_user not in%'),
   4, 'N8 os quatro guardas de tarefas são SECURITY INVOKER com current_user');
 

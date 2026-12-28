@@ -45,9 +45,13 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 insert into spaces (id, name, created_by) values
   ('11111111-1111-1111-1111-111111111111', 'Casa', '00000000-0000-0000-0000-00000000000a'),
   ('22222222-2222-2222-2222-222222222222', 'Armazém', '00000000-0000-0000-0000-00000000000a');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id, token, invited_by) values
   ('11111111-1111-1111-1111-111111111111', 'tok-b', '00000000-0000-0000-0000-00000000000a'),
   ('11111111-1111-1111-1111-111111111111', 'tok-c', '00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000b'); select accept_invite('tok-b');
 select pg_temp.login('00000000-0000-0000-0000-00000000000c'); select accept_invite('tok-c');
 

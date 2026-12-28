@@ -105,8 +105,12 @@ select ok(
 -- por isso caducam todos, e não só os que o admin removido criou
 -- =========================================================================
 select pg_temp.login('00000000-0000-0000-0000-0000000031a1');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into public.space_invites (space_id, token, role, invited_by)
   values ('00000000-0000-0000-0000-000000003101', 'tok-31-a', 'admin', '00000000-0000-0000-0000-0000000031a1');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000031e1');
 select is(
   (select count(*)::int from public.space_invites where token = 'tok-31-a'),

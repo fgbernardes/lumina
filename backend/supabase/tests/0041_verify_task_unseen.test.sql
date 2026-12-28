@@ -71,7 +71,7 @@ select ok(not has_function_privilege('anon', 'public.verify_task(uuid)', 'execut
   'sem sessão não se chama a verify_task');
 select ok(has_function_privilege('authenticated', 'public.verify_task(uuid)', 'execute'),
   'com sessão chama-se');
-select ok((select prosecdef and 'search_path=public' = any (proconfig) from pg_proc
+select ok((select prosecdef and 'search_path=public, pg_temp' = any (proconfig) from pg_proc
             where oid = 'public.verify_task(uuid)'::regprocedure),
   'continua com privilégios próprios e search_path fixo');
 

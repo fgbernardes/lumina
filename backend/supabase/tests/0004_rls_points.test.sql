@@ -17,9 +17,13 @@ $$;
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 insert into spaces (id, name, created_by) values
   ('11111111-1111-1111-1111-111111111111', 'Casa', '00000000-0000-0000-0000-00000000000a');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id, token, invited_by) values
   ('11111111-1111-1111-1111-111111111111', 'tok-b', '00000000-0000-0000-0000-00000000000a'),
   ('11111111-1111-1111-1111-111111111111', 'tok-c', '00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000b'); select accept_invite('tok-b');
 select pg_temp.login('00000000-0000-0000-0000-00000000000c'); select accept_invite('tok-c');
 
@@ -123,9 +127,11 @@ select throws_ok(
   'P0001', 'Não és membro deste espaço', 'Estranho não entra no ranking');
 
 select pg_temp.login('00000000-0000-0000-0000-00000000000c');
+-- Desde a 0043, o histórico é só do próprio e do admin. O total de quem aceita o
+-- ranking continua a vir do space_dashboard.
 select is((select total from points_balance
-            where user_id = '00000000-0000-0000-0000-00000000000b'), 30,
-  'Com opt-in, C vê pontos de B');
+            where user_id = '00000000-0000-0000-0000-00000000000b'), null,
+  'Com opt-in, C continua sem ler o histórico de B');
 
 -- ========== Reabrir e voltar a ganhar ==========
 -- Desde a 0021 (W3), reabrir uma tarefa confirmada só o admin
@@ -145,6 +151,7 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000c');
 select lives_ok(
   $$ select verify_task('55555555-5555-5555-5555-555555555551') $$,
   'Tarefa reaberta pode ser confirmada de novo');
+select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select is((select total from points_balance
             where user_id = '00000000-0000-0000-0000-00000000000b'), 30,
   'Pontos voltam a entrar (6 + 24)');

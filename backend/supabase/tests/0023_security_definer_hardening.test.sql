@@ -27,7 +27,7 @@ select is((select count(*)::int from pg_proc p
 select is((select count(*)::int from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef
-             and not (coalesce(p.proconfig, '{}') @> array['search_path=public'])),
+             and not (coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp'])),
   0, 'Todas as funções SECURITY DEFINER em public têm search_path=public fixo');
 
 select is((select count(*)::int from pg_proc p
@@ -41,7 +41,7 @@ select is((select count(*)::int from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef
              and has_function_privilege('authenticated', p.oid, 'execute')),
-  23, 'Exatamente as 23 funções SECURITY DEFINER de API/RLS são executáveis por authenticated');
+  28, 'Exatamente as 28 funções SECURITY DEFINER de API/RLS são executáveis por authenticated');
 
 -- ===== Dados de teste =====
 insert into auth.users (id, email, raw_user_meta_data) values

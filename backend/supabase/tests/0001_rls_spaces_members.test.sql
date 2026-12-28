@@ -36,9 +36,13 @@ select lives_ok(
   'Novo tipo shared_office aceite');
 
 -- ========== Convite e entrada de B ==========
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (id, space_id, token, role, relationship, invited_by)
 values ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111',
         'tok-b', 'member', 'tenant', '00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
 
 select pg_temp.login('00000000-0000-0000-0000-00000000000b');
 select throws_ok(

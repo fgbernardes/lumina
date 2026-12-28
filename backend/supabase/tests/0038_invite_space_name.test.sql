@@ -35,7 +35,7 @@ select is(has_function_privilege('anon','public.invite_space_name(text)','execut
 select is((select count(*)::int from pg_proc p, aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
   where p.oid='public.invite_space_name(text)'::regprocedure and a.grantee=0),0,'public não a chama');
 select is(has_function_privilege('authenticated','public.invite_space_name(text)','execute'),true,'quem tem sessão chama-a');
-select is((select prosecdef and proconfig @> array['search_path=public'] from pg_proc
+select is((select prosecdef and proconfig @> array['search_path=public, pg_temp'] from pg_proc
   where oid='public.invite_space_name(text)'::regprocedure),true,'SECURITY DEFINER com search_path fixo');
 select is((select prorettype::regtype::text||'/'||proretset||'/'||provolatile::text from pg_proc
   where oid='public.invite_space_name(text)'::regprocedure),'text/false/s','devolve um só texto e não escreve nada');

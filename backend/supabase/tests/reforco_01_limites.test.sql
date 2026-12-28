@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(148);
+select plan(169);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -79,6 +79,9 @@ insert into modelos values
   ('planta.tamanho',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set size = %s$$),
   ('planta.cuidado',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set last_care = %s$$),
   ('planta.pedras',     $$insert into zone_objects (zone_id, space_id, x, y, catalog_key, pebbles) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 0, 0, %s)$$),
+  ('catálogo.objeto',   $$insert into decor_catalog (kind, category, width, height, key) values ('object', %s)$$),
+  ('catálogo.outro',    $$insert into decor_catalog (key, kind) values ('novidade', %s)$$),
+  ('catálogo.preço',    $$insert into decor_catalog (key, kind, is_premium, price_cents) values ('floor_novo', 'floor', %s)$$),
   ('avatar.tipo',       $$insert into avatars (owner_id, name, recipe, kind) values ('00000000-0000-0000-0000-0000000051a1', 'Bolota', '{"type": "animal"}', %s)$$),
   ('avatar.nome',       $$insert into avatars (owner_id, kind, recipe, name) values ('00000000-0000-0000-0000-0000000051a1', 'animal', '{"type": "animal"}', %s)$$),
   ('avatar.receita',    $$insert into avatars (owner_id, kind, name, recipe) values ('00000000-0000-0000-0000-0000000051a1', 'animal', 'Bolota', %s)$$),
@@ -103,7 +106,9 @@ insert into modelos values
   ('parte.valor',       $$insert into expense_shares (expense_id, space_id, user_id, amount_cents) values ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051b1', %s)$$),
   ('parte.peso',        $$insert into expense_shares (expense_id, space_id, user_id, amount_cents, weight) values ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051b1', 0, %s)$$),
   ('acerto.valor',      $$insert into settlements (space_id, from_user, to_user, amount_cents) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051b1', %s)$$),
-  ('acerto.para',       $$insert into settlements (space_id, from_user, amount_cents, to_user) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', 100, %s)$$);
+  ('acerto.para',       $$insert into settlements (space_id, from_user, amount_cents, to_user) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', 100, %s)$$),
+  ('despesa.pedido',    $$insert into expenses (space_id, title, amount_cents, paid_by, created_by, request_id) select '00000000-0000-0000-0000-000000005101', 'Gás', 100, '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051a1', %s from generate_series(1, 2) n$$),
+  ('acerto.pedido',     $$insert into settlements (space_id, from_user, to_user, amount_cents, created_by, request_id) select '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051b1', 100, '00000000-0000-0000-0000-0000000051b1', %s from generate_series(1, 2) n$$);
 
 create temp table limites (
   n int generated always as identity, alvo text references modelos, valor text,
@@ -160,6 +165,8 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('modelo.medidas', '0, -1, 1, 1', 'floorplan_template_zones_y_check',      'modelo: divisão fora em cima'),
   ('modelo.medidas', '0, 0, 0, 1',  'floorplan_template_zones_width_check',  'modelo: divisão sem largura'),
   ('modelo.medidas', '0, 0, 1, 0',  'floorplan_template_zones_height_check', 'modelo: divisão sem altura'),
+  ('modelo.medidas', '47, 47, 1, 1', 'aceite',                               'modelo: último quadrado da grelha maior'),
+  ('modelo.medidas', '47, 0, 2, 1', 'floorplan_template_zones_in_grid',      'modelo: divisão que passa da grelha maior'),
   -- Tarefas, materiais e compras (0003)
   ('tarefa.título', $$'L'$$,              'aceite',             'tarefa: título com 1 letra'),
   ('tarefa.título', $$repeat('a', 120)$$, 'aceite',             'tarefa: título com 120 letras'),
@@ -203,6 +210,7 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('regra.fixa', $$null, true$$,                                   'task_rules_check', 'regra fixa: ativa e sem pessoa'),
   ('rotação.posição', '1', 'aceite',                                 'rotação: lugar livre'),
   ('rotação.posição', '0', 'task_rule_members_rule_id_position_key', 'rotação: duas pessoas no mesmo lugar'),
+  ('rotação.posição', '-1', 'task_rule_members_position_check',      'rotação: lugar negativo'),
   ('proposta.fim', $$'2026-12-10'$$, 'aceite',               'proposta: começa e acaba no mesmo dia'),
   ('proposta.fim', $$'2026-12-09'$$, 'luma_proposals_check', 'proposta: acaba antes de começar'),
   -- Despesas, partes e acertos (0005, 0024)
@@ -227,12 +235,12 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('acerto.para', $$'00000000-0000-0000-0000-0000000051a1'$$, 'settlements_check', 'acerto: de alguém para si próprio'),
   ('chão',   'null',             'aceite',                          'chão: o de sempre'),
   ('chão',   $$'floor_grass'$$,  'aceite',                          'chão: um da lista'),
-  ('chão',   $$'floor_lava'$$,   'zone_styles_floor_key_check',     'chão: fora da lista'),
+  ('chão',   $$'floor_lava'$$,   'zone_styles_floor_key_fkey',      'chão: fora da lista'),
   ('parede', 'null',             'aceite',                          'parede: a cor de sempre'),
   ('parede', $$'wall_ink'$$,     'aceite',                          'parede: uma da lista'),
-  ('parede', $$'wall_pink'$$,    'zone_styles_wall_color_key_check', 'parede: fora da lista'),
+  ('parede', $$'wall_pink'$$,    'zone_styles_wall_color_key_fkey', 'parede: fora da lista'),
   ('objeto.tipo', $$'sofa_2'$$,  'aceite',                          'objeto: um do catálogo'),
-  ('objeto.tipo', $$'piano'$$,   'zone_objects_catalog_key_check',  'objeto: fora do catálogo'),
+  ('objeto.tipo', $$'piano'$$,   'zone_objects_catalog_key_fkey',   'objeto: fora do catálogo'),
   ('objeto.posição', '0, 1000',  'aceite',                          'objeto: nas duas pontas da divisão'),
   ('objeto.posição', '1001, 0',  'zone_objects_x_check',            'objeto: para lá do lado direito'),
   ('objeto.posição', '-1, 0',    'zone_objects_x_check',            'objeto: para lá do lado esquerdo'),
@@ -249,7 +257,27 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('planta.cuidado', $$'burn'$$,  'zone_plants_last_care_check',    'planta: um cuidado que não existe'),
   ('planta.pedras', $$'plant_fern', true$$, 'aceite',                'planta: com pedras brancas'),
   ('planta.pedras', $$'chair', false$$,     'aceite',                'objeto: sem pedras'),
-  ('planta.pedras', $$'chair', true$$, 'zone_objects_pebbles_check', 'objeto: pedras fora de uma planta'),
+  ('planta.pedras', $$'chair', true$$, 'zone_objects_extras', 'objeto: pedras fora de uma planta'),
+  -- Catálogo (0046)
+  ('catálogo.objeto', $$'living', 1, 1, 'piano'$$,       'aceite',                      'catálogo: um objeto novo'),
+  ('catálogo.objeto', $$'living', 1, 1, 'Piano'$$,       'decor_catalog_key_check',     'catálogo: chave com maiúsculas'),
+  ('catálogo.objeto', $$null, 1, 1, 'piano'$$,           'decor_catalog_object_check',  'catálogo: objeto sem categoria'),
+  ('catálogo.objeto', $$'living', null, 1, 'piano'$$,    'decor_catalog_object_check',  'catálogo: objeto sem largura'),
+  ('catálogo.objeto', $$'plants', 1, 1, 'plant_nova'$$,  'aceite',                      'catálogo: uma planta nova'),
+  ('catálogo.objeto', $$'plants', 1, 1, 'cato'$$,        'decor_catalog_plants_check',  'catálogo: uma planta sem plant na chave'),
+  ('catálogo.objeto', $$'living', 1, 1, 'plant_sofa'$$,  'decor_catalog_plants_check',  'catálogo: um sofá com chave de planta'),
+  ('catálogo.outro',  $$'wall'$$,                        'aceite',                      'catálogo: uma parede nova'),
+  ('catálogo.outro',  $$'teto'$$,                        'decor_catalog_kind_check',    'catálogo: um tipo que não existe'),
+  ('catálogo.preço',  'false, null',                     'aceite',                      'catálogo: gratuito'),
+  ('catálogo.preço',  'true, 50',                        'aceite',                      'catálogo: premium a 50 cêntimos'),
+  ('catálogo.preço',  'true, null',                      'aceite',                      'catálogo: premium ainda sem preço'),
+  ('catálogo.preço',  'true, 0',                         'decor_catalog_price_check',   'catálogo: premium a zero'),
+  ('catálogo.preço',  'false, 50',                       'decor_catalog_price_check',   'catálogo: com preço mas sem o símbolo premium'),
+  -- Pedidos numerados (0044)
+  ('despesa.pedido', 'null::uuid',                                      'aceite',                  'despesa: dois pedidos sem número, como na app 1.0'),
+  ('despesa.pedido', $$'00000000-0000-0000-0000-0000000051e1'::uuid$$,  'expenses_request_idx',    'despesa: dois pedidos com o mesmo número'),
+  ('acerto.pedido',  'null::uuid',                                      'aceite',                  'acerto: dois pedidos sem número, como na app 1.0'),
+  ('acerto.pedido',  $$'00000000-0000-0000-0000-0000000051e1'::uuid$$,  'settlements_request_idx', 'acerto: dois pedidos com o mesmo número'),
   ('avatar.tipo', $$'animal'$$,  'aceite',                           'avatar: de um animal'),
   ('avatar.tipo', $$'robô'$$,    'avatars_kind_check',               'avatar: de outra coisa'),
   ('avatar.nome', 'repeat(''a'', 40)', 'aceite',                     'avatar: nome no limite'),
