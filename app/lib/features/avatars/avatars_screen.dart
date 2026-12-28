@@ -307,9 +307,16 @@ class _AnimalDialogState extends ConsumerState<_AnimalDialog> {
       if (mounted) closeDialog(context, id);
     } catch (e) {
       if (!mounted) return;
+      // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+      if (mayHaveBeenSaved(e)) ref.invalidate(avatarsProvider);
       setState(() {
         _busy = false;
-        _error = friendlyErrorMessage(t, e, fallback: t.avatarsSaveError);
+        _error = friendlyErrorMessage(
+          t,
+          e,
+          fallback: t.avatarsSaveError,
+          creating: widget.animal == null,
+        );
       });
     }
   }

@@ -21,7 +21,9 @@ import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import 'decoration/plant_care.dart';
+import 'daylight.dart';
 import 'floorplan_grid.dart';
+import 'zone_status.dart';
 
 /// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
 /// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
@@ -183,11 +185,13 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
         ref.invalidate(floorplanForSpaceProvider(spaceId));
         ref.invalidate(zonesForSpaceProvider(spaceId));
         ref.invalidate(zoneDecorationsForSpaceProvider(spaceId));
+        ref.invalidate(tasksForSpaceProvider(spaceId));
         try {
           await Future.wait([
             ref.read(floorplanForSpaceProvider(spaceId).future),
             ref.read(zonesForSpaceProvider(spaceId).future),
             ref.read(zoneDecorationsForSpaceProvider(spaceId).future),
+            ref.read(tasksForSpaceProvider(spaceId).future),
           ]);
         } catch (e) {
           if (context.mounted) {
@@ -203,11 +207,12 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
       },
       child: plan.when(
         loading: () => const LuminaLoading(),
-        error: (_, _) => ListView(
+        error: (e, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             LuminaLoadError(
               message: t.floorplanLoadError,
+              error: e,
               onRetry: () {
                 ref.invalidate(floorplanForSpaceProvider(spaceId));
                 ref.invalidate(zonesForSpaceProvider(spaceId));
@@ -222,6 +227,7 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               children: [
                 LuminaLoadError(
                   message: t.floorplanLoadError,
+                  error: zones.error,
                   onRetry: () => ref.invalidate(zonesForSpaceProvider(spaceId)),
                 ),
               ],
@@ -261,22 +267,20 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               ],
             );
           }
-          final tasks =
-              ref.watch(tasksForSpaceProvider(spaceId)).value ?? const <Task>[];
-          final openByZone = <String, int>{};
-          for (final task in tasks) {
-            if (task.zoneId != null &&
-                (task.status == TaskStatus.todo ||
-                    task.status == TaskStatus.inProgress)) {
-              openByZone[task.zoneId!] = (openByZone[task.zoneId!] ?? 0) + 1;
-            }
-          }
-          String statusLabelFor(Zone z) {
-            final count = openByZone[z.id] ?? 0;
-            return count == 0
-                ? t.floorplanZoneOk
-                : t.floorplanZonePending(count);
-          }
+          final tasks = ref.watch(tasksForSpaceProvider(spaceId));
+          final knowledge = _knowledge(
+            tasks,
+            ref.watch(spaceMembersForSpaceProvider(spaceId)),
+            ref.watch(authRepositoryProvider).userId,
+          );
+          final statuses = ZoneStatus.of(
+            zoneIds: [for (final z in items) z.id],
+            knowledge: knowledge,
+            tasks: tasks.value ?? const [],
+            decorations: decorated,
+            now: ref.watch(clockProvider)(),
+          );
+          final marks = {for (final status in statuses.values) ...status.marks};
 
           final activeZoneId = items.any((z) => z.id == _selectedZoneId)
               ? _selectedZoneId
@@ -297,7 +301,7 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                   _zoneSubtitle(
                     t,
                     z,
-                    statusLabelFor(z),
+                    statuses[z.id]!,
                     decorated[z.id] ?? ZoneDecoration.none,
                   ),
                 ),
@@ -317,30 +321,51 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
                 LuminaInlineError(
                   key: const Key('floorplan-decor-error'),
                   message: t.decorLoadError,
+                  error: decorations.error,
                   onRetry: () =>
                       ref.invalidate(zoneDecorationsForSpaceProvider(spaceId)),
+                ),
+              if (tasks.hasError && !tasks.isLoading)
+                LuminaInlineError(
+                  key: const Key('floorplan-tasks-error'),
+                  message: tasks.hasValue
+                      ? t.errorShowingPrevious
+                      : t.floorplanTasksError,
+                  error: tasks.error,
+                  onRetry: () => ref.invalidate(tasksForSpaceProvider(spaceId)),
                 ),
               if (listOnly)
                 ...rows
               else
                 LuminaTwoColumns(
                   left: [
-                    FloorplanGrid(
-                      plan: fp,
-                      zones: items,
-                      decorations: decorated,
-                      selectedZoneId: activeZoneId,
-                      openByZone: openByZone,
-                      statusFor: statusLabelFor,
-                      onZoneTap: (z) {
-                        setState(() => _selectedZoneId = z.id);
-                        _openZone(context, ref, spaceId, fp, items, z);
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    _FloorplanLegend(
-                      selectedLabel: t.floorplanLegendSelected,
-                      okLabel: t.floorplanZoneOk,
+                    DaylightBuilder(
+                      builder: (context, phase) => Column(
+                        spacing: 10,
+                        children: [
+                          FloorplanGrid(
+                            plan: fp,
+                            zones: items,
+                            decorations: decorated,
+                            selectedZoneId: activeZoneId,
+                            statuses: statuses,
+                            phase: phase,
+                            onZoneTap: (z) {
+                              setState(() => _selectedZoneId = z.id);
+                              _openZone(context, ref, spaceId, fp, items, z);
+                            },
+                          ),
+                          _FloorplanLegend(
+                            selectedLabel: t.floorplanLegendSelected,
+                            marks: [
+                              for (final mark in ZoneMark.values)
+                                if (marks.contains(mark))
+                                  (mark, zoneMarkLabel(t, mark, knowledge)),
+                            ],
+                            phase: phase,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -354,29 +379,57 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
   }
 }
 
+/// O que se pode dizer das tarefas: sem a lista, nunca «Em dia».
+ZoneTasksKnowledge _knowledge(
+  AsyncValue<List<Task>> tasks,
+  AsyncValue<List<SpaceMember>> members,
+  String? myId,
+) {
+  if (!tasks.hasValue) {
+    return tasks.hasError && !tasks.isLoading
+        ? ZoneTasksKnowledge.unknown
+        : ZoneTasksKnowledge.checking;
+  }
+  final list = members.value;
+  if (list == null) {
+    // Sem os membros não se sabe se faltam tarefas de outros.
+    return members.isLoading
+        ? ZoneTasksKnowledge.checking
+        : ZoneTasksKnowledge.own;
+  }
+  return list.any((m) => m.userId == myId && !m.canSeeOthersTasks)
+      ? ZoneTasksKnowledge.own
+      : ZoneTasksKnowledge.all;
+}
+
 String _zoneSubtitle(
   AppLocalizations t,
   Zone z,
-  String status,
+  ZoneStatus status,
   ZoneDecoration decoration,
 ) {
   final objects = decoration.known.length;
-  final wilted = decoration.wiltedPlants;
   final name = zoneLabel(t, z.name).trim().toLowerCase();
   final kind = zoneKindLabel(t, z.kind).trim().toLowerCase();
   return [
     if (name != kind) zoneKindLabel(t, z.kind),
-    status,
+    ...status.texts(t),
     if (objects > 0) t.decorObjectCount(objects),
-    if (wilted > 0) t.plantWiltedCount(wilted),
   ].join(' · ');
 }
 
 class _FloorplanLegend extends StatelessWidget {
-  const _FloorplanLegend({required this.selectedLabel, required this.okLabel});
+  const _FloorplanLegend({
+    required this.selectedLabel,
+    required this.marks,
+    required this.phase,
+  });
 
   final String selectedLabel;
-  final String okLabel;
+
+  /// Só os selos que estão à vista na planta.
+  final List<(ZoneMark, String)> marks;
+  final DayPhase? phase;
 
   @override
   Widget build(BuildContext context) {
@@ -402,18 +455,31 @@ class _FloorplanLegend extends StatelessWidget {
             Text(selectedLabel, style: theme.textTheme.labelSmall),
           ],
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.check_circle_rounded,
-              size: 15,
-              color: context.palette.success.foreground,
-            ),
-            const SizedBox(width: 5),
-            Text(okLabel, style: theme.textTheme.labelSmall),
-          ],
-        ),
+        for (final (mark, label) in marks)
+          Row(
+            key: Key('floorplan-legend-${mark.name}'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ZoneMarkBadge(mark, ground: context.palette),
+              const SizedBox(width: 5),
+              Flexible(child: Text(label, style: theme.textTheme.labelSmall)),
+            ],
+          ),
+        if (phase case final phase?)
+          Row(
+            key: const Key('floorplan-daylight'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(phase.icon, size: 16, color: theme.colorScheme.onSurface),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  phase.label(AppLocalizations.of(context)),
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }

@@ -6,6 +6,7 @@ import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/color_theme_provider.dart';
+import '../../core/theme/living_home_provider.dart';
 import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
@@ -258,7 +259,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ),
                   const SizedBox(height: LuminaSpacing.md),
                 ],
-                right: [const _AppearanceCard()],
+                right: [
+                  const _AppearanceCard(),
+                  const SizedBox(height: LuminaSpacing.md),
+                  const _LivingHomeCard(),
+                ],
               ),
               const SizedBox(height: LuminaSpacing.lg),
               LuminaCardAction(
@@ -444,6 +449,58 @@ class _AppearanceCard extends ConsumerWidget {
               onTap: () =>
                   ref.read(themeModeProvider.notifier).setMode(option.mode),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Luz do dia, resposta tátil e sons: ligam-se e desligam-se aqui (V1).
+class _LivingHomeCard extends ConsumerWidget {
+  const _LivingHomeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final enabled = ref.watch(livingHomeProvider);
+    Widget option(LivingHomeOption option, String title, String hint) =>
+        SwitchListTile(
+          key: Key('account-living-${option.name}'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(title),
+          subtitle: Text(hint),
+          value: enabled.contains(option),
+          onChanged: (on) =>
+              ref.read(livingHomeProvider.notifier).set(option, enabled: on),
+        );
+    return LuminaCard(
+      key: const Key('account-living-home'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(t.livingHomeTitle, style: theme.textTheme.titleMedium),
+          ),
+          const SizedBox(height: LuminaSpacing.xs),
+          Text(t.livingHomeHint),
+          option(
+            LivingHomeOption.daylight,
+            t.livingHomeDaylight,
+            t.livingHomeDaylightHint,
+          ),
+          if (ref.watch(hapticsSupportedProvider))
+            option(
+              LivingHomeOption.haptics,
+              t.livingHomeHaptics,
+              t.livingHomeHapticsHint,
+            ),
+          option(
+            LivingHomeOption.sound,
+            t.livingHomeSound,
+            t.livingHomeSoundHint,
+          ),
         ],
       ),
     );

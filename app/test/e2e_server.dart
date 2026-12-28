@@ -125,6 +125,9 @@ class HouseServer {
   /// Sem rede: todos os pedidos falham.
   bool offline = false;
 
+  /// As escritas ficam guardadas, mas a resposta perde-se pelo caminho.
+  bool lostReply = false;
+
   /// Enquanto existir, as escritas ficam a meio.
   Completer<void>? hold;
 
@@ -155,15 +158,21 @@ class HouseServer {
   DateTime _stamp() => now = now.add(const Duration(seconds: 1));
 
   Future<T> _read<T>(T Function() query) async {
-    if (offline) throw TimeoutException('sem rede');
+    _checkNetwork();
     return query();
   }
 
   Future<T> _write<T>(String name, T Function() change) async {
     writes.add(name);
     if (hold != null) await hold!.future;
-    if (offline) throw TimeoutException('sem rede');
-    return change();
+    _checkNetwork();
+    final saved = change();
+    if (lostReply) throw TimeoutException('sem resposta');
+    return saved;
+  }
+
+  void _checkNetwork() {
+    if (offline) throw Exception('SocketException: Failed host lookup');
   }
 
   /// Conta já registada e confirmada.
@@ -1135,12 +1144,13 @@ class _TasksTable extends _Table implements TasksRepository {
   }
 
   @override
-  Future<List<Task>> listForSpace(String spaceId) => server._read(
-    () => sortTasks([
-      for (final t in server._tasks)
-        if (t.spaceId == spaceId && server._seesTask(t, me)) t,
-    ]),
-  );
+  Future<List<Task>> listForSpace(String spaceId, {int historyLimit = 200}) =>
+      server._read(
+        () => recentTasks([
+          for (final t in server._tasks)
+            if (t.spaceId == spaceId && server._seesTask(t, me)) t,
+        ], historyLimit),
+      );
 
   /// `guard_task_insert`: quem não é admin cria tarefas por fazer, sem
   /// responsável e a valer 0 pontos.
@@ -1439,8 +1449,11 @@ class _ShoppingTable extends _Table implements ShoppingRepository {
   }
 
   @override
-  Future<List<ShoppingItem>> listForSpace(String spaceId) => server._read(
-    () => sortShopping([
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) => server._read(
+    () => recentShopping([
       if (server._isMember(spaceId, me))
         for (final i in server._items)
           if (i.row.spaceId == spaceId)
@@ -1456,7 +1469,7 @@ class _ShoppingTable extends _Table implements ShoppingRepository {
                   .firstOrNull
                   ?.title,
             ),
-    ]),
+    ], historyLimit),
   );
 
   @override
@@ -1532,17 +1545,18 @@ class _ExpenseTables extends _Table implements ExpenseStore {
   _ExpenseTables(super.server, super.auth);
 
   @override
-  Future<List<Expense>> listForSpace(String spaceId) => server._read(
-    () => sortExpenses([
-      if (server._isMember(spaceId, me))
-        for (final e in server._expenses)
-          if (e.row.spaceId == spaceId &&
-              (server._seesExpenses(spaceId, me) ||
-                  e.row.paidBy == me ||
-                  e.shares.containsKey(me)))
-            e.row,
-    ]),
-  );
+  Future<List<Expense>> listForSpace(String spaceId, {int limit = 200}) =>
+      server._read(
+        () => sortExpenses([
+          if (server._isMember(spaceId, me))
+            for (final e in server._expenses)
+              if (e.row.spaceId == spaceId &&
+                  (server._seesExpenses(spaceId, me) ||
+                      e.row.paidBy == me ||
+                      e.shares.containsKey(me)))
+                e.row,
+        ]).take(limit).toList(),
+      );
 
   void _validAmount(int cents) {
     if (cents < 1 || cents > maxExpenseAmountCents) {
@@ -1633,17 +1647,18 @@ class _ExpenseTables extends _Table implements ExpenseStore {
       server._read(() => server.balance(spaceId, me));
 
   @override
-  Future<List<Settlement>> listSettlements(String spaceId) => server._read(
-    () => sortSettlements([
-      if (server._isMember(spaceId, me))
-        for (final s in server._settlements)
-          if (s.spaceId == spaceId &&
-              (server._seesExpenses(spaceId, me) ||
-                  s.fromUser == me ||
-                  s.toUser == me))
-            s,
-    ]),
-  );
+  Future<List<Settlement>> listSettlements(String spaceId, {int limit = 200}) =>
+      server._read(
+        () => sortSettlements([
+          if (server._isMember(spaceId, me))
+            for (final s in server._settlements)
+              if (s.spaceId == spaceId &&
+                  (server._seesExpenses(spaceId, me) ||
+                      s.fromUser == me ||
+                      s.toUser == me))
+                s,
+        ]).take(limit).toList(),
+      );
 
   /// `settlement_people`: quem já saiu mas tem contas comigo.
   @override

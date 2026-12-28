@@ -100,6 +100,17 @@ class LuminaCardRow extends StatelessWidget {
   }
 }
 
+/// Os mesmos cartões, uma linha por filho de [LuminaPageList]: cada linha só se
+/// constrói quando está quase à vista, por muitas que a lista tenha.
+List<Widget> luminaCardRows(
+  BuildContext context,
+  int count,
+  Widget Function(int index) itemBuilder,
+) => [
+  for (var row = 0; row < luminaRowCount(context, count); row++)
+    LuminaCardRow(row: row, count: count, itemBuilder: itemBuilder),
+];
+
 /// Cartões em grelha: dois por linha em computador, um em telemóvel. Lê-se e
 /// percorre-se com o teclado linha a linha.
 class LuminaCardGrid extends StatelessWidget {

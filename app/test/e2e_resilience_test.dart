@@ -235,5 +235,21 @@ void main() {
       await tapKey(tester, 'expenses-create-submit');
       expect(w.server.expense('Renda').amountCents, 5000);
     });
+
+    testWidgets('sem resposta avisa que pode ter ficado guardado', (
+      tester,
+    ) async {
+      final w = _World();
+      await w.open(tester);
+      await _newExpense(tester);
+      w.server.lostReply = true;
+      await tapKey(tester, 'expenses-create-submit');
+      expect(find.textContaining('pode ter ficado guardado'), findsOneWidget);
+      w.server.lostReply = false;
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      // Já lá está, sem ter de atualizar o ecrã.
+      expect(find.text('Renda'), findsOneWidget);
+    });
   });
 }

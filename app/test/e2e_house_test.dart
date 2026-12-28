@@ -27,7 +27,7 @@ class _Home {
 }
 
 void main() {
-  testWidgets('divisões: modelo, zona nova, sobreposição, tarefa e apagar', (
+  testWidgets('divisões: modelo, divisão nova, sobreposição, tarefa e apagar', (
     tester,
   ) async {
     final home = _Home();
@@ -42,7 +42,7 @@ void main() {
     );
     expect(server.allZones, hasLength(7));
 
-    // A planta está cheia: uma zona nova sem lugar livre é recusada.
+    // A planta está cheia: uma divisão nova sem lugar livre é recusada.
     await tapKey(tester, 'floorplan-add');
     await write(tester, 'floorplan-zone-name', 'Despensa');
     await tapKey(tester, 'floorplan-zone-save');
@@ -51,14 +51,14 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
-    // Apaga a lavandaria e a zona nova já cabe no lugar dela.
+    // Apaga a lavandaria e a divisão nova já cabe no lugar dela.
     final laundry = server.zone('zone.laundry').id;
     await tapKey(tester, 'floorplan-item-$laundry');
     await tapKey(tester, 'floorplan-zone-delete');
     expect(
       find.text(
-        'As tarefas e as regras da Luma ligadas a esta zona ficam sem zona. '
-        'Esta ação não pode ser anulada.',
+        'As tarefas e as regras da Luma ligadas a esta divisão ficam sem '
+        'divisão. Esta ação não pode ser anulada.',
       ),
       findsOneWidget,
     );
@@ -77,7 +77,7 @@ void main() {
     await tapKey(tester, 'floorplan-zone-save');
     expect(server.zone('Despensa').y, 10);
 
-    // Uma tarefa nessa zona conta no painel e fica sem zona se ela desaparece.
+    // Uma tarefa nessa divisão conta no painel e fica sem divisão se ela desaparece.
     await goBack(tester);
     await goTo(tester, 'Tarefas');
     await tapKey(tester, 'tasks-create');

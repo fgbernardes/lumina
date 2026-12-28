@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feedback/lumina_feedback.dart';
 import '../../../core/i18n/formatters.dart';
 import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/router/app_router.dart';
@@ -47,6 +48,7 @@ class DecorationEditorScreen extends ConsumerWidget {
         t,
         LuminaLoadError(
           message: t.floorplanLoadError,
+          error: all.firstWhere((a) => a.hasError && !a.hasValue).error,
           onRetry: () {
             ref.invalidate(floorplanForSpaceProvider(spaceId));
             ref.invalidate(zonesForSpaceProvider(spaceId));
@@ -311,7 +313,9 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
 
   void _add() {
     // O foco passa para a planta, para as setas moverem logo o objeto.
-    if (_draft.add()) _stage.requestFocus();
+    if (!_draft.add()) return;
+    _stage.requestFocus();
+    ref.read(feedbackProvider).play(LuminaCue.place);
   }
 
   Future<void> _openList() => openDialog<void>(

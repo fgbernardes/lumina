@@ -27,6 +27,12 @@ enum AuthFailure {
 
   /// Link de um email (confirmação ou recuperação) expirado ou já usado.
   linkExpired,
+
+  /// O pedido não chegou ao servidor.
+  offline,
+
+  /// Não houve resposta dentro do tempo limite.
+  timeout,
   unknown,
 }
 
@@ -260,6 +266,15 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<T> _guard<T>(Future<T> Function() body) async {
     try {
       return await body();
+    } on AuthRetryableFetchException catch (e) {
+      // Só há código de resposta quando o servidor respondeu.
+      throw AuthError(
+        e.statusCode != null
+            ? mapAuthCode(e.code, e.message)
+            : e.message.contains('TimeoutException')
+            ? AuthFailure.timeout
+            : AuthFailure.offline,
+      );
     } on AuthException catch (e) {
       throw AuthError(mapAuthCode(e.code, e.message));
     }

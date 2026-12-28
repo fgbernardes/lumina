@@ -410,6 +410,7 @@ void main() {
     const drawings = {
       'lib/core/theme/lumina_tokens.dart',
       'lib/core/theme/verde_agua_palette.dart',
+      'lib/features/floorplan/daylight.dart',
       'lib/features/floorplan/zone_floor.dart',
       'lib/features/floorplan/decoration/decor_items_paint.dart',
       'lib/features/floorplan/decoration/decor_objects.dart',

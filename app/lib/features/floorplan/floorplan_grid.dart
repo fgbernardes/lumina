@@ -11,9 +11,11 @@ import '../../domain/models/floorplan.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import 'decoration/decor_objects.dart';
+import 'daylight.dart';
 import 'decoration/decor_surfaces.dart';
 import 'floorplan_walls.dart';
 import 'zone_floor.dart';
+import 'zone_status.dart';
 
 /// Área de toque de uma divisão: pelo menos 48 dp de lado, sem sair da planta.
 /// Num telemóvel uma divisão com uma só linha fica com 18 dp de altura.
@@ -43,8 +45,8 @@ class FloorplanGrid extends StatelessWidget {
     required this.zones,
     this.decorations = const {},
     this.selectedZoneId,
-    this.openByZone = const {},
-    this.statusFor,
+    this.statuses = const {},
+    this.phase,
     this.onZoneTap,
     this.editing,
     this.maxWidth = 520,
@@ -55,8 +57,12 @@ class FloorplanGrid extends StatelessWidget {
   /// Decoração por id da divisão. Sem ela, a divisão tem o aspeto de sempre.
   final Map<String, ZoneDecoration> decorations;
   final String? selectedZoneId;
-  final Map<String, int> openByZone;
-  final String Function(Zone zone)? statusFor;
+
+  /// Como está cada divisão: os selos na planta e a etiqueta de leitura.
+  final Map<String, ZoneStatus> statuses;
+
+  /// A luz do dia. Nada quando está desligada e no editor.
+  final DayPhase? phase;
   final void Function(Zone zone)? onZoneTap;
 
   /// No editor: a divisão que se está a personalizar e o que vai por cima
@@ -154,7 +160,8 @@ class FloorplanGrid extends StatelessWidget {
       zone: z,
       label: zoneLabel(t, z.name),
       selected: z.id == selectedZoneId,
-      isOk: (openByZone[z.id] ?? 0) == 0,
+      status: statuses[z.id] ?? const ZoneStatus(),
+      phase: look == _ZoneLook.full ? phase : null,
       decoration: decoration,
       cell: cell,
       onTap: onZoneTap == null ? null : () => onZoneTap!(z),
@@ -183,7 +190,6 @@ class FloorplanGrid extends StatelessWidget {
     }
     final touch = _touchRect(visible, inner);
     final count = decoration.known.length;
-    final wilted = decoration.wiltedPlants;
     return Positioned.fromRect(
       rect: touch,
       child: Semantics(
@@ -193,9 +199,8 @@ class FloorplanGrid extends StatelessWidget {
         label: [
           zoneLabel(t, z.name),
           zoneKindLabel(t, z.kind),
-          ?statusFor?.call(z),
+          ...?statuses[z.id]?.texts(t),
           if (count > 0) t.decorObjectCount(count),
-          if (wilted > 0) t.plantWiltedCount(wilted),
         ].join(', '),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -246,7 +251,8 @@ class _FloorplanZoneCell extends StatelessWidget {
     required this.zone,
     required this.label,
     required this.selected,
-    required this.isOk,
+    required this.status,
+    required this.phase,
     required this.decoration,
     required this.cell,
     required this.onTap,
@@ -257,7 +263,8 @@ class _FloorplanZoneCell extends StatelessWidget {
   final Zone zone;
   final String label;
   final bool selected;
-  final bool isOk;
+  final ZoneStatus status;
+  final DayPhase? phase;
   final ZoneDecoration decoration;
   final double cell;
   final VoidCallback? onTap;
@@ -298,7 +305,7 @@ class _FloorplanZoneCell extends StatelessWidget {
                 ? ZoneFloorPainter(kind: zone.kind, isDark: onDark)
                 : DecorFloorPainter(floor),
             child: decoration.known.isEmpty
-                ? LayoutBuilder(builder: _content)
+                ? _lit(onDark)
                 : CustomPaint(
                     key: Key('floorplan-zone-objects-${zone.id}'),
                     painter: DecorObjectsPainter(
@@ -309,13 +316,20 @@ class _FloorplanZoneCell extends StatelessWidget {
                       ground: context.groundPalette(dark: onDark),
                       origin: const Offset(-_wallRoom, -_wallRoom),
                     ),
-                    child: LayoutBuilder(builder: _content),
+                    child: _lit(onDark),
                   ),
           ),
         ),
       ),
     );
   }
+
+  /// O nome e os selos, com a luz do dia por baixo.
+  Widget _lit(bool onDark) => DaylightLayer(
+    phase: phase,
+    onDark: onDark,
+    child: LayoutBuilder(builder: _content),
+  );
 
   /// Nome inteiro em cima, móvel no espaço que sobra e selo no canto de baixo.
   /// As divisões não crescem com a letra: o nome passa à linha seguinte e, se
@@ -332,9 +346,13 @@ class _FloorplanZoneCell extends StatelessWidget {
     // Uma divisão com uma só linha tem 18 dp de altura num telemóvel: o nome
     // vai ao meio, com o selo ao lado.
     final slim = height < 36;
-    final badge = isOk && look == _ZoneLook.full
-        ? _okBadge(ground, small: slim || width < 56)
-        : null;
+    // Numa divisão estreita só cabe o selo das tarefas: os outros estão na
+    // lista e na etiqueta de leitura.
+    var marks = look != _ZoneLook.full
+        ? const <ZoneMark>[]
+        : slim || width < 72
+        ? [status.tasksMark]
+        : status.marks;
     final selected = this.selected && look == _ZoneLook.full;
     final style = Theme.of(context).textTheme.labelSmall!.copyWith(
       color: ground.scheme.onSurface,
@@ -342,7 +360,7 @@ class _FloorplanZoneCell extends StatelessWidget {
       letterSpacing: 0,
     );
     final edge = width < 72 ? 5.0 : 8.0;
-    final room = width - 2 * edge - (slim && isOk ? 18 : 0);
+    final room = width - 2 * edge - (slim && marks.isNotEmpty ? 18 : 0);
     final scaler = _nameScaler(
       context,
       style,
@@ -381,7 +399,7 @@ class _FloorplanZoneCell extends StatelessWidget {
                 ),
               ),
             ),
-            ?badge,
+            if (marks.isNotEmpty) _badges(ground, marks, small: true),
           ],
         ),
       );
@@ -402,6 +420,12 @@ class _FloorplanZoneCell extends StatelessWidget {
     final nameBottom = 6 + painter.height;
     final nameRight = edge + painter.width;
     painter.dispose();
+    // Com um nome comprido os selos ficavam por cima dele.
+    if (marks.isNotEmpty &&
+        nameBottom > height - 26 &&
+        nameRight > width - 8 - 19 * marks.length) {
+      marks = [status.tasksMark];
+    }
 
     // Numa divisão baixa e larga o móvel cabe ao lado do nome, e não por baixo.
     final tall = height - 12;
@@ -410,7 +434,8 @@ class _FloorplanZoneCell extends StatelessWidget {
     final free = height - top - 6;
     final side = math.min(math.min(width - 12, free), _maxFurniture(free));
     // Sem folga para os dois lado a lado, o móvel chega-se para a esquerda.
-    final beside = isOk && (width - side) / 2 < 26;
+    final reserve = 5.0 + 19 * marks.length;
+    final beside = marks.isNotEmpty && (width - side) / 2 < reserve + 2;
     return Stack(
       children: [
         Positioned(
@@ -434,22 +459,22 @@ class _FloorplanZoneCell extends StatelessWidget {
         if (side >= 18 && !furnished)
           Positioned(
             left: 6,
-            right: beside ? 24 : 6,
+            right: beside ? reserve : 6,
             top: top,
             bottom: 6,
             child: Center(
               child: LuminaZoneFurniture(
                 kind: zone.kind,
-                size: beside ? math.min(side, width - 30) : side,
+                size: beside ? math.min(side, width - 6 - reserve) : side,
                 isDark: onDark,
               ),
             ),
           ),
-        if (badge != null)
+        if (marks.isNotEmpty)
           Positioned(
             right: selected ? 9 : 6,
             bottom: selected ? 9 : 6,
-            child: badge,
+            child: _badges(ground, marks, small: width < 56),
           ),
         // Quatro cantos de seleção, nunca um visto, que é do «Em dia».
         if (selected)
@@ -512,19 +537,25 @@ class _FloorplanZoneCell extends StatelessWidget {
       .map((word) => luminaTextWidth(context, word, style, scaler))
       .reduce(math.max);
 
-  Widget _okBadge(LuminaPalette ground, {required bool small}) {
-    final color = ground.success.foreground;
-    return Container(
-      key: Key('floorplan-zone-ok-${zone.id}'),
-      padding: EdgeInsets.all(small ? 1 : 2),
-      decoration: BoxDecoration(
-        color: ground.success.background,
-        shape: BoxShape.circle,
-        border: Border.all(color: color, width: 1.2),
-      ),
-      child: Icon(Icons.check_rounded, size: small ? 10 : 12, color: color),
-    );
-  }
+  Widget _badges(
+    LuminaPalette ground,
+    List<ZoneMark> marks, {
+    required bool small,
+  }) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 3,
+    children: [
+      // O das tarefas fica sempre no canto.
+      for (final mark in marks.reversed)
+        ZoneMarkBadge(
+          key: Key('floorplan-zone-${mark.name}-${zone.id}'),
+          mark,
+          ground: ground,
+          count: mark == ZoneMark.open ? status.open : null,
+          small: small,
+        ),
+    ],
+  );
 }
 
 /// Cor do fundo atrás do nome: a do chão, quase opaca, para o nome se ler por

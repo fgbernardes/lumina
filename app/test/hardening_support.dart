@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/feedback/lumina_feedback.dart';
 import 'package:lumina/app.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/router/app_router.dart';
@@ -276,7 +277,11 @@ class AuditHousehold {
     avatars: avatars,
     luma: luma,
     clock: () => auditNow,
+    haptics: (cue) async => cues.add(cue),
   );
+
+  /// As respostas táteis pedidas, por ordem.
+  final cues = <LuminaCue>[];
 
   static const _others = [
     SpaceMember(

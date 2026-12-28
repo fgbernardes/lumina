@@ -11,9 +11,11 @@ import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
+import '../../shared/widgets/lumina_list_tail.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
 import '../../data/repositories/expenses_repository.dart';
+import '../../data/repositories/list_limits.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
@@ -299,6 +301,9 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
     final t = AppLocalizations.of(context);
     final spaceId = widget.spaceId;
     final list = ref.watch(expensesForSpaceProvider(spaceId));
+    final expensesList = (LongList.expenses, spaceId);
+    final limit = ref.watch(listLimitProvider(expensesList));
+    void retryList() => ref.invalidate(expensesForSpaceProvider(spaceId));
     final settlements = ref.watch(settlementsForSpaceProvider(spaceId));
     final members = ref.watch(spaceMembersForSpaceProvider(spaceId));
     final myId = ref.watch(authRepositoryProvider).userId;
@@ -321,12 +326,16 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: list.when(
+        // Ao ver mais ou ao falhar uma atualização, a lista não desaparece.
+        skipLoadingOnReload: true,
+        skipError: true,
         loading: () => const LuminaSkeletonList(),
-        error: (_, _) => ListView(
+        error: (e, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             LuminaLoadError(
               message: t.expensesLoadError,
+              error: e,
               onRetry: () {
                 ref.invalidate(expensesForSpaceProvider(spaceId));
                 ref.invalidate(settlementsForSpaceProvider(spaceId));
@@ -335,8 +344,9 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
             ),
           ],
         ),
-        data: (items) => LayoutBuilder(
+        data: (rows) => LayoutBuilder(
           builder: (context, constraints) {
+            final (shown: items, :hasMore) = cutToLimit(rows, limit);
             final page = luminaPagePadding(context, constraints.maxWidth);
             return CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -344,10 +354,16 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
                 SliverPadding(
                   padding: page.copyWith(top: LuminaSpacing.sm, bottom: 0),
                   sliver: SliverToBoxAdapter(
-                    child: _BalanceBanner(
-                      spaceId: spaceId,
-                      onCreate: widget.onCreate,
-                      onSettle: widget.onSettle,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LuminaStaleNotice(value: list, onRetry: retryList),
+                        _BalanceBanner(
+                          spaceId: spaceId,
+                          onCreate: widget.onCreate,
+                          onSettle: widget.onSettle,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -394,23 +410,32 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
                     ),
                   ),
                 SliverPadding(
-                  padding: page.copyWith(top: 0),
+                  padding: page.copyWith(top: 0, bottom: 0),
                   sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _SettlementsSection(
-                          spaceId: spaceId,
-                          value: settlements,
-                          names: names,
-                          isAdmin: isAdmin,
-                          deleting: _deleting,
-                          onDeleteSettlement: _deleteSettlement,
-                        ),
-                        const SizedBox(height: LuminaSpacing.sm),
-                        LuminaLumaBanner(message: t.expensesSettleLumaTip),
-                      ],
+                    child: LuminaListTail(
+                      list: expensesList,
+                      value: list,
+                      hasMore: hasMore,
+                      shown: items.length,
+                      onRetry: retryList,
                     ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: page.copyWith(top: 0, bottom: 0),
+                  sliver: _SettlementsSection(
+                    spaceId: spaceId,
+                    value: settlements,
+                    names: names,
+                    isAdmin: isAdmin,
+                    deleting: _deleting,
+                    onDeleteSettlement: _deleteSettlement,
+                  ),
+                ),
+                SliverPadding(
+                  padding: page.copyWith(top: LuminaSpacing.sm),
+                  sliver: SliverToBoxAdapter(
+                    child: LuminaLumaBanner(message: t.expensesSettleLumaTip),
                   ),
                 ),
               ],
@@ -436,12 +461,45 @@ class _BalanceBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
     final value = ref.watch(myBalanceProvider(spaceId));
+    // Os botões ficam sempre à vista: sem o saldo também se registam despesas.
+    final actions = Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        FilledButton.icon(
+          key: const Key('expenses-create'),
+          onPressed: onCreate,
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(t.expensesCreate),
+        ),
+        OutlinedButton.icon(
+          key: const Key('expenses-settle'),
+          onPressed: onSettle,
+          icon: const Icon(Icons.handshake_outlined, size: 18),
+          label: Text(t.expensesSettle),
+        ),
+      ],
+    );
     return value.when(
-      loading: () => const LuminaLoading(padding: 12),
-      error: (_, _) => LuminaInlineError(
-        key: const Key('expenses-balance-error'),
-        message: t.expensesLoadError,
-        onRetry: () => ref.invalidate(myBalanceProvider(spaceId)),
+      loading: () => LuminaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [const LuminaLoading(padding: 12), actions],
+        ),
+      ),
+      error: (e, _) => LuminaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LuminaInlineError(
+              key: const Key('expenses-balance-error'),
+              message: t.expensesBalanceError,
+              error: e,
+              onRetry: () => ref.invalidate(myBalanceProvider(spaceId)),
+            ),
+            actions,
+          ],
+        ),
       ),
       data: (cents) {
         final text = cents > 0
@@ -472,24 +530,7 @@ class _BalanceBanner extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    key: const Key('expenses-create'),
-                    onPressed: onCreate,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(t.expensesCreate),
-                  ),
-                  OutlinedButton.icon(
-                    key: const Key('expenses-settle'),
-                    onPressed: onSettle,
-                    icon: const Icon(Icons.handshake_outlined, size: 18),
-                    label: Text(t.expensesSettle),
-                  ),
-                ],
-              ),
+              actions,
             ],
           ),
         );
@@ -749,9 +790,21 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(expensesForSpaceProvider(widget.spaceId));
+          ref.invalidate(myBalanceProvider(widget.spaceId));
+          ref.invalidate(myDashboardProvider(widget.spaceId));
+          ref.invalidate(spaceDashboardProvider(widget.spaceId));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.expensesCreateError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.expensesCreateError,
+            creating: true,
+          );
         });
       }
     }
@@ -778,9 +831,10 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
           : _submit,
       children: membersAsync.when(
         loading: () => const [LuminaLoading()],
-        error: (_, _) => [
+        error: (e, _) => [
           LuminaInlineError(
             message: t.expensesMembersError,
+            error: e,
             onRetry: () =>
                 ref.invalidate(spaceMembersForSpaceProvider(widget.spaceId)),
           ),
@@ -964,40 +1018,63 @@ class _SettlementsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
+    final list = (LongList.settlements, spaceId);
+    final limit = ref.watch(listLimitProvider(list));
+    void retry() => ref.invalidate(settlementsForSpaceProvider(spaceId));
     return value.when(
-      loading: () => const LuminaLoading(padding: LuminaSpacing.md),
-      error: (_, _) => LuminaInlineError(
-        key: const Key('expenses-settlements-error'),
-        message: t.expensesSettleLoadError,
-        onRetry: () => ref.invalidate(settlementsForSpaceProvider(spaceId)),
+      skipLoadingOnReload: true,
+      skipError: true,
+      loading: () => const SliverToBoxAdapter(
+        child: LuminaLoading(padding: LuminaSpacing.md),
       ),
-      data: (items) {
-        if (items.isEmpty) return const SizedBox.shrink();
+      error: (e, _) => SliverToBoxAdapter(
+        child: LuminaInlineError(
+          key: const Key('expenses-settlements-error'),
+          message: t.expensesSettleLoadError,
+          error: e,
+          onRetry: retry,
+        ),
+      ),
+      data: (rows) {
+        final (shown: items, :hasMore) = cutToLimit(rows, limit);
+        if (items.isEmpty && !value.hasError) {
+          return const SliverToBoxAdapter();
+        }
         String label(Settlement s) => t.expensesSettleLabel(
           names[s.fromUser] ?? t.dashUnknownMember,
           formatEuros(s.amountCents),
           names[s.toUser] ?? t.dashUnknownMember,
         );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        return SliverList.list(
           children: [
             LuminaSectionHeader(
               key: const Key('expenses-settlements'),
               title: t.expensesSettlements,
             ),
-            LuminaCardGrid(
-              children: [
-                for (final s in items)
-                  _SettlementTile(
-                    settlement: s,
-                    label: label(s),
-                    busy: deleting.contains(s.id),
-                    onDelete:
-                        canDeleteSettlement(settlement: s, isAdmin: isAdmin)
-                        ? () => onDeleteSettlement(s, label(s))
-                        : null,
-                  ),
-              ],
+            if (value.hasError)
+              LuminaInlineError(
+                key: const Key('expenses-settlements-error'),
+                message: t.errorShowingPrevious,
+                error: value.error,
+                onRetry: retry,
+              ),
+            ...luminaCardRows(context, items.length, (index) {
+              final s = items[index];
+              return _SettlementTile(
+                settlement: s,
+                label: label(s),
+                busy: deleting.contains(s.id),
+                onDelete: canDeleteSettlement(settlement: s, isAdmin: isAdmin)
+                    ? () => onDeleteSettlement(s, label(s))
+                    : null,
+              );
+            }),
+            LuminaListTail(
+              list: list,
+              value: value,
+              hasMore: hasMore,
+              shown: items.length,
+              onRetry: retry,
             ),
           ],
         );
@@ -1155,9 +1232,22 @@ class _CreateSettlementDialogState
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(settlementsForSpaceProvider(widget.spaceId));
+          ref.invalidate(settlementPeopleForSpaceProvider(widget.spaceId));
+          ref.invalidate(myBalanceProvider(widget.spaceId));
+          ref.invalidate(myDashboardProvider(widget.spaceId));
+          ref.invalidate(spaceDashboardProvider(widget.spaceId));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.expensesSettleError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.expensesSettleError,
+            creating: true,
+          );
         });
       }
     }
@@ -1257,6 +1347,7 @@ class _CreateSettlementDialogState
         if (membersAsync.hasError)
           LuminaInlineError(
             message: t.expensesMembersError,
+            error: membersAsync.error,
             onRetry: () =>
                 ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
           )

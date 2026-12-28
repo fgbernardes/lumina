@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/enums.dart';
 import '../../domain/models/points_event.dart';
+import 'paged_rows.dart';
 
 /// Limite de ajuste manual de pontos alinhado com a migração 0021 (M2).
 const int kMaxPointsAdjust = 10000;
@@ -37,13 +38,17 @@ class SupabasePointsRepository implements PointsRepository {
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw StateError('Sem sessão');
-    final rows = await _client
-        .from('points_events')
-        .select(_columns)
-        .eq('space_id', spaceId)
-        .eq('user_id', uid)
-        .order('created_at', ascending: false)
-        .limit(limit);
+    final rows = await fetchRecent(
+      limit,
+      (from, to) => _client
+          .from('points_events')
+          .select(_columns)
+          .eq('space_id', spaceId)
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .order('id', ascending: true)
+          .range(from, to),
+    );
     return [for (final row in rows) pointsEventFromRow(row)];
   }
 

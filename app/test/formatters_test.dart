@@ -71,7 +71,7 @@ void main() {
 
   test('rótulos da Luma e linha do item', () {
     expect(proposalStatusLabel(t, ProposalStatus.pending), 'Pendente');
-    expect(recurrenceLabel(t, Recurrence.monthly), 'Todo o mês (dia 1)');
+    expect(recurrenceLabel(t, Recurrence.monthly), 'Todos os meses (dia 1)');
     expect(assignmentModeLabel(t, AssignmentMode.rotation), 'Rotação');
     expect(lumaReasonLabel(t, 'fixa'), 'Responsável fixo');
     expect(lumaReasonLabel(t, 'rotação'), 'Rotação');

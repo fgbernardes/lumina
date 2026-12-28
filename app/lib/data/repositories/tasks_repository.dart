@@ -8,7 +8,12 @@ import 'paged_rows.dart';
 
 /// Tarefas do espaço: tabela `tasks` (0003) mais as RPCs que já existiam.
 abstract class TasksRepository {
-  Future<List<Task>> listForSpace(String spaceId);
+  /// Traz todas as que faltam fechar e, das confirmadas e das canceladas, as
+  /// [historyLimit] mais recentes de cada.
+  Future<List<Task>> listForSpace(
+    String spaceId, {
+    int historyLimit = SupabaseTasksRepository.defaultListLimit,
+  });
   Future<Task> create({
     required String spaceId,
     required String title,
@@ -58,15 +63,11 @@ bool isPendingTask({required String status, required bool verified}) =>
 const pendingTasksFilter =
     'status.in.(todo,in_progress),and(status.eq.done,verified_at.is.null)';
 
-/// O resto: concluídas já confirmadas e canceladas.
-const historyTasksFilter =
-    'status.eq.cancelled,and(status.eq.done,verified_at.not.is.null)';
-
 class SupabaseTasksRepository implements TasksRepository {
   SupabaseTasksRepository(this._client);
   final SupabaseClient _client;
 
-  /// Tamanho de cada página das pendentes e teto do histórico (R-44).
+  /// Tamanho de cada página das pendentes e medida do histórico (R-44).
   static const int defaultListLimit = 200;
 
   static const _columns =
@@ -75,7 +76,10 @@ class SupabaseTasksRepository implements TasksRepository {
       'conceived_by, planned_by, rule_id';
 
   @override
-  Future<List<Task>> listForSpace(String spaceId) async {
+  Future<List<Task>> listForSpace(
+    String spaceId, {
+    int historyLimit = defaultListLimit,
+  }) async {
     final results = await Future.wait([
       // Pendentes: todas, em páginas, porque o servidor também limita as linhas.
       fetchAllById(defaultListLimit, (afterId) {
@@ -87,14 +91,31 @@ class SupabaseTasksRepository implements TasksRepository {
         if (afterId != null) query = query.gt('id', afterId);
         return query.order('id', ascending: true).limit(defaultListLimit);
       }),
-      // Histórico: só as mais recentes.
-      _client
-          .from('tasks')
-          .select(_columns)
-          .eq('space_id', spaceId)
-          .or(historyTasksFilter)
-          .order('created_at', ascending: false)
-          .limit(defaultListLimit),
+      // Confirmadas: pela data em que se fizeram. Pela de criação, uma tarefa
+      // antiga acabada hoje ficava de fora.
+      fetchRecent(
+        historyLimit,
+        (from, to) => _client
+            .from('tasks')
+            .select(_columns)
+            .eq('space_id', spaceId)
+            .eq('status', 'done')
+            .not('verified_at', 'is', null)
+            .order('completed_at', ascending: false)
+            .order('id', ascending: true)
+            .range(from, to),
+      ),
+      fetchRecent(
+        historyLimit,
+        (from, to) => _client
+            .from('tasks')
+            .select(_columns)
+            .eq('space_id', spaceId)
+            .eq('status', 'cancelled')
+            .order('created_at', ascending: false)
+            .order('id', ascending: true)
+            .range(from, to),
+      ),
     ]);
     return sortTasks([
       for (final row in mergeRowsById(results)) taskFromRow(row),

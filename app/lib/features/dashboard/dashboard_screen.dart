@@ -659,8 +659,8 @@ class _AsyncList<T> extends StatelessWidget {
     final t = AppLocalizations.of(context);
     return value.when(
       loading: () => const LuminaSkeletonList(),
-      error: (_, _) =>
-          LuminaLoadError(message: t.dashLoadError, onRetry: onRetry),
+      error: (e, _) =>
+          LuminaLoadError(message: t.dashLoadError, error: e, onRetry: onRetry),
       data: (d) => RefreshIndicator(
         onRefresh: _refresh,
         child: LuminaPageList(
