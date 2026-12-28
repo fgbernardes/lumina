@@ -232,10 +232,7 @@ select is(pg_temp.como('carla', $$ select verify_task({criei}) $$), '', 'a Carla
 select is(pg_temp.como('carla', $$ select verify_task({deram}) $$), '', 'a Carla confirma uma tarefa dela que o admin fez por ela');
 select is(pg_temp.como('carla', $$ select verify_task({alheia}) $$),
   '42501 Não podes confirmar uma tarefa que não vês', 'a Carla não confirma uma tarefa que não vê');
--- Defeito conhecido, por corrigir numa migração nova: sem responsável, a condição
--- da verify_task dá null em vez de false e a confirmação passa. O todo não deixa a
--- suite falhar por isso; no dia da correção este teste passa e a linha do todo sai.
-select todo('a verify_task deixa confirmar uma tarefa sem responsável a quem não a vê', 1);
+-- Corrigido na 0041: sem responsável, a condição dava null e a confirmação passava
 select is(pg_temp.como('carla', $$ select verify_task({solta}) $$),
   '42501 Não podes confirmar uma tarefa que não vês', 'nem uma que não tem responsável');
 

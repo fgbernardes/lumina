@@ -9,6 +9,15 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `fix/confirmar-tarefa-sem-responsavel`
+
+- **Defeito:** um membro sem acesso às tarefas dos outros conseguia confirmar, por chamada direta à `verify_task`, uma tarefa que não vê, se ela não tivesse responsável ou se quem a criou já tivesse apagado a conta.
+- **Correção:** migração nova `0041_verify_task_unseen.sql`, só na base local. Muda uma condição, o resto da função fica como na `0022`. A app não muda.
+- **Número da migração:** a `0038`, a `0039` e a `0040` já estão usadas noutros ramos com PR aberto. A `0041` não depende delas, mas em produção as migrações aplicam-se por ordem de número.
+- **Branch a partir de** `feat/pre-1-0-hardening-a11y-e2e-tests` (PR #58), onde o defeito estava assinalado como conhecido. Tem de entrar depois dele.
+- **Testes:** `0041_verify_task_unseen.test.sql` (14 asserções) falha antes da correção e passa depois. O caso em `reforco_07_regras.test.sql` deixou de ser um defeito conhecido.
+- **Validação local (28/12/2026):** `dart format` e `flutter analyze` limpos, 898 testes Flutter e 46 ficheiros pgTAP (1181 asserções) sem falhas e sem defeitos conhecidos assinalados. Por cima das migrações `0038` a `0040` dos outros ramos: 49 ficheiros e 1323 asserções, sem falhas.
+
 ## Branch `feat/pre-1-0-hardening-a11y-e2e-tests` (endurecimento antes da 1.0)
 - Branch a partir do `main` (`99a30d5`) a 27/12/2026, já com o `1c31532`. Sem migrações.
 - **Modo escuro e contraste:** todos os ecrãs, diálogos, menus e avisos revistos em claro e em escuro: texto com pelo menos 4,5:1, contornos e ícones com pelo menos 3:1, só com a paleta oficial. O turquesa não é cor de ação sobre fundos claros.
@@ -20,7 +29,7 @@
 - **Textos corrigidos:** apagar uma zona dizia que as regras da Luma eram removidas, mas ficam apenas sem zona. «Os teus dados» dizia que o ecrã de eliminar a conta não existia.
 - **Testes da app:** `hardening_*_test.dart` (108 cenários em 3 tamanhos, em claro e escuro, mais alvos, foco, letra grande e cores) e `e2e_*_test.dart` (fluxos completos com um servidor em memória que segue as regras da base de dados).
 - **Testes da base de dados:** 8 ficheiros `reforco_*.test.sql` com 408 asserções novas. Para medir a cobertura, estragaram-se de propósito 1475 regras, uma de cada vez: as que passavam sem ninguém dar por isso baixaram de pelo menos 405 para 113, e essas não têm efeito prático.
-- **Defeito encontrado, por corrigir:** a `verify_task` (`0022`) não trata bem as tarefas feitas sem responsável quando quem confirma não vê as tarefas dos outros. Gravidade baixa: só entre membros da mesma casa. Não se chega lá pelos ecrãs da app. Está em `reforco_07_regras.test.sql` como defeito conhecido (`todo`). A correção pede uma migração nova e fica à espera de decisão do Filipe.
+- **Defeito encontrado, corrigido na `0041`:** a `verify_task` (`0022`) não tratava bem as tarefas feitas sem responsável quando quem confirma não vê as tarefas dos outros. Gravidade baixa: só entre membros da mesma casa e sem caminho pelos ecrãs da app. Ver a secção do branch `fix/confirmar-tarefa-sem-responsavel`.
 - **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 896 testes Flutter e 45 ficheiros pgTAP (1167 asserções) sem falhas, com o defeito acima assinalado.
 
 ## Branch `feat/visual-qa-and-sims-r2` (correções de Design QA e upgrades visuais The Sims R2)
