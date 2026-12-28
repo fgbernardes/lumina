@@ -1,3 +1,8 @@
+// Os campos de venda dos catálogos existem, mas na 1.0 ninguém os preenche
+// (ADR-065).
+// ignore_for_file: unused_element_parameter
+
+import 'customization_item.dart';
 import 'decor_parts.dart';
 import 'enums.dart';
 import 'plant.dart';
@@ -18,7 +23,7 @@ enum DecorCategory {
 
 /// Catálogo fechado de objetos. As chaves são as da base de dados (0040) e o
 /// tamanho é em células da planta, na rotação 0.
-enum DecorItem {
+enum DecorItem implements CustomizationItem {
   sofa('sofa_2', DecorCategory.living, 3, 1),
   armchair('armchair', DecorCategory.living, 1, 1),
   coffeeTable('coffee_table', DecorCategory.living, 2, 1),
@@ -72,12 +77,23 @@ enum DecorItem {
   pallet('pallet', DecorCategory.warehouse, 2, 2),
   handTruck('hand_truck', DecorCategory.warehouse, 1, 2);
 
-  const DecorItem(this.key, this.category, this.width, this.height);
+  const DecorItem(
+    this.key,
+    this.category,
+    this.width,
+    this.height, {
+    this.priceCents,
+    this.unlockKey,
+  });
 
   final String key;
   final DecorCategory category;
   final int width;
   final int height;
+  @override
+  final int? priceCents;
+  @override
+  final String? unlockKey;
 
   /// Os tapetes ficam no chão, por baixo dos outros objetos.
   bool get isRug => this == rugRound;
@@ -118,7 +134,7 @@ enum DecorItem {
 }
 
 /// Chãos à escolha. Nulo é o chão de sempre, pelo tipo da divisão.
-enum DecorFloor {
+enum DecorFloor implements CustomizationItem {
   woodLight('floor_wood_light'),
   woodHoney('floor_wood_honey'),
   tileMint('floor_tile_mint'),
@@ -128,15 +144,19 @@ enum DecorFloor {
   grass('floor_grass'),
   carpetLavender('floor_carpet_lavender');
 
-  const DecorFloor(this.key);
+  const DecorFloor(this.key, {this.priceCents, this.unlockKey});
   final String key;
+  @override
+  final int? priceCents;
+  @override
+  final String? unlockKey;
 
   static DecorFloor? fromKey(String? key) =>
       values.where((f) => f.key == key).firstOrNull;
 }
 
 /// Cores de parede à escolha. Nulo é a cor de sempre.
-enum DecorWall {
+enum DecorWall implements CustomizationItem {
   ink('wall_ink'),
   greenNight('wall_green_night'),
   tealNight('wall_teal_night'),
@@ -144,8 +164,12 @@ enum DecorWall {
   lavenderNight('wall_lavender_night'),
   amberNight('wall_amber_night');
 
-  const DecorWall(this.key);
+  const DecorWall(this.key, {this.priceCents, this.unlockKey});
   final String key;
+  @override
+  final int? priceCents;
+  @override
+  final String? unlockKey;
 
   static DecorWall? fromKey(String? key) =>
       values.where((w) => w.key == key).firstOrNull;
@@ -185,6 +209,7 @@ class DecorObject {
     required this.y,
     this.rotation = 0,
     this.colors = const {},
+    this.pebbles = false,
     this.plant,
   });
 
@@ -200,6 +225,10 @@ class DecorObject {
   /// Cor escolhida para cada parte, pelas chaves da base de dados. Uma parte que
   /// falta tem a cor de origem.
   final Map<String, String> colors;
+
+  /// Pedras brancas por cima da terra de uma planta (ADR-065). Desligadas de
+  /// origem.
+  final bool pebbles;
 
   /// Como está a planta. Nulo nos outros objetos e numa planta por guardar.
   final PlantState? plant;
@@ -226,6 +255,7 @@ class DecorObject {
     int? y,
     int? rotation,
     Map<String, String>? colors,
+    bool? pebbles,
   }) => DecorObject(
     id: id,
     catalogKey: catalogKey,
@@ -233,6 +263,7 @@ class DecorObject {
     y: y ?? this.y,
     rotation: rotation ?? this.rotation,
     colors: colors ?? this.colors,
+    pebbles: pebbles ?? this.pebbles,
     plant: plant,
   );
 
@@ -245,6 +276,7 @@ class DecorObject {
       other.y == y &&
       other.rotation == rotation &&
       other.plant == plant &&
+      other.pebbles == pebbles &&
       other.colors.length == colors.length &&
       colors.entries.every((c) => other.colors[c.key] == c.value);
 
@@ -256,6 +288,7 @@ class DecorObject {
     y,
     rotation,
     plant,
+    pebbles,
     Object.hashAllUnordered(colors.values),
   );
 }

@@ -1,9 +1,15 @@
+// Os campos de venda dos catálogos existem, mas na 1.0 ninguém os preenche
+// (ADR-065).
+// ignore_for_file: unused_element_parameter
+
 /// Partes de um objeto que podem mudar de cor e cores à escolha (ADR-062). As
 /// chaves e as combinações são as da base de dados (0040).
 library;
 
+import 'customization_item.dart';
+
 /// Cores à escolha: as seis da paleta aprovada e três tons de madeira.
-enum DecorColor {
+enum DecorColor implements CustomizationItem {
   teal('color_teal', 0xFF00BFA6),
   green('color_green', 0xFF00796B),
   petrol('color_petrol', 0xFF263D42),
@@ -14,9 +20,13 @@ enum DecorColor {
   woodHoney('color_wood_honey', 0xFFD8A264),
   woodDark('color_wood_dark', 0xFFA8875B);
 
-  const DecorColor(this.key, this.argb);
+  const DecorColor(this.key, this.argb, {this.priceCents, this.unlockKey});
   final String key;
   final int argb;
+  @override
+  final int? priceCents;
+  @override
+  final String? unlockKey;
 
   static DecorColor? fromKey(String? key) =>
       values.where((c) => c.key == key).firstOrNull;

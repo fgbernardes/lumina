@@ -7,6 +7,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/color_theme_provider.dart';
 import 'core/theme/lumina_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
+import 'shared/avatars/member_avatars.dart';
 import 'shared/widgets/lumina_focus_ring.dart';
 
 class LuminaApp extends ConsumerWidget {
@@ -27,7 +28,8 @@ class LuminaApp extends ConsumerWidget {
       GlobalCupertinoLocalizations.delegate,
     ],
     routerConfig: ref.watch(routerProvider),
-    builder: (_, child) =>
-        LuminaFocusRing(child: child ?? const SizedBox.shrink()),
+    builder: (_, child) => LuminaFocusRing(
+      child: MemberAvatarsScope(child: child ?? const SizedBox.shrink()),
+    ),
   );
 }

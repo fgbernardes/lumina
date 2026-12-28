@@ -1,7 +1,7 @@
 /// Servidor de faz de conta com memória, para os testes de ponta a ponta.
 ///
 /// Guarda contas, espaços e tudo o que lá vive e cumpre as mesmas regras da
-/// base de dados (migrações 0001 a 0037): quem vê, quem muda, quem confirma e
+/// base de dados (migrações 0001 a 0041): quem vê, quem muda, quem confirma e
 /// o que fica ligado a quê. O que uma pessoa faz no seu telemóvel aparece no
 /// das outras, e o que a base de dados recusa também aqui é recusado, com o
 /// mesmo código de erro. As regras em si são testadas em pgTAP.
@@ -16,6 +16,9 @@ import 'package:lumina/core/errors/friendly_error.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/data/repositories/account_repository.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/data/repositories/avatars_repository.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
+import 'package:lumina/domain/models/saved_avatar.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/floorplan_repository.dart';
@@ -137,6 +140,7 @@ class HouseServer {
   final _plans = <Floorplan>[];
   final _zones = <Zone>[];
   final _decorations = <String, ZoneDecoration>{};
+  final _avatars = <SavedAvatar>[];
   final _tasks = <Task>[];
   final _supplies = <TaskSupply>[];
   final _items = <_Item>[];
@@ -209,6 +213,8 @@ class HouseServer {
   }
 
   // O que os testes consultam sem passar pela app.
+
+  List<SavedAvatar> get allAvatars => List.unmodifiable(_avatars);
 
   Person person(String name) => _people.firstWhere((p) => p.name == name);
   bool hasPerson(String email) => _people.any((p) => p.email == email);
@@ -378,6 +384,7 @@ class HouseServer {
   /// primeira pessoa que quem sai convidou, ou para a mais antiga (R-25), e
   /// um espaço sem mais ninguém desaparece com a conta.
   void _deletePerson(String userId) {
+    _avatars.removeWhere((a) => a.ownerId == userId);
     for (final m in _members.where((m) => m.userId == userId).toList()) {
       final others = _members
           .where((x) => x.spaceId == m.spaceId && x != m)
@@ -515,6 +522,7 @@ class HouseDevice {
       invites: _InvitesTable(server, auth),
       floorplan: _FloorplanTables(server, auth),
       decorations: _DecorationTables(server, auth),
+      avatars: _AvatarsTable(server, auth),
       tasks: _TasksTable(server, auth),
       shopping: _ShoppingTable(server, auth),
       expenses: _ExpenseTables(server, auth),
@@ -1061,6 +1069,50 @@ class _DecorationTables extends _Table implements ZoneDecorationRepository {
           action,
         );
       });
+}
+
+/// Tabela `avatars` (0041): cada pessoa muda os seus, e vê também os de quem
+/// partilha um espaço com ela.
+class _AvatarsTable extends _Table implements AvatarsRepository {
+  _AvatarsTable(super.server, super.auth);
+
+  late final _rows = FakeAvatars(server._avatars, () => me);
+
+  Future<T> _save<T>(Future<T> Function() change) async {
+    await server._write('avatars', () {});
+    return change();
+  }
+
+  @override
+  Future<List<SavedAvatar>> listVisible() => server._read(
+    () => [
+      for (final a in server._avatars)
+        if (a.ownerId == me ||
+            server._members.any(
+              (m) => m.userId == a.ownerId && server._isMember(m.spaceId, me),
+            ))
+          a,
+    ],
+  );
+
+  @override
+  Future<void> savePerson(PersonAvatarRecipe recipe) =>
+      _save(() => _rows.savePerson(recipe));
+
+  @override
+  Future<String> addAnimal(String name, AnimalAvatarRecipe recipe) =>
+      _save(() => _rows.addAnimal(name, recipe));
+
+  @override
+  Future<void> saveAnimal(String id, AnimalAvatarRecipe recipe) =>
+      _save(() => _rows.saveAnimal(id, recipe));
+
+  @override
+  Future<void> renameAnimal(String id, String name) =>
+      _save(() => _rows.renameAnimal(id, name));
+
+  @override
+  Future<void> deleteAnimal(String id) => _save(() => _rows.deleteAnimal(id));
 }
 
 class _TasksTable extends _Table implements TasksRepository {

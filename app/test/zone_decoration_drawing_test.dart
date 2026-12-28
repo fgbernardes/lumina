@@ -15,6 +15,7 @@ import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/decoration/decor_items_paint.dart';
 import 'package:lumina/features/floorplan/decoration/decor_objects.dart';
 import 'package:lumina/features/floorplan/decoration/decor_surfaces.dart';
+import 'package:lumina/features/floorplan/floorplan_grid.dart';
 import 'package:lumina/features/floorplan/floorplan_walls.dart';
 import 'package:lumina/features/floorplan/zone_floor.dart';
 import 'package:lumina/shared/widgets/lumina_illustrations.dart';
@@ -45,6 +46,7 @@ Future<List<Color>> _pixels(
   DecorItem item, {
   Map<DecorPart, DecorColor> colors = const {},
   PlantState plant = PlantState.best,
+  bool pebbles = false,
 }) async {
   final width = item.width * 40 + 12, height = item.height * 40 + 12;
   final at = await _render(Size(width * 1.0, height * 1.0), (canvas) {
@@ -56,6 +58,7 @@ Future<List<Color>> _pixels(
       ink: LuminaTokens.azulPetroleo,
       colors: colors,
       plant: plant,
+      pebbles: pebbles,
     );
   });
   return [
@@ -187,6 +190,22 @@ void main() {
             expect(leaves, greaterThan(10), reason: '${item.key} sem folhas');
           }
         }
+      }
+    });
+
+    test('as pedras brancas clareiam a terra de cada planta', () async {
+      for (final item in DecorItem.values.where((i) => i.isPlant)) {
+        final plain = await _pixels(item);
+        final white = await _pixels(item, pebbles: true);
+        final changed = [
+          for (var i = 0; i < plain.length; i++)
+            if (plain[i] != white[i]) i,
+        ];
+        expect(changed, isNotEmpty, reason: item.key);
+        double light(List<Color> all) =>
+            [for (final i in changed) all[i].computeLuminance()]
+                .fold(0, (a, b) => a + b);
+        expect(light(white), greaterThan(light(plain)), reason: item.key);
       }
     });
 
@@ -343,6 +362,33 @@ void main() {
         for (final kind in ZoneKind.values) {
           final floor = palette.zones.of(kind);
           check(ground, floor, onDark, kind.name);
+        }
+      }
+    });
+  }
+
+  for (final theme in LuminaColorTheme.values) {
+    test('o nome lê-se por cima de qualquer móvel em ${theme.name}', () {
+      // Por baixo do fundo do nome pode estar a imagem mais clara ou a mais
+      // escura.
+      void check(Color name, Color floor, String where) {
+        for (final under in const [Colors.black, Colors.white]) {
+          final plate = Color.alphaBlend(namePlateColor(floor), under);
+          expect(
+            contrastRatio(name, plate),
+            greaterThanOrEqualTo(4.5),
+            reason: '$where sobre $under',
+          );
+        }
+      }
+
+      for (final floor in DecorFloor.values) {
+        check(theme.light.scheme.onSurface, decorFloorColor(floor), floor.key);
+      }
+      for (final palette in [theme.light, theme.dark]) {
+        final ground = palette.darkZones ? theme.dark : theme.light;
+        for (final kind in ZoneKind.values) {
+          check(ground.scheme.onSurface, palette.zones.of(kind), kind.name);
         }
       }
     });

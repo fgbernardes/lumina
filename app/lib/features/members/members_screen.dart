@@ -161,6 +161,7 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(spaceMembersForSpaceProvider(spaceId));
+        ref.invalidate(avatarsProvider);
         ref.invalidate(pendingInvitesForSpaceProvider(spaceId));
         try {
           await Future.wait([

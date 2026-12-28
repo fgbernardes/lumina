@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 
+import 'package:lumina/features/avatars/avatar_editor.dart';
+import 'package:lumina/shared/avatars/avatar_view.dart';
+
 import 'e2e_support.dart';
 
 /// Casa com a Ana (dona) e o Rui (membro), cada um com a app já na casa.
@@ -325,5 +328,31 @@ void main() {
     expect(find.byKey(const Key('my-open')), findsOneWidget);
     await goTo(tester, 'Luma');
     expect(find.byKey(const Key('luma-admin-only')), findsOneWidget);
+  });
+
+  testWidgets('avatares: a Ana cria o seu e o Rui vê-o nos Membros', (
+    tester,
+  ) async {
+    final home = _Home();
+    await home.settleIn();
+    await pickUp(tester, home.anaDevice);
+    await openFromHome(tester, 'A minha conta');
+    await tapKey(tester, 'account-avatars');
+    await tapKey(tester, 'avatars-mine');
+    await tester.tap(find.byKey(AvatarEditorKeys.surprise));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AvatarEditorKeys.save));
+    await tester.pumpAndSettle();
+    final saved = home.server.allAvatars.single;
+    expect(saved.ownerId, home.ana.id);
+
+    await pickUp(tester, home.ruiDevice);
+    await openFromHome(tester, 'Membros');
+    expect(
+      tester
+          .widget<LuminaLayeredAvatar>(find.byType(LuminaLayeredAvatar).first)
+          .recipe,
+      saved.recipe,
+    );
   });
 }

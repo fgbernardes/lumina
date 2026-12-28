@@ -224,6 +224,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   const SizedBox(height: LuminaSpacing.md),
                   LuminaCardAction(
                     child: OutlinedButton.icon(
+                      key: const Key('account-avatars'),
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                GoRouter.maybeOf(context)
+                                    ?.push(AppRoutes.avatars),
+                      icon: const Icon(Icons.face_rounded),
+                      label: Text(t.accountAvatars),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LuminaCardAction(
+                    child: OutlinedButton.icon(
                       key: const Key('account-privacy'),
                       onPressed: _busy
                           ? null

@@ -77,6 +77,9 @@ void main() {
         AppRoutes.privacy,
         AppRoutes.points,
         AppRoutes.account,
+        AppRoutes.avatars,
+        AppRoutes.myAvatar,
+        AppRoutes.animalAvatar('a1'),
       ];
 
       final router = buildRouter(

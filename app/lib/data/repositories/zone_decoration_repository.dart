@@ -6,7 +6,7 @@ import '../../domain/models/plant.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../supabase_client.dart';
 
-/// Decoração das divisões da planta (0039 e 0040).
+/// Decoração das divisões da planta (0039 a 0041).
 abstract class ZoneDecorationRepository {
   /// Por id da divisão. Uma divisão sem nada guardado não aparece.
   Future<Map<String, ZoneDecoration>> listForSpace(String spaceId);
@@ -30,7 +30,7 @@ class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
       'id, '
       'zone_styles(floor_key, wall_color_key, updated_at), '
       'zone_objects(id, catalog_key, x, y, rotation, sort_order, colors, '
-      'updated_at, zone_plants(size, watered_at))';
+      'pebbles, updated_at, zone_plants(size, watered_at))';
 
   @override
   Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async =>
@@ -98,6 +98,7 @@ ZoneDecoration? _decorationFromRow(Map<String, dynamic> row, DateTime now) {
           y: _int(o['y']),
           rotation: _int(o['rotation']),
           colors: {...?(o['colors'] as Map?)?.cast<String, String>()},
+          pebbles: o['pebbles'] == true,
           plant: _plantFromRow(_related(o, 'zone_plants').firstOrNull, now),
         ),
     ],
@@ -135,6 +136,7 @@ Map<String, dynamic> saveDecorationParams(
         'rotation': o.rotation,
         'sort_order': order,
         'colors': o.colors,
+        'pebbles': o.pebbles,
       },
   ],
   'p_expected_updated_at': decoration.version,

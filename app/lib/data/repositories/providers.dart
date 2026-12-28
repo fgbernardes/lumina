@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/env.dart';
+import '../../domain/models/avatar_recipe.dart';
+import '../../domain/models/saved_avatar.dart';
 import '../../domain/models/dashboard.dart';
 import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
@@ -16,6 +18,7 @@ import '../../domain/models/task_supply.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../supabase_client.dart';
 import 'account_repository.dart';
+import 'avatars_repository.dart';
 import 'auth_repository.dart';
 import 'current_space_store.dart';
 import 'dashboard_repository.dart';
@@ -375,6 +378,28 @@ final zoneDecorationsForSpaceProvider = FutureProvider.autoDispose
       if (ref.watch(currentUserIdProvider) == null) return const {};
       return ref.watch(zoneDecorationRepositoryProvider).listForSpace(spaceId);
     }, retry: (_, _) => null);
+
+final avatarsRepositoryProvider = Provider<AvatarsRepository>(
+  (ref) => SupabaseAvatarsRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Os meus avatares e os de quem partilha um espaço comigo. Ligados ao
+/// utilizador e ao espaço atuais, para acompanharem quem se vê. Sem retry
+/// automático: sem eles, cada pessoa fica com o desenho de sempre.
+final avatarsProvider = FutureProvider<List<SavedAvatar>>((ref) {
+  if (ref.watch(currentUserIdProvider) == null) return const [];
+  ref.watch(currentSpaceProvider);
+  return ref.watch(avatarsRepositoryProvider).listVisible();
+}, retry: (_, _) => null);
+
+/// O avatar guardado de cada pessoa, pelo id dela.
+final memberAvatarsProvider = Provider<Map<String, PersonAvatarRecipe>>(
+  (ref) => {
+    for (final avatar in ref.watch(avatarsProvider).value ?? const [])
+      if (avatar.recipe case final PersonAvatarRecipe recipe)
+        avatar.ownerId: recipe,
+  },
+);
 
 /// Modelos de planta visíveis (globais e do espaço, via RLS).
 final floorplanTemplatesProvider =

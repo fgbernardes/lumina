@@ -8,7 +8,11 @@ import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/account_repository.dart';
+import 'package:lumina/core/errors/friendly_error.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
+import 'package:lumina/data/repositories/avatars_repository.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
+import 'package:lumina/domain/models/saved_avatar.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
 import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
@@ -1094,6 +1098,7 @@ ZoneDecoration careForPlant(
           y: o.y,
           rotation: o.rotation,
           colors: o.colors,
+          pebbles: o.pebbles,
           plant: switch ((o.plant ?? PlantState.fresh, action)) {
             (final plant, PlantAction.water) => PlantState(size: plant.size),
             (PlantState(size: PlantSize.small), PlantAction.prune) =>
@@ -1106,6 +1111,81 @@ ZoneDecoration careForPlant(
         ),
   ],
 );
+
+/// Avatares em memória, com as regras da 0041 para quem os muda.
+class FakeAvatars implements AvatarsRepository {
+  FakeAvatars([List<SavedAvatar>? avatars, this.userId = _me])
+    : avatars = avatars ?? [];
+
+  static String _me() => 'u1';
+
+  final List<SavedAvatar> avatars;
+
+  /// Quem tem sessão.
+  final String Function() userId;
+  Object? listError;
+  Object? saveError;
+  int _ids = 0;
+
+  void _change(String id, SavedAvatar Function(SavedAvatar old) change) {
+    if (saveError != null) throw saveError!;
+    final i = avatars.indexWhere((a) => a.id == id && a.ownerId == userId());
+    if (i < 0) throw const NoRowUpdatedException();
+    avatars[i] = change(avatars[i]);
+  }
+
+  SavedAvatar _with(SavedAvatar old, {String? name, AvatarRecipe? recipe}) =>
+      SavedAvatar(
+        id: old.id,
+        ownerId: old.ownerId,
+        name: name ?? old.name,
+        recipe: recipe ?? old.recipe,
+      );
+
+  @override
+  Future<List<SavedAvatar>> listVisible() async {
+    if (listError != null) throw listError!;
+    return [...avatars];
+  }
+
+  @override
+  Future<void> savePerson(PersonAvatarRecipe recipe) async {
+    if (saveError != null) throw saveError!;
+    avatars
+      ..removeWhere((a) => a.isPerson && a.ownerId == userId())
+      ..add(
+        SavedAvatar(
+          id: 'avatar-${userId()}',
+          ownerId: userId(),
+          recipe: recipe,
+        ),
+      );
+  }
+
+  @override
+  Future<String> addAnimal(String name, AnimalAvatarRecipe recipe) async {
+    if (saveError != null) throw saveError!;
+    final id = 'animal-${++_ids}';
+    avatars.add(
+      SavedAvatar(id: id, ownerId: userId(), name: name, recipe: recipe),
+    );
+    return id;
+  }
+
+  @override
+  Future<void> saveAnimal(String id, AnimalAvatarRecipe recipe) async =>
+      _change(id, (old) => _with(old, recipe: recipe));
+
+  @override
+  Future<void> renameAnimal(String id, String name) async =>
+      _change(id, (old) => _with(old, name: name));
+
+  @override
+  Future<void> deleteAnimal(String id) async {
+    _change(id, (old) => old);
+    avatars.removeWhere((a) => a.id == id);
+  }
+}
 
 class FakeFloorplan implements FloorplanRepository {
   FakeFloorplan({
@@ -1621,6 +1701,7 @@ Widget scoped(
   SpaceInvitesRepository? invites,
   FloorplanRepository? floorplan,
   ZoneDecorationRepository? decorations,
+  AvatarsRepository? avatars,
   LumaStore? luma,
   PointsRepository? points,
   AccountRepository? account,
@@ -1650,6 +1731,7 @@ Widget scoped(
     zoneDecorationRepositoryProvider.overrideWithValue(
       decorations ?? FakeZoneDecorations(),
     ),
+    avatarsRepositoryProvider.overrideWithValue(avatars ?? FakeAvatars()),
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),

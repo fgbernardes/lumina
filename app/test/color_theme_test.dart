@@ -406,13 +406,14 @@ void main() {
       'fontDisplay', 'fontBody', 'touchMin', 'focusWidth', 'railBreakpoint', //
       'railWidth', 'compactBreakpoint', 'contentMaxWidth', 'readingMaxWidth',
     };
-    // Desenhos: móveis, plantas, chãos, avatares e a mascote.
+    // Desenhos: móveis, plantas, pedras, chãos, avatares e a mascote.
     const drawings = {
       'lib/core/theme/lumina_tokens.dart',
       'lib/core/theme/verde_agua_palette.dart',
       'lib/features/floorplan/zone_floor.dart',
       'lib/features/floorplan/decoration/decor_items_paint.dart',
       'lib/features/floorplan/decoration/decor_objects.dart',
+      'lib/features/floorplan/decoration/decor_pebbles.dart',
       'lib/features/floorplan/decoration/decor_pen.dart',
       'lib/features/floorplan/decoration/decor_plants_paint.dart',
       'lib/features/floorplan/decoration/decor_surfaces.dart',

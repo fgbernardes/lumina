@@ -285,6 +285,7 @@ void main() {
       ]) {
         final option = find.byKey(Key(key));
         await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
         expect(tester.getSize(option).height, greaterThanOrEqualTo(48));
         await tester.tap(option);
         await tester.pumpAndSettle();

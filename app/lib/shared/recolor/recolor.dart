@@ -121,19 +121,24 @@ class Recolor {
 
 /// Uma parte de uma imagem e a cor que vai ter.
 class RecolorLayer {
-  const RecolorLayer({required this.mask, required this.to});
+  const RecolorLayer({required this.mask, required this.to, this.from});
 
   /// Pontos RGBA do mesmo tamanho da imagem: branco é a parte, preto não é, e
-  /// os cinzentos são a orla.
-  final Uint8List mask;
+  /// os cinzentos são a orla. Nulo é a imagem toda.
+  final Uint8List? mask;
 
   /// Cor nova, em ARGB.
   final int to;
+
+  /// Cor de origem, em ARGB, quando já se sabe. Serve para duas imagens da mesma
+  /// parte (a cabeça e as pálpebras) saírem no mesmo tom.
+  final int? from;
 }
 
 /// Quanto um ponto pertence à parte, de 0 a 1. Corta o ruído de uma máscara
 /// que passou por JPEG.
-double _weight(Uint8List mask, int i) {
+double _weight(Uint8List? mask, int i) {
+  if (mask == null) return 1;
   final light =
       (0.299 * mask[i] + 0.587 * mask[i + 1] + 0.114 * mask[i + 2]) *
       mask[i + 3] /
@@ -143,7 +148,7 @@ double _weight(Uint8List mask, int i) {
 
 /// Cor de origem da parte: a do tom mais comum, o do meio, para os contornos e
 /// as sombras não a escurecerem. Nulo se a máscara estiver vazia.
-Lab? partColor(Uint8List rgba, Uint8List mask) {
+Lab? partColor(Uint8List rgba, Uint8List? mask) {
   const tones = 64;
   final count = Int32List(tones);
   final sumL = Float64List(tones);
@@ -187,10 +192,13 @@ Lab? partColor(Uint8List rgba, Uint8List mask) {
 Uint8List recolorPixels(Uint8List rgba, List<RecolorLayer> layers) {
   final out = Uint8List.fromList(rgba);
   for (final layer in layers) {
-    if (layer.mask.length != rgba.length) {
-      throw ArgumentError.value(layer.mask.length, 'mask');
+    if (layer.mask case final mask? when mask.length != rgba.length) {
+      throw ArgumentError.value(mask.length, 'mask');
     }
-    final from = partColor(rgba, layer.mask);
+    final from = switch (layer.from) {
+      final known? => Lab.fromArgb(known),
+      null => partColor(rgba, layer.mask),
+    };
     if (from == null) continue;
     final recolor = Recolor(from, Lab.fromArgb(layer.to));
     // As imagens têm muitos pontos iguais seguidos.

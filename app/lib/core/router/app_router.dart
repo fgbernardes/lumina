@@ -9,6 +9,7 @@ import '../../data/repositories/space_invites_repository.dart';
 import '../../features/account/account_screen.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
+import '../../features/avatars/avatars_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/expenses/expenses_screen.dart';
 import '../../features/floorplan/decoration/decoration_editor_screen.dart';
@@ -24,6 +25,7 @@ import '../../features/startup/startup_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
 import '../config/auth_redirect.dart';
 import '../theme/lumina_auth_theme.dart';
+import 'exit_guard.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -49,6 +51,13 @@ class AppRoutes {
   static const privacy = '/privacy';
   static const points = '/points';
   static const account = '/account';
+  static const avatars = '$account/avatares';
+
+  /// Editor do meu avatar.
+  static const myAvatar = '$avatars/eu';
+
+  /// Editor de um dos meus animais.
+  static String animalAvatar(String id) => '$avatars/animal/$id';
 
   /// Rotas retiradas da 1.0 (ADR-032 e ADR-033): redirecionadas para o fluxo normal.
   static const removedV1 = {'/onboarding', '/admin-panel'};
@@ -131,12 +140,7 @@ GoRouter buildRouter({
           path: 'personalizar/:zoneId',
           builder: (_, state) =>
               DecorationEditorScreen(zoneId: state.pathParameters['zoneId']!),
-          onExit: (context, _) async =>
-              await ProviderScope.containerOf(
-                context,
-                listen: false,
-              ).read(decorationExitGuardProvider).ask?.call() ??
-              true,
+          onExit: (context, _) => askExitGuard(context),
         ),
       ],
     ),
@@ -169,7 +173,29 @@ GoRouter buildRouter({
     GoRoute(path: AppRoutes.luma, builder: (_, _) => const LumaScreen()),
     GoRoute(path: AppRoutes.privacy, builder: (_, _) => const PrivacyScreen()),
     GoRoute(path: AppRoutes.points, builder: (_, _) => const PointsScreen()),
-    GoRoute(path: AppRoutes.account, builder: (_, _) => const AccountScreen()),
+    GoRoute(
+      path: AppRoutes.account,
+      builder: (_, _) => const AccountScreen(),
+      routes: [
+        GoRoute(
+          path: 'avatares',
+          builder: (_, _) => const AvatarsScreen(),
+          routes: [
+            GoRoute(
+              path: 'eu',
+              builder: (_, _) => const AvatarEditorScreen(),
+              onExit: (context, _) => askExitGuard(context),
+            ),
+            GoRoute(
+              path: 'animal/:id',
+              builder: (_, state) =>
+                  AvatarEditorScreen(animalId: state.pathParameters['id']),
+              onExit: (context, _) => askExitGuard(context),
+            ),
+          ],
+        ),
+      ],
+    ),
   ],
 );
 

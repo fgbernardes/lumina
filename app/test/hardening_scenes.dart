@@ -14,6 +14,9 @@ import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fakes.dart';
+
+import 'package:lumina/features/avatars/avatar_editor.dart';
+
 import 'hardening_support.dart';
 
 /// Um estado do ecrã que se quer ver: a rota e o que tocar para lá chegar.
@@ -112,7 +115,8 @@ AuditHousehold _failing() {
     ..luma.listError = error
     ..luma.rulesListError = error
     ..points.listError = error
-    ..account.loadError = error;
+    ..account.loadError = error
+    ..avatars.listError = error;
   return home;
 }
 
@@ -411,6 +415,21 @@ final auditScreens = <AuditScene>[
     home: _emptyHousehold,
   ),
   const AuditScene('Conta', route: AppRoutes.account),
+  const AuditScene('Avatares', route: AppRoutes.avatars),
+  const AuditScene(
+    'Avatares por criar',
+    route: AppRoutes.avatars,
+    home: _emptyHousehold,
+  ),
+  const AuditScene('Editor do meu avatar', route: AppRoutes.myAvatar),
+  AuditScene(
+    'Editor de um animal',
+    route: AppRoutes.animalAvatar('av-animal-1'),
+  ),
+  AuditScene(
+    'Editor de um animal que já não existe',
+    route: AppRoutes.animalAvatar('apagado'),
+  ),
   AuditScene(
     'Privacidade com exportação',
     route: AppRoutes.privacy,
@@ -430,6 +449,7 @@ final auditErrorScreens = <AuditScene>[
     ..._spaceRoutes,
     ('Pontos', AppRoutes.points),
     ('Conta', AppRoutes.account),
+    ('Avatares', AppRoutes.avatars),
   ])
     AuditScene('$name com erro', route: route, home: _failing),
 ];
@@ -799,6 +819,29 @@ final auditOverlays = <AuditScene>[
     route: AppRoutes.floorplan,
     home: _memberHousehold,
     open: _taps(['floorplan-item-z-comprida']),
+  ),
+  AuditScene(
+    'Avatares: juntar um animal sem nome',
+    route: AppRoutes.avatars,
+    open: _taps(['avatars-add-animal', 'avatars-animal-save']),
+  ),
+  AuditScene(
+    'Avatares: apagar um animal',
+    route: AppRoutes.avatars,
+    open: _taps([
+      'avatars-animal-menu-av-animal-1',
+      'avatars-animal-delete-av-animal-1',
+    ]),
+  ),
+  AuditScene(
+    'Editor do avatar: sair sem guardar',
+    route: AppRoutes.myAvatar,
+    open: (tester) async {
+      await tester.tap(find.byKey(AvatarEditorKeys.surprise));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AvatarEditorKeys.back));
+      await tester.pumpAndSettle();
+    },
   ),
   AuditScene(
     'Conta: eliminar',

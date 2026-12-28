@@ -9,6 +9,22 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `claude/serene-clarke-mgntcb` (imagens ilustradas, pedras brancas e avatares, ADR-065 e ADR-066)
+- **ADR-065 (decisão do Filipe, 28/12/2026):** cada planta pode ter pedras brancas por cima da terra, desligadas por defeito. Os itens de personalização ficam com um campo opcional de preço e outro de desbloqueio (`CustomizationItem`), a pensar numa venda futura por valores simbólicos. Na 1.0 não há pagamentos e todos os itens estão disponíveis, com teste.
+- **ADR-066 (28/12/2026, por confirmar pelo Filipe):** cada pessoa guarda um avatar seu e até 10 animais. Quem partilha um espaço com ela vê-os. Só a própria os muda.
+- Branch a partir de `claude/trusting-keller-pznpcy` (PR #63) a 28/12/2026. Tem de entrar depois dele. Inclui o `feat/avatares-editor` (PR #60), que pode ser fechado quando este entrar. Migração nova: `0042_pebbles_and_avatars.sql`, testada só na base local e **por aplicar** no Lumina prod. Tem de entrar antes de publicar a app: sem ela a decoração não carrega.
+- **Móveis e plantas:** os 52 objetos têm imagem ilustrada, com todas as máscaras. As 16 plantas têm versão verde e murcha e uma máscara da terra. Recortadas com o script do Codex, em `app/tool/decor/`. Pesam 2,7 MB no total.
+- **Pedras:** as imagens `pebbles_round` e `pebbles_planter` não vieram. Desenham-se em código, só onde a máscara mostra terra. Na planta comum e na monstera, verdes, mal se notam, porque as folhas tapam quase toda a terra.
+- **Avatares, um só modelo:** a receita e a validação são as do editor do PR #60 (`app/lib/domain/models/avatar_*.dart`); a base do Codex dá o desenho em código (`app/lib/shared/avatars/avatar_painter.dart`). Os tipos repetidos e o ecrã de demonstração saíram.
+- **Peças ilustradas:** 42 peças, 1 MB, geradas por `app/tool/avatars/preparar_pecas_avatar.py`. Cada uma muda de cor (ADR-062). A silhueta, o rosto e a idade fazem-se deformando as mesmas peças.
+- **Peças provisórias:** rastas, franja, careca lateral, bigode, barba cheia, casaco, colete, jardineiras, vestido, sandálias, hijab, turbante, chapéu, brincos, mochila, bengala e aparelhos auditivos não vieram no zip. Foram derivadas de outras peças ou modeladas, e podem ser trocadas por ilustrações com o mesmo nome.
+- **Ainda em código:** animais, pose sentada e cadeira de rodas.
+- **Na app:** «A minha conta», «O meu avatar e os meus animais». O avatar aparece nos Membros, na Luma e nas tarefas. Quem não criou o seu fica com o desenho de sempre.
+- **Correção na Web (vinha do PR #62):** a leitura das imagens usava `ImageDescriptor.width`, que a Web não tem. O erro ficava calado e via-se sempre o desenho em código. Corrigido em `recolor_image.dart`, com um teste que impede o regresso.
+- **Correção no editor:** os botões das categorias não tinham nome para o leitor de ecrã.
+- **Política de privacidade:** falta juntar os avatares ao texto publicado. Um avatar pode sugerir a aparência, a religião ou uma deficiência, por isso vale a pena dizer que é opcional e quem o vê.
+- **Validação local (28/12/2026):** `dart format` e `flutter analyze` limpos, 1673 testes Flutter e 49 ficheiros pgTAP (1364 asserções) sem falhas, com o defeito da `verify_task` assinalado, e `flutter build web` a compilar. A app Web foi aberta no navegador com uma base local: planta, pedras, criar e guardar um avatar, e vê-lo noutra conta. O APK e um telemóvel real ficam por verificar.
+
 ## Branch `fix/confirmar-tarefa-sem-responsavel`
 
 - **Defeito:** um membro sem acesso às tarefas dos outros conseguia confirmar, por chamada direta à `verify_task`, uma tarefa que não vê, se ela não tivesse responsável ou se quem a criou já tivesse apagado a conta.

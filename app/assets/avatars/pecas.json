@@ -1,0 +1,380 @@
+{
+ "pele": "CC8050",
+ "pecas": {
+  "base": {
+   "x": 219,
+   "y": 82,
+   "w": 394,
+   "h": 1095,
+   "partes": {
+    "skin": "mascara"
+   }
+  },
+  "olhos-1": {
+   "x": 352,
+   "y": 171,
+   "w": 128,
+   "h": 47,
+   "partes": {
+    "eyes": "mascara",
+    "skin": "mascara"
+   }
+  },
+  "olhos-2": {
+   "x": 353,
+   "y": 165,
+   "w": 126,
+   "h": 58,
+   "partes": {
+    "eyes": "mascara",
+    "skin": "mascara"
+   }
+  },
+  "olhos-3": {
+   "x": 346,
+   "y": 165,
+   "w": 139,
+   "h": 58,
+   "partes": {
+    "eyes": "mascara",
+    "skin": "mascara"
+   }
+  },
+  "sobrancelhas-1": {
+   "x": 352,
+   "y": 154,
+   "w": 128,
+   "h": 23,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "sobrancelhas-2": {
+   "x": 352,
+   "y": 154,
+   "w": 128,
+   "h": 15,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "sobrancelhas-3": {
+   "x": 351,
+   "y": 151,
+   "w": 130,
+   "h": 33,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "calcoes": {
+   "x": 289,
+   "y": 674,
+   "w": 253,
+   "h": 195,
+   "partes": {
+    "bottom": "tudo"
+   }
+  },
+  "camisola": {
+   "x": 213,
+   "y": 278,
+   "w": 406,
+   "h": 421,
+   "partes": {
+    "top": "tudo"
+   }
+  },
+  "tshirt": {
+   "x": 228,
+   "y": 309,
+   "w": 376,
+   "h": 385,
+   "partes": {
+    "top": "tudo"
+   }
+  },
+  "camisa": {
+   "x": 216,
+   "y": 290,
+   "w": 400,
+   "h": 424,
+   "partes": {
+    "top": "tudo"
+   }
+  },
+  "calcas": {
+   "x": 293,
+   "y": 678,
+   "w": 245,
+   "h": 425,
+   "partes": {
+    "bottom": "tudo"
+   }
+  },
+  "saia": {
+   "x": 244,
+   "y": 588,
+   "w": 343,
+   "h": 347,
+   "partes": {
+    "bottom": "tudo"
+   }
+  },
+  "cachecol": {
+   "x": 317,
+   "y": 271,
+   "w": 197,
+   "h": 280,
+   "partes": {
+    "accessory": "tudo"
+   }
+  },
+  "cabelo-1": {
+   "x": 320,
+   "y": 57,
+   "w": 193,
+   "h": 154,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-3": {
+   "x": 325,
+   "y": 61,
+   "w": 182,
+   "h": 149,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-4": {
+   "x": 307,
+   "y": 54,
+   "w": 217,
+   "h": 157,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-5": {
+   "x": 291,
+   "y": 66,
+   "w": 250,
+   "h": 360,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-6": {
+   "x": 322,
+   "y": 72,
+   "w": 187,
+   "h": 402,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-2": {
+   "x": 300,
+   "y": 72,
+   "w": 231,
+   "h": 329,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-7": {
+   "x": 299,
+   "y": 66,
+   "w": 233,
+   "h": 237,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "cabelo-8": {
+   "x": 330,
+   "y": 151,
+   "w": 170,
+   "h": 59,
+   "partes": {
+    "hair": "tudo"
+   }
+  },
+  "barba-1": {
+   "x": 338,
+   "y": 189,
+   "w": 155,
+   "h": 124,
+   "partes": {
+    "beard": "tudo"
+   }
+  },
+  "barba-2": {
+   "x": 367,
+   "y": 238,
+   "w": 97,
+   "h": 18,
+   "partes": {
+    "beard": "tudo"
+   }
+  },
+  "barba-3": {
+   "x": 338,
+   "y": 189,
+   "w": 155,
+   "h": 150,
+   "partes": {
+    "beard": "tudo"
+   }
+  },
+  "oculos-1": {
+   "x": 335,
+   "y": 168,
+   "w": 161,
+   "h": 59,
+   "partes": {
+    "glasses": "tudo"
+   }
+  },
+  "oculos-2": {
+   "x": 333,
+   "y": 172,
+   "w": 166,
+   "h": 51,
+   "partes": {
+    "glasses": "tudo"
+   }
+  },
+  "calcado-1": {
+   "x": 266,
+   "y": 1069,
+   "w": 300,
+   "h": 119,
+   "partes": {
+    "shoes": "mascara"
+   }
+  },
+  "calcado-2": {
+   "x": 266,
+   "y": 1038,
+   "w": 300,
+   "h": 148,
+   "partes": {
+    "shoes": "mascara"
+   }
+  },
+  "casaco-2": {
+   "x": 292,
+   "y": 308,
+   "w": 247,
+   "h": 390,
+   "partes": {
+    "outerwear": "tudo"
+   }
+  },
+  "casaco-1": {
+   "x": 209,
+   "y": 296,
+   "w": 414,
+   "h": 434,
+   "partes": {
+    "outerwear": "tudo"
+   }
+  },
+  "peitilho": {
+   "x": 294,
+   "y": 303,
+   "w": 245,
+   "h": 412,
+   "partes": {
+    "outfit": "mascara"
+   }
+  },
+  "calcado-3": {
+   "x": 270,
+   "y": 1086,
+   "w": 292,
+   "h": 98,
+   "partes": {
+    "shoes": "tudo"
+   }
+  },
+  "cabeca-1": {
+   "x": 265,
+   "y": 58,
+   "w": 302,
+   "h": 409,
+   "partes": {
+    "headwear": "tudo"
+   }
+  },
+  "cabeca-2": {
+   "x": 316,
+   "y": 34,
+   "w": 200,
+   "h": 127,
+   "partes": {
+    "headwear": "tudo"
+   }
+  },
+  "cabeca-3": {
+   "x": 283,
+   "y": 27,
+   "w": 266,
+   "h": 130,
+   "partes": {
+    "headwear": "mascara"
+   }
+  },
+  "brincos": {
+   "x": 332,
+   "y": 235,
+   "w": 169,
+   "h": 27,
+   "partes": {
+    "accessory": "tudo"
+   }
+  },
+  "mochila-alcas": {
+   "x": 290,
+   "y": 312,
+   "w": 252,
+   "h": 241,
+   "partes": {
+    "accessory": "mascara"
+   }
+  },
+  "mochila-saco": {
+   "x": 258,
+   "y": 318,
+   "w": 316,
+   "h": 349,
+   "partes": {
+    "accessory": "tudo"
+   }
+  },
+  "bengala": {
+   "x": 549,
+   "y": 726,
+   "w": 81,
+   "h": 454,
+   "partes": {}
+  },
+  "aparelho-1": {
+   "x": 487,
+   "y": 177,
+   "w": 29,
+   "h": 42,
+   "partes": {}
+  },
+  "aparelho-2": {
+   "x": 316,
+   "y": 177,
+   "w": 29,
+   "h": 42,
+   "partes": {}
+  }
+ }
+}

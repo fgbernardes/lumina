@@ -475,7 +475,7 @@ class _FloorplanZoneCell extends StatelessWidget {
     if (decoration.known.isEmpty && !faded) return name;
     final color = _floorColor(context);
     return CustomPaint(
-      painter: _NamePlatePainter(color.withValues(alpha: 0.92)),
+      painter: _NamePlatePainter(namePlateColor(color)),
       child: name,
     );
   }
@@ -526,6 +526,10 @@ class _FloorplanZoneCell extends StatelessWidget {
     );
   }
 }
+
+/// Cor do fundo atrás do nome: a do chão, quase opaca, para o nome se ler por
+/// cima de qualquer móvel.
+Color namePlateColor(Color floor) => floor.withValues(alpha: 0.92);
 
 class _NamePlatePainter extends CustomPainter {
   const _NamePlatePainter(this.color);

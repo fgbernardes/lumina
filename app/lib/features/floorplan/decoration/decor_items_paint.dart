@@ -34,7 +34,8 @@ const _inkSoft = Color(0xFF5A6B6D);
 ///
 /// [ink] é a cor do contorno. [rotation] só serve para a sombra cair sempre
 /// para baixo no ecrã: quem chama é que roda a tela. [colors] pinta as partes
-/// escolhidas e [plant] diz como está uma planta.
+/// escolhidas, [plant] diz como está uma planta e [pebbles] se tem pedras
+/// brancas por cima da terra.
 void paintDecorItem(
   Canvas canvas,
   DecorItem item, {
@@ -43,9 +44,15 @@ void paintDecorItem(
   int rotation = 0,
   Map<DecorPart, DecorColor> colors = const {},
   PlantState plant = PlantState.best,
+  bool pebbles = false,
 }) {
   if (cell <= 0) return;
-  final art = DecorArt.instance.imageFor(item, colors: colors, plant: plant);
+  final art = DecorArt.instance.imageFor(
+    item,
+    colors: colors,
+    plant: plant,
+    pebbles: pebbles,
+  );
   if (art != null) {
     _paintArt(canvas, item, art, cell, plant);
     return;
@@ -53,7 +60,14 @@ void paintDecorItem(
   canvas.save();
   canvas.scale(cell / 100);
   _paintItem(
-    DecorPen(canvas, ink, 100 / cell, rotation, colors: colors),
+    DecorPen(
+      canvas,
+      ink,
+      100 / cell,
+      rotation,
+      colors: colors,
+      pebbles: pebbles,
+    ),
     item,
     plant,
   );

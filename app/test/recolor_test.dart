@@ -12,6 +12,8 @@ import 'package:lumina/features/floorplan/decoration/decor_art.dart';
 import 'package:lumina/shared/recolor/recolor.dart';
 import 'package:lumina/shared/recolor/recolor_image.dart';
 
+import 'source_scan.dart';
+
 const _teal = 0xFF00BFA6;
 const _shade = 0xFF008F7C;
 const _shine = 0xFF7FE0D3;
@@ -224,6 +226,25 @@ void main() {
       expect(right, _near(_amber));
     });
 
+    test('não usa o que a Web não tem', () {
+      // `ImageDescriptor.width` falha só na Web, onde estes testes não correm.
+      for (final (:path, :source) in libSources()) {
+        expect(
+          scanDart(source).code,
+          isNot(contains('ImageDescriptor')),
+          reason: path,
+        );
+      }
+    });
+
+    test('sem máscara pinta a imagem toda', () async {
+      final bundle = _Bundle({'a.png': await _png(_teal, _teal)});
+      final image = await loadRecolored(bundle, 'a.png', whole: _lavender);
+      final (left, right) = await _ends(image);
+      expect(left, _near(_lavender, 3));
+      expect(right, _near(_lavender, 3));
+    });
+
     test('uma imagem grande encolhe, para poupar memória', () async {
       final bundle = _Bundle({'a.png': await _png(_teal, _amber, side: 64)});
       final image = await loadRecolored(bundle, 'a.png', maxSide: 32);
@@ -237,14 +258,17 @@ void main() {
       DecorItem item, {
       Map<DecorPart, DecorColor> colors = const {},
       PlantState plant = PlantState.best,
+      bool pebbles = false,
     }) async {
       final changed = Completer<void>();
       art.addListener(changed.complete);
-      final now = art.imageFor(item, colors: colors, plant: plant);
+      ui.Image? image() =>
+          art.imageFor(item, colors: colors, plant: plant, pebbles: pebbles);
+      final now = image();
       expect(now, isNull, reason: 'ainda se está a preparar');
       await changed.future.timeout(const Duration(seconds: 10));
       art.removeListener(changed.complete);
-      return art.imageFor(item, colors: colors, plant: plant);
+      return image();
     }
 
     test('usa a imagem que houver e pinta-a com a máscara da parte', () async {
@@ -291,6 +315,27 @@ void main() {
       );
       expect((await _ends(green!)).$1, _teal);
       expect((await _ends(wilted!)).$1, _amber);
+    });
+
+    test('as pedras só ficam onde a máscara mostra terra', () async {
+      final art = DecorArt();
+      await art.load(
+        _Bundle({
+          'assets/decor/plant_fern.green.png': await _png(_teal, _teal),
+          'assets/decor/plant_fern.green.mask.soil.png': await _png(
+            _white,
+            _black,
+          ),
+          'assets/decor/plant_cactus.green.png': await _png(_teal, _teal),
+        }),
+      );
+      final (soil, leaves) = await _ends(
+        (await ready(art, DecorItem.fern, pebbles: true))!,
+      );
+      expect(soil, isNot(_teal));
+      expect(leaves, _teal);
+      // Sem máscara da terra, as pedras são as do desenho em código.
+      expect(art.imageFor(DecorItem.cactus, pebbles: true), isNull);
     });
   });
 }

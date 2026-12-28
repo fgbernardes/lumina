@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
+import '../avatars/avatar_view.dart';
+import '../avatars/member_avatars.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/enums.dart';
 
@@ -118,7 +120,8 @@ class LuminaMemberAvatar extends StatelessWidget {
 
   final String name;
 
-  /// O desenho vem só daqui, e nunca do nome: a mesma pessoa tem o mesmo
+  /// O desenho vem só daqui, e nunca do nome: é o avatar que a pessoa criou ou,
+  /// se não criou nenhum, um que o id escolhe. A mesma pessoa tem o mesmo
   /// avatar em todos os ecrãs, mesmo depois de mudar de nome. Sem pessoa
   /// atribuída o desenho é sempre o mesmo.
   final String? userId;
@@ -128,6 +131,7 @@ class LuminaMemberAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = LuminaAvatarPalette.forKey(userId ?? '');
+    final saved = MemberAvatars.of(context, userId);
 
     return Semantics(
       label: name,
@@ -149,7 +153,9 @@ class LuminaMemberAvatar extends StatelessWidget {
                 ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: CustomPaint(painter: _MemberAvatarPainter(palette: palette)),
+        child: saved == null
+            ? CustomPaint(painter: _MemberAvatarPainter(palette: palette))
+            : LuminaLayeredAvatar(recipe: saved, size: size),
       ),
     );
   }

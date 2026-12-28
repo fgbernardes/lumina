@@ -6,6 +6,7 @@ import '../../../core/theme/lumina_tokens.dart';
 import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/plant.dart';
 import '../../../domain/models/zone_decoration.dart';
+import 'decor_pebbles.dart';
 import 'decor_pen.dart';
 
 const _ivory = LuminaTokens.marfim;
@@ -104,6 +105,23 @@ double _reach(PlantState plant) => 46 * plantScale(plant.size);
 void _pot(DecorPen p, double radius) {
   p.disc(50, 50, radius, p.tint(DecorPart.pot, _amber));
   p.spot(50, 50, radius - 5, _soil);
+  _pebbles(
+    p,
+    RRect.fromRectAndRadius(
+      Rect.fromCircle(center: const Offset(50, 50), radius: radius - 5),
+      Radius.circular(radius),
+    ),
+  );
+}
+
+/// Pedras brancas entre a terra e as folhas, só se a pessoa as pôs.
+void _pebbles(DecorPen p, RRect soil) {
+  if (!p.pebbles) return;
+  p.canvas
+    ..save()
+    ..clipRRect(soil);
+  paintPebbles(p.canvas, soil.outerRect, 7);
+  p.canvas.restore();
 }
 
 /// Coroa de folhas por fora, vaso ao meio e folhas novas por cima dele.
@@ -334,6 +352,7 @@ void _basil(DecorPen p, PlantState plant) {
 void _planter(DecorPen p, PlantState plant) {
   p.box(6, 18, 194, 86, 12, p.tint(DecorPart.pot, _box));
   p.patch(16, 28, 184, 76, 8, _soil);
+  _pebbles(p, RRect.fromLTRBR(16, 28, 184, 76, const Radius.circular(8)));
   final length = _reach(plant) * 0.5;
   for (final (x, flower) in const [
     (44.0, _lavender),

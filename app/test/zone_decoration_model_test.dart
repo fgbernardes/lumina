@@ -405,6 +405,25 @@ void main() {
       expect(painted, isNot(sofa));
     });
 
+    test('lê e envia as pedras brancas', () {
+      const fern = DecorObject(
+        id: 'a',
+        catalogKey: 'plant_fern',
+        x: 1,
+        y: 2,
+        pebbles: true,
+      );
+      List<dynamic> sent(DecorObject object) =>
+          saveDecorationParams(
+                'z1',
+                ZoneDecoration(objects: [object]),
+              )['p_objects']
+              as List;
+      expect(sent(fern).single['pebbles'], isTrue);
+      expect(fern.copyWith(x: 5).pebbles, isTrue);
+      expect(fern, isNot(fern.copyWith(pebbles: false)));
+    });
+
     test('a sede das plantas é a da base de dados', () {
       expect(_sql0040, contains("interval '${plantThirst.inDays} days'"));
     });
@@ -435,6 +454,7 @@ void main() {
               'rotation': 0,
               'sort_order': 0,
               'colors': <String, String>{},
+              'pebbles': false,
             },
             {
               'id': 'a',
@@ -444,6 +464,7 @@ void main() {
               'rotation': 270,
               'sort_order': 1,
               'colors': <String, String>{},
+              'pebbles': false,
             },
           ],
           'p_expected_updated_at': 'v7',

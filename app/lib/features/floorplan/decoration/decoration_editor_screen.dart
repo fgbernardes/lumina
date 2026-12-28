@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/i18n/formatters.dart';
 import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/router/exit_guard.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
 import '../../../data/repositories/providers.dart';
@@ -22,14 +23,6 @@ import '../floorplan_grid.dart';
 import 'decoration_draft.dart';
 import 'decoration_panel.dart';
 import 'decoration_stage.dart';
-
-/// Quem decide se se pode sair do editor. O router pergunta-lhe antes de mudar
-/// de ecrã, venha a saída da seta, do menu lateral ou do navegador.
-class DecorationExitGuard {
-  Future<bool> Function()? ask;
-}
-
-final decorationExitGuardProvider = Provider((_) => DecorationExitGuard());
 
 /// Personalizar uma divisão: chão, paredes e objetos, com prévia.
 class DecorationEditorScreen extends ConsumerWidget {
@@ -133,7 +126,7 @@ class _DecorationEditor extends ConsumerStatefulWidget {
 class _DecorationEditorState extends ConsumerState<_DecorationEditor>
     with SingleTickerProviderStateMixin {
   late DecorationDraft _draft = _newDraft(widget.decorations);
-  late final DecorationExitGuard _guard;
+  late final ExitGuard _guard;
   late final TabController _tabs = TabController(
     length: 3,
     vsync: this,
@@ -161,7 +154,7 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
   @override
   void initState() {
     super.initState();
-    _guard = ref.read(decorationExitGuardProvider)..ask = _mayLeave;
+    _guard = ref.read(exitGuardProvider)..ask = _mayLeave;
     _tabs.addListener(_onTab);
   }
 
