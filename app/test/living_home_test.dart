@@ -19,7 +19,6 @@ import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/daylight.dart';
 import 'package:lumina/features/floorplan/decoration/decor_surfaces.dart';
-import 'package:lumina/features/floorplan/floorplan_grid.dart';
 import 'package:lumina/features/floorplan/zone_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
