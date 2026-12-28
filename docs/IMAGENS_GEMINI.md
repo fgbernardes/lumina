@@ -28,82 +28,101 @@ Uma parte escolhida sem máscara não estraga nada: a app volta ao desenho em c�
 
 ## Móveis e outros objetos
 
-São 36. Já há imagem de 7 (por pôr no repositório) e faltam 29.
+São 36 e já estão todos no repositório, com as máscaras.
 
 | Objeto | Células (largura por altura) | Ficheiro | Imagem | Partes que precisam de máscara |
 |---|---|---|---|---|
-| Sofá | 3 por 1 | `sofa_2.png` | já desenhada | tecido (`fabric`), almofadas (`cushions`) |
-| Poltrona | 1 por 1 | `armchair.png` | já desenhada | tecido (`fabric`), almofadas (`cushions`) |
-| Mesa de centro | 2 por 1 | `coffee_table.png` | já desenhada | madeira (`wood`) |
-| Móvel de televisão | 2 por 1 | `tv_stand.png` | falta | madeira (`wood`) |
-| Estante | 2 por 1 | `bookshelf.png` | falta | madeira (`wood`) |
-| Tapete redondo | 2 por 2 | `rug_round.png` | já desenhada | tecido (`fabric`), pormenor (`accent`) |
-| Mesa de jantar | 2 por 2 | `dining_table.png` | já desenhada | madeira (`wood`), assento (`seat`) |
-| Cadeira | 1 por 1 | `chair.png` | falta | madeira (`wood`), assento (`seat`) |
-| Fogão | 1 por 1 | `stove.png` | falta | corpo (`body`) |
-| Bancada | 2 por 1 | `counter.png` | falta | corpo (`body`) |
-| Lava-louça | 1 por 1 | `sink_kitchen.png` | falta | corpo (`body`) |
-| Frigorífico | 1 por 1 | `fridge.png` | falta | corpo (`body`) |
-| Máquina de lavar loiça | 1 por 1 | `dishwasher.png` | falta | corpo (`body`) |
-| Cama de casal | 2 por 3 | `bed_double.png` | já desenhada | tecido (`fabric`), almofadas (`cushions`), cabeceira (`headboard`), madeira (`wood`) |
-| Cama de solteiro | 1 por 2 | `bed_single.png` | falta | tecido (`fabric`), almofadas (`cushions`), cabeceira (`headboard`), madeira (`wood`) |
-| Mesa de cabeceira | 1 por 1 | `nightstand.png` | falta | madeira (`wood`) |
-| Roupeiro | 2 por 1 | `wardrobe.png` | falta | corpo (`body`) |
-| Banheira | 2 por 1 | `bathtub.png` | falta | corpo (`body`) |
-| Chuveiro | 1 por 1 | `shower.png` | falta | corpo (`body`) |
-| Sanita | 1 por 1 | `toilet.png` | falta | corpo (`body`) |
-| Lavatório | 1 por 1 | `basin.png` | falta | corpo (`body`) |
-| Máquina de lavar roupa | 1 por 1 | `washer.png` | falta | corpo (`body`) |
-| Cesto da roupa | 1 por 1 | `laundry_basket.png` | falta | madeira (`wood`) |
-| Secretária | 2 por 1 | `desk.png` | falta | madeira (`wood`) |
-| Cadeira de escritório | 1 por 1 | `office_chair.png` | falta | assento (`seat`) |
-| Arquivo | 1 por 1 | `filing_cabinet.png` | falta | corpo (`body`) |
-| Candeeiro de pé | 1 por 1 | `floor_lamp.png` | falta | tecido (`fabric`) |
-| Cabide de pé | 1 por 1 | `coat_rack.png` | falta | madeira (`wood`), tecido (`fabric`) |
-| Carro | 2 por 3 | `car.png` | já desenhada | corpo (`body`) |
-| Bancada de oficina | 2 por 1 | `workbench.png` | falta | madeira (`wood`) |
-| Caixa de ferramentas | 1 por 1 | `toolbox.png` | falta | corpo (`body`) |
-| Bicicleta | 1 por 2 | `bicycle.png` | falta | corpo (`body`) |
-| Estante metálica | 2 por 1 | `metal_shelf.png` | falta | corpo (`body`) |
-| Armário metálico | 2 por 1 | `metal_cabinet.png` | falta | corpo (`body`) |
-| Palete | 2 por 2 | `pallet.png` | falta | madeira (`wood`) |
-| Carro de carga | 1 por 2 | `hand_truck.png` | falta | corpo (`body`) |
+| Sofá | 3 por 1 | `sofa_2.png` | no repositório | tecido (`fabric`), almofadas (`cushions`) |
+| Poltrona | 1 por 1 | `armchair.png` | no repositório | tecido (`fabric`), almofadas (`cushions`) |
+| Mesa de centro | 2 por 1 | `coffee_table.png` | no repositório | madeira (`wood`) |
+| Móvel de televisão | 2 por 1 | `tv_stand.png` | no repositório | madeira (`wood`) |
+| Estante | 2 por 1 | `bookshelf.png` | no repositório | madeira (`wood`) |
+| Tapete redondo | 2 por 2 | `rug_round.png` | no repositório | tecido (`fabric`), pormenor (`accent`) |
+| Mesa de jantar | 2 por 2 | `dining_table.png` | no repositório | madeira (`wood`), assento (`seat`) |
+| Cadeira | 1 por 1 | `chair.png` | no repositório | madeira (`wood`), assento (`seat`) |
+| Fogão | 1 por 1 | `stove.png` | no repositório | corpo (`body`) |
+| Bancada | 2 por 1 | `counter.png` | no repositório | corpo (`body`) |
+| Lava-louça | 1 por 1 | `sink_kitchen.png` | no repositório | corpo (`body`) |
+| Frigorífico | 1 por 1 | `fridge.png` | no repositório | corpo (`body`) |
+| Máquina de lavar loiça | 1 por 1 | `dishwasher.png` | no repositório | corpo (`body`) |
+| Cama de casal | 2 por 3 | `bed_double.png` | no repositório | tecido (`fabric`), almofadas (`cushions`), cabeceira (`headboard`), madeira (`wood`) |
+| Cama de solteiro | 1 por 2 | `bed_single.png` | no repositório | tecido (`fabric`), almofadas (`cushions`), cabeceira (`headboard`), madeira (`wood`) |
+| Mesa de cabeceira | 1 por 1 | `nightstand.png` | no repositório | madeira (`wood`) |
+| Roupeiro | 2 por 1 | `wardrobe.png` | no repositório | corpo (`body`) |
+| Banheira | 2 por 1 | `bathtub.png` | no repositório | corpo (`body`) |
+| Chuveiro | 1 por 1 | `shower.png` | no repositório | corpo (`body`) |
+| Sanita | 1 por 1 | `toilet.png` | no repositório | corpo (`body`) |
+| Lavatório | 1 por 1 | `basin.png` | no repositório | corpo (`body`) |
+| Máquina de lavar roupa | 1 por 1 | `washer.png` | no repositório | corpo (`body`) |
+| Cesto da roupa | 1 por 1 | `laundry_basket.png` | no repositório | madeira (`wood`) |
+| Secretária | 2 por 1 | `desk.png` | no repositório | madeira (`wood`) |
+| Cadeira de escritório | 1 por 1 | `office_chair.png` | no repositório | assento (`seat`) |
+| Arquivo | 1 por 1 | `filing_cabinet.png` | no repositório | corpo (`body`) |
+| Candeeiro de pé | 1 por 1 | `floor_lamp.png` | no repositório | tecido (`fabric`) |
+| Cabide de pé | 1 por 1 | `coat_rack.png` | no repositório | madeira (`wood`), tecido (`fabric`) |
+| Carro | 2 por 3 | `car.png` | no repositório | corpo (`body`) |
+| Bancada de oficina | 2 por 1 | `workbench.png` | no repositório | madeira (`wood`) |
+| Caixa de ferramentas | 1 por 1 | `toolbox.png` | no repositório | corpo (`body`) |
+| Bicicleta | 1 por 2 | `bicycle.png` | no repositório | corpo (`body`) |
+| Estante metálica | 2 por 1 | `metal_shelf.png` | no repositório | corpo (`body`) |
+| Armário metálico | 2 por 1 | `metal_cabinet.png` | no repositório | corpo (`body`) |
+| Palete | 2 por 2 | `pallet.png` | no repositório | madeira (`wood`) |
+| Carro de carga | 1 por 2 | `hand_truck.png` | no repositório | corpo (`body`) |
 
 O que não é uma parte fica sempre como está: vidros, metais, livros, pratos, rodas.
 
 ## Plantas
 
-São 16 espécies, cada uma com duas imagens: verde e esplendorosa, e murcha. Já há 1 das 32 e faltam 31. O tamanho (jovem, médio ou grande) faz-se por escala, sem mais imagens.
+São 16 espécies, cada uma com duas imagens: verde e esplendorosa, e murcha. As 32 já estão no repositório. O tamanho (jovem, médio ou grande) faz-se por escala, sem mais imagens.
 
 - As duas imagens de uma espécie têm **o mesmo vaso, no mesmo sítio e do mesmo tamanho**. Só a folhagem muda.
 - A murcha tem folhas caídas e menos folhas, em verde seco e palha. A forma tem de se distinguir da verde sem depender da cor.
 - **O vaso tem de se ver bem.** Na planta que já existe as folhas tapam quase todo o vaso e a cor nova mal se nota. Pede um vaso redondo com a borda à vista.
 - O vaso vem em âmbar liso, sem desenhos, e a planta não toca nas margens.
-- A única máscara é a do vaso: `<nome>.green.mask.pot.png` e `<nome>.wilted.mask.pot.png`.
+- Têm duas máscaras: a do vaso, `<nome>.green.mask.pot.png`, e a da terra que se vê, `<nome>.green.mask.soil.png`. O mesmo para `wilted`.
+- As pedras brancas (ADR-065) desenham-se em código, só onde a máscara da terra é branca.
+- Por melhorar: em `plant_pot.green.png` as folhas tapam quase todo o vaso e a cor nova mal se nota.
 
 | Planta | Células | Verde | Imagem | Murcha | Imagem |
 |---|---|---|---|---|---|
-| Planta | 1 por 1 | `plant_pot.green.png` | já desenhada | `plant_pot.wilted.png` | falta |
-| Floreira | 2 por 1 | `planter.green.png` | falta | `planter.wilted.png` | falta |
-| Monstera | 1 por 1 | `plant_monstera.green.png` | falta | `plant_monstera.wilted.png` | falta |
-| Ficus | 1 por 1 | `plant_ficus.green.png` | falta | `plant_ficus.wilted.png` | falta |
-| Sansevéria | 1 por 1 | `plant_snake.green.png` | falta | `plant_snake.wilted.png` | falta |
-| Feto | 1 por 1 | `plant_fern.green.png` | falta | `plant_fern.wilted.png` | falta |
-| Palmeira | 1 por 1 | `plant_palm.green.png` | falta | `plant_palm.wilted.png` | falta |
-| Cato | 1 por 1 | `plant_cactus.green.png` | falta | `plant_cactus.wilted.png` | falta |
-| Suculenta | 1 por 1 | `plant_succulent.green.png` | falta | `plant_succulent.wilted.png` | falta |
-| Aloé vera | 1 por 1 | `plant_aloe.green.png` | falta | `plant_aloe.wilted.png` | falta |
-| Lírio da paz | 1 por 1 | `plant_peace_lily.green.png` | falta | `plant_peace_lily.wilted.png` | falta |
-| Orquídea | 1 por 1 | `plant_orchid.green.png` | falta | `plant_orchid.wilted.png` | falta |
-| Lavanda | 1 por 1 | `plant_lavender.green.png` | falta | `plant_lavender.wilted.png` | falta |
-| Manjerico | 1 por 1 | `plant_basil.green.png` | falta | `plant_basil.wilted.png` | falta |
-| Oliveira | 1 por 1 | `plant_olive.green.png` | falta | `plant_olive.wilted.png` | falta |
-| Limoeiro | 1 por 1 | `plant_lemon.green.png` | falta | `plant_lemon.wilted.png` | falta |
+| Planta | 1 por 1 | `plant_pot.green.png` | no repositório | `plant_pot.wilted.png` | no repositório |
+| Floreira | 2 por 1 | `planter.green.png` | no repositório | `planter.wilted.png` | no repositório |
+| Monstera | 1 por 1 | `plant_monstera.green.png` | no repositório | `plant_monstera.wilted.png` | no repositório |
+| Ficus | 1 por 1 | `plant_ficus.green.png` | no repositório | `plant_ficus.wilted.png` | no repositório |
+| Sansevéria | 1 por 1 | `plant_snake.green.png` | no repositório | `plant_snake.wilted.png` | no repositório |
+| Feto | 1 por 1 | `plant_fern.green.png` | no repositório | `plant_fern.wilted.png` | no repositório |
+| Palmeira | 1 por 1 | `plant_palm.green.png` | no repositório | `plant_palm.wilted.png` | no repositório |
+| Cato | 1 por 1 | `plant_cactus.green.png` | no repositório | `plant_cactus.wilted.png` | no repositório |
+| Suculenta | 1 por 1 | `plant_succulent.green.png` | no repositório | `plant_succulent.wilted.png` | no repositório |
+| Aloé vera | 1 por 1 | `plant_aloe.green.png` | no repositório | `plant_aloe.wilted.png` | no repositório |
+| Lírio da paz | 1 por 1 | `plant_peace_lily.green.png` | no repositório | `plant_peace_lily.wilted.png` | no repositório |
+| Orquídea | 1 por 1 | `plant_orchid.green.png` | no repositório | `plant_orchid.wilted.png` | no repositório |
+| Lavanda | 1 por 1 | `plant_lavender.green.png` | no repositório | `plant_lavender.wilted.png` | no repositório |
+| Manjerico | 1 por 1 | `plant_basil.green.png` | no repositório | `plant_basil.wilted.png` | no repositório |
+| Oliveira | 1 por 1 | `plant_olive.green.png` | no repositório | `plant_olive.wilted.png` | no repositório |
+| Limoeiro | 1 por 1 | `plant_lemon.green.png` | no repositório | `plant_lemon.wilted.png` | no repositório |
+
+## Como preparar as imagens
+
+Os ficheiros do Gemini vêm em fundo magenta. `app/tool/decor/` tem o script do Codex, que recorta o fundo, faz as máscaras pela cor e reduz o peso.
 
 ## Avatares
 
-O editor está no [PR de avatares](https://github.com/fgbernardes/lumina/pull/60) e não foi alterado. As peças podem usar a mesma lógica: `loadRecolored`, em `app/lib/shared/recolor/recolor_image.dart`, recebe a imagem e, para cada máscara, a cor nova. Experimentada com a camisola azul, resulta bem.
+As peças estão em `app/assets/avatars/`. `pecas.json` diz onde cada uma assenta, numa tela de 832 por 1248, e que partes mudam de cor. São geradas por `app/tool/avatars/preparar_pecas_avatar.py`.
 
-- Cada peça (cabelo, barba, camisa, saia, calções, botas, cachecol, óculos) precisa de uma imagem e de uma máscara por parte. Numa peça de uma só parte, a máscara é a silhueta.
+- Uma peça de uma só cor não precisa de máscara. As outras têm `<peça>.mask.<parte>.png`.
+- As peças têm de vir sem corpo por trás e todas com o mesmo enquadramento.
 - Pele, fivelas, solas e lentes ficam fora das máscaras.
-- As peças têm de vir sem corpo por trás. Na camisola atual ainda se veem restos do pescoço e das mãos.
+
+### Peças que ainda pedem ilustração
+
+Hoje são provisórias, derivadas de outras ou modeladas em código. Uma ilustração com o mesmo nome toma o lugar delas.
+
+| Grupo | Peças |
+|---|---|
+| Cabelo e barba | rastas (`cabelo-6`), franja (`cabelo-7`), careca lateral (`cabelo-8`), bigode (`barba-2`), barba cheia (`barba-3`) |
+| Roupa | casaco (`casaco-1`), colete (`casaco-2`), peitilho das jardineiras (`peitilho`), vestido (usa `saia` e `tshirt`), sandálias (`calcado-3`) |
+| Cabeça | hijab (`cabeca-1`), turbante (`cabeca-2`), chapéu (`cabeca-3`) |
+| Acessórios e apoios | brincos, mochila (`mochila-saco` e `mochila-alcas`), bengala, aparelhos auditivos (`aparelho-1` e `aparelho-2`) |
+
+Sem peça nenhuma, só com o desenho em código: cães, gatos, pose sentada e cadeira de rodas.
