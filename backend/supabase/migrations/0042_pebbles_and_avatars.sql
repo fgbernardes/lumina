@@ -1,4 +1,4 @@
--- 0041: pedras brancas nas plantas (ADR-065) e avatares guardados (ADR-066),
+-- 0042: pedras brancas nas plantas (ADR-065) e avatares guardados (ADR-066),
 -- decididos a 28/12/2026.
 
 -- =========================================================================

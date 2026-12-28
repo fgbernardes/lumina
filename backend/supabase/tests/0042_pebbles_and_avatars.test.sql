@@ -1,4 +1,4 @@
--- 0041: pedras brancas nas plantas (ADR-065) e avatares guardados (ADR-066).
+-- 0042: pedras brancas nas plantas (ADR-065) e avatares guardados (ADR-066).
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(43);
