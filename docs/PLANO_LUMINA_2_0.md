@@ -168,6 +168,8 @@ erDiagram
 | `orders` e `order_items` | Encomenda, com o preço **copiado no momento** | Quem comprou | Só por função |
 | `payment_events` | Avisos de pagamento já tratados | Ninguém na app | Só o servidor |
 
+O modelo terá também de guardar que Edições Especiais existem e que pessoas foram convidadas para cada uma (secção 3.6.1). O desenho fica para o D1.
+
 O campo novo nos objetos fica assim:
 
 ```sql
@@ -185,6 +187,29 @@ alter table public.zone_objects
 - **Quem compra para a casa:** só admins, os mesmos que hoje decoram.
 - **Confirmação na base de dados:** ao gravar, cada peça **nova** paga tem de estar desbloqueada. As que já lá estavam nunca são recusadas.
 - **Apagar a conta:** a decoração do espaço fica, sem ligação à pessoa. Os registos que a lei mandar guardar ficam só pelo prazo obrigatório.
+
+#### 3.6.1 Edições Especiais
+
+Uma Edição Especial é uma versão da Lumina feita para uma organização ou um local concreto (ADR-066). A primeira é a **Lumina AVA · Edição Especial**, da Associação Vida Autónoma.
+
+| Quem | Artigos premium | Símbolo premium |
+|---|---|---|
+| Pessoa convidada para a edição | Todos gratuitos, incluindo os pagos | Sempre visível |
+| Familiar num espaço pessoal da pessoa convidada | Só os que tiver pago ou desbloqueado por outra via | Sempre visível |
+
+- **Gratuito, mas com selo:** o acesso é gratuito, e cada artigo pago continua a mostrar o símbolo de artigo premium. Assim percebe-se sempre que artigos são pagos fora da edição.
+- **O benefício é da pessoa, e não do espaço:** quem foi convidado pode ter os seus espaços pessoais em casa, mas os familiares nesses espaços não herdam o acesso gratuito. Se quiserem artigos ou funcionalidades premium, têm de pagar.
+- **O essencial não muda:** tarefas, compras, despesas e saldos continuam gratuitos para todos.
+
+**Representação fiel ao local:** a equipa da Lumina visita o local, ou os locais, para fotografar os espaços e os objetos reais e reproduzi-los na app com o maior rigor e fidelidade possível. É trabalho de conteúdo e arte, separado do código:
+
+1. Levantamento fotográfico dos espaços e dos objetos.
+2. Peças ilustradas fiéis ao que foi fotografado.
+
+**O que o D1 tem de distinguir** (secção 6.2):
+
+- **Desbloqueio por Edição Especial:** é atribuído à pessoa convidada, mesmo nas peças de casa, que numa compra normal pertencem ao espaço.
+- **Espaço pessoal partilhado com familiares:** cada familiar só usa artigos premium que tenha pago ou desbloqueado por outra via. As peças que já estavam na divisão seguem a regra da secção 3.6 e nunca são recusadas.
 
 ### 3.7 Compatibilidade com a 1.0
 
@@ -363,7 +388,7 @@ Os números das migrações são **previstos**. A 1.0 usa até à `0041`. Se uma
 | **L1** | Manutenção preventiva | `0050` | Médio | Alto | Baixo |
 | **L2** | Distribuição justa, com disponibilidade | `0051` | Grande | Alto | **Alto** |
 | **L3** | Compras sugeridas | `0052` | Médio | Médio | Baixo |
-| **D1** | Desbloqueios por espaço e por pessoa, ainda sem venda | `0053` | Médio | Médio | Médio |
+| **D1** | Desbloqueios por espaço, por pessoa e por Edição Especial (secção 3.6.1), ainda sem venda | `0053` | Médio | Médio | Médio |
 | **P1** | Encomendas e avisos de pagamento, em modo de teste | `0054` | Grande | Alto | **Alto** |
 | **P2** | Loja visível, atrás de um interruptor | `0055` | Médio | Alto | Médio |
 | **R1** | Candidato 2.0, com QA completo | Nenhuma | Médio | Alto | Médio |
@@ -399,7 +424,7 @@ Os números das migrações são **previstos**. A 1.0 usa até à `0041`. Se uma
 | L1 | Um item vencido gera uma sugestão e nunca uma tarefa sem aprovação |
 | L2 | O mesmo histórico dá sempre a mesma sugestão, com motivo em português simples |
 | L3 | Não sugere com menos de 3 compras, nem revela despesas a quem não as vê |
-| D1 | Uma peça bloqueada é recusada pela base de dados, e não só escondida na app |
+| D1 | Uma peça bloqueada é recusada pela base de dados, e não só escondida na app. Um familiar num espaço pessoal de uma pessoa convidada para uma Edição Especial não consegue gravar uma peça premium nova sem a ter desbloqueado. A peça premium mostra sempre o símbolo premium, mesmo quando está desbloqueada pela edição |
 | P1 | Avisos repetidos, fora de ordem ou falsos não desbloqueiam nada a mais |
 | P2 | Uma compra real de teste funciona na Web e no Android, e o interruptor esconde a loja sem nova versão |
 | R1 | A lista de QA passa toda no computador e num Android real |
@@ -451,4 +476,4 @@ Consultadas a 28/12/2026. Preços e regras mudam, por isso confirma antes de con
 - [Android: verificação de programadores](https://developer.android.com/developer-verification)
 - [Android: distribuição limitada](https://developer.android.com/developer-verification/guides/limited-distribution)
 
-**Nota:** a ADR-065 está no registo de decisões, mas ainda não nos documentos deste repositório.
+**Nota:** a ADR-065 e a ADR-066 estão no registo de decisões, mas ainda não nos documentos deste repositório.
