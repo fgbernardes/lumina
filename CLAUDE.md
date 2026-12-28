@@ -47,7 +47,9 @@ Nunca, sem OK explícito do Filipe no chat:
 
 - Design inspirado em The Sims.
 - Nunca copies nomes, logótipos ou recursos do jogo.
-- Paleta aprovada: `#00BFA6`, `#00796B`, `#263D42`, `#F7F5EF`, `#FFB86B`, `#B9A5E8`.
+- Tema de origem: Azul Lumina (ADR-064). Paleta aprovada: `#F7F5EF`, `#102858`, `#092B91`, `#416EFA`, `#FFD089`, `#B9A5E8`, `#FF806E`. A lista completa está em `app/lib/core/theme/azul_lumina_tokens.dart`.
+- Segunda opção: Verde-água. Paleta aprovada, a manter intacta: `#00BFA6`, `#00796B`, `#263D42`, `#F7F5EF`, `#FFB86B`, `#B9A5E8`.
+- No modo claro, nunca ponhas texto por cima de `#416EFA`.
 - Cumpre WCAG 2.2 AA.
 
 ## Colaboração entre ferramentas
