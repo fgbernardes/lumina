@@ -35,6 +35,7 @@ String authFailureText(
   AuthFailure.socialCancelled => t.authErrSocialCancelled,
   AuthFailure.socialConfirmEmail => t.authSocialConfirmEmail,
   AuthFailure.socialEmailInUse => t.authErrSocialEmailInUse,
+  AuthFailure.linkExpired => t.authErrLinkExpired,
   AuthFailure.unknown => signUp ? t.authErrSignUpFailed : t.authErrUnknown,
 };
 
@@ -85,7 +86,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _showCallbackFailure());
   }
 
-  /// Mostra o erro com que se voltou de uma conta externa, se houver.
+  /// Mostra o erro com que se voltou de uma conta externa ou de um link de
+  /// email, se houver.
   void _showCallbackFailure() {
     if (!mounted) return;
     final failure = ref.read(authRepositoryProvider).takeCallbackFailure();
@@ -954,6 +956,7 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.authResetTitle,
+      icon: Icons.lock_reset,
       formKey: _form,
       busy: _busy,
       error: _error,

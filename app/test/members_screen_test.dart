@@ -306,6 +306,71 @@ void main() {
     },
   );
 
+  testWidgets('sair sem conseguir ver o saldo avisa e deixa tentar de novo', (
+    tester,
+  ) async {
+    final members = FakeSpaceMembers([
+      const SpaceMember(
+        userId: 'u1',
+        role: SpaceRole.admin,
+        displayName: 'Ana',
+      ),
+      const SpaceMember(
+        userId: 'u2',
+        role: SpaceRole.admin,
+        displayName: 'Rui',
+      ),
+    ]);
+    final rpc = FakeDashRpc()
+      ..errors['my_dashboard'] = TimeoutException('sem rede');
+    await tester.pumpWidget(
+      scoped(
+        localized(child: const MembersScreen()),
+        auth: FakeAuth(signedIn: true),
+        store: MemoryCurrentSpaceStore(),
+        rpc: rpc,
+        members: members,
+        invites: FakeSpaceInvites(),
+      ),
+    );
+    await ProviderScope.containerOf(tester.element(find.byType(MembersScreen)))
+        .read(currentSpaceProvider.notifier)
+        .select('s1');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('members-leave-space')));
+    await tester.tap(find.byKey(const Key('members-leave-space')));
+    await tester.pumpAndSettle();
+
+    const unknown = Key('members-leave-balance-unknown');
+    const warning = Key('members-leave-balance-warning');
+    const retry = Key('members-leave-balance-retry');
+    expect(find.byKey(unknown), findsOneWidget);
+    expect(find.byKey(warning), findsNothing);
+
+    // Ainda sem rede: continua a avisar.
+    await tester.tap(find.byKey(retry));
+    await tester.pumpAndSettle();
+    expect(find.byKey(unknown), findsOneWidget);
+
+    // A rede volta: mostra a dívida em vez do aviso.
+    rpc.errors.clear();
+    rpc.responses['my_dashboard'] = {
+      'open_tasks': 0,
+      'overdue': 0,
+      'my_shopping_needed': 0,
+      'points_month': 0,
+      'balance_cents': -1250,
+    };
+    await tester.tap(find.byKey(retry));
+    await tester.pumpAndSettle();
+    expect(find.byKey(unknown), findsNothing);
+    expect(find.byKey(warning), findsOneWidget);
+    expect(members.leaveCalls, isEmpty);
+    await tester.tap(find.byKey(const Key('members-leave-confirm')));
+    await tester.pumpAndSettle();
+    expect(members.leaveCalls, ['s1']);
+  });
+
   testWidgets(
     'R-20: admin promove, despromove, remove membro e protege owner (S3)',
     (tester) async {

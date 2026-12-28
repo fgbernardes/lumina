@@ -225,6 +225,15 @@ final spaceMembersRepositoryProvider = Provider<SpaceMembersRepository>(
 final spaceInvitesRepositoryProvider = Provider<SpaceInvitesRepository>(
   (ref) => SupabaseSpaceInvitesRepository(ref.watch(supabaseClientProvider)),
 );
+
+/// Nome do espaço de um convite. Sem resposta, o ecrã do convite mostra um
+/// texto neutro, por isso não insiste.
+final inviteSpaceNameProvider = FutureProvider.autoDispose
+    .family<String?, String>(
+      (ref, token) =>
+          ref.watch(spaceInvitesRepositoryProvider).spaceName(token),
+      retry: (_, _) => null,
+    );
 final privacyRepositoryProvider = Provider<PrivacyRepository>(
   (ref) => SupabasePrivacyRepository(ref.watch(supabaseClientProvider)),
 );

@@ -65,6 +65,7 @@
   "authErrSocialEmailInUse": "Já existe uma conta com esse email. Entra com o email e a palavra-passe.",
   "authSocialConfirmEmail": "Enviámos-te um email para confirmares o endereço. Confirma-o e volta a entrar.",
   "authServiceUnavailable": "O serviço está temporariamente indisponível. Tenta novamente dentro de momentos.",
+  "authErrLinkExpired": "Este link expirou ou já foi usado. Se ainda te falta confirmar o email, entra com a tua palavra-passe e pede outro. Se era para mudares a palavra-passe, usa «Recuperar palavra-passe».",
   "authShowPassword": "Mostrar palavra-passe",
   "authHidePassword": "Ocultar palavra-passe",
   "authForgotPassword": "Recuperar palavra-passe",
@@ -134,6 +135,10 @@
   "dashZones": "Divisões",
   "dashNoZone": "Sem divisão",
   "dashZonesEmpty": "Ainda não há divisões nem tarefas.",
+  "dashZonesEmptyAdmin": "Começa pela planta: cada tarefa fica na sua divisão. Depois convida quem partilha este espaço contigo.",
+  "dashZonesEmptyMember": "Quando um administrador criar a planta, as divisões aparecem aqui.",
+  "dashCreateFloorplan": "Criar a planta",
+  "dashInvitePeople": "Convidar pessoas",
   "dashZoneCounts": "Por fazer {todo} · Em curso {inProgress} · Feitas {done} · Canceladas {cancelled}",
   "@dashZoneCounts": {
     "placeholders": {
@@ -422,6 +427,8 @@
       }
     }
   },
+  "membersLeaveBalanceChecking": "A verificar se tens saldo pendente",
+  "membersLeaveBalanceUnknown": "Não foi possível verificar se tens saldo pendente neste espaço. Tenta outra vez ou, se saíres agora, os acertos continuam disponíveis para fechar as contas.",
   "membersLeaveConfirm": "Sair",
   "membersLeaveLastAdmin": "És o último administrador deste espaço. Promove outro membro antes de sair ou apaga o espaço.",
   "membersLeaveOwnerTitle": "És o dono deste espaço",
@@ -564,6 +571,14 @@
   "inviteTitle": "Convite para um espaço",
   "inviteNeedAuth": "Entra na tua conta para aceitar este convite.",
   "inviteReady": "Aceita este convite para entrares no espaço.",
+  "inviteSpace": "Tens um convite para o espaço «{name}».",
+  "@inviteSpace": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "inviteAccept": "Aceitar convite",
   "inviteEnter": "Entrar para aceitar",
   "floorplanEmpty": "Ainda não há planta neste espaço.",
@@ -646,7 +661,8 @@
   "lumaProposeError": "Não deu para pedir a proposta.",
   "lumaPendingBlocksPropose": "Já tens uma proposta pendente. Aprova-a ou rejeita-a antes de pedires outra.",
   "lumaLoadError": "Não deu para carregar as propostas.",
-  "lumaEmpty": "Ainda não há propostas. Escolhe o período e pede uma à Luma.",
+  "lumaEmpty": "Ainda não há propostas.",
+  "lumaEmptyAsk": "Escolhe o período e pede uma à Luma.",
   "lumaNoItems": "Esta proposta não tem tarefas. Confirma se há regras ativas.",
   "lumaStatusPending": "Pendente",
   "lumaStatusApproved": "Aprovada",
@@ -767,6 +783,7 @@
   "tasksPointsLabel": "Pontos (0 a 100)",
   "tasksPointsInvalid": "Os pontos têm de ser um número inteiro entre 0 e 100.",
   "tasksPointsSave": "Guardar pontos",
+  "tasksDetailsTitle": "Onde, quando e quem",
   "tasksCpeTitle": "Responsabilidade (CPE)",
   "tasksCpeConceived": "Conceção",
   "tasksCpePlanned": "Planeamento",

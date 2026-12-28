@@ -9,6 +9,7 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
+import 'lumina_page_list.dart';
 
 class _NavItem {
   const _NavItem({
@@ -26,6 +27,9 @@ class _NavItem {
 
 /// Shell responsiva da Lumina: NavigationBar em ecrãs estreitos (Android/mobile)
 /// e NavigationRail em ecrãs largos (Web desktop), com cabeçalho fiel às pranchas.
+///
+/// O conteúdo nunca passa de [LuminaTokens.contentMaxWidth]: o corpo é uma
+/// [LuminaPageList] ou usa as margens de [luminaPagePadding].
 class LuminaScaffold extends ConsumerWidget {
   const LuminaScaffold({
     super.key,
@@ -106,7 +110,7 @@ class LuminaScaffold extends ConsumerWidget {
     }
 
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 760;
+    final isWide = width >= LuminaTokens.compactBreakpoint;
     final spaceNameRoom = isWide ? 168.0 : _phoneSpaceNameRoom(context, width);
 
     final appBar = AppBar(

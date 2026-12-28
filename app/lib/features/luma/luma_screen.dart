@@ -16,6 +16,7 @@ import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
+import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
@@ -146,6 +147,17 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     });
   }
 
+  /// Leva às regras e abre logo o formulário da primeira.
+  void _firstRule() {
+    DefaultTabController.of(context).animateTo(1);
+    showLumaRuleForm(
+      context,
+      ref,
+      spaceId: widget.spaceId,
+      members: widget.members,
+    );
+  }
+
   Future<void> _propose() async {
     if (_busy) return;
     final container = ProviderScope.containerOf(context, listen: false);
@@ -262,6 +274,12 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     final value = ref.watch(p);
     // S8 (0021): só uma proposta pendente de cada vez no espaço
     final hasPending = value.value?.any((x) => x.isPending) ?? false;
+    final hasRules =
+        ref
+            .watch(lumaRulesForSpaceProvider(widget.spaceId))
+            .value
+            ?.isNotEmpty ??
+        true;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: LuminaPageList(
@@ -306,15 +324,27 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                   key: const Key('luma-empty'),
                   showMascot: true,
                   title: t.lumaEmpty,
+                  // Sem regras não há o que propor: o passo seguinte é criá-las.
+                  subtitle: hasRules ? t.lumaEmptyAsk : t.lumaRulesEmptySteps,
+                  actionLabel: hasRules ? null : t.lumaAddRule,
+                  actionIcon: Icons.add,
+                  actionKey: const Key('luma-empty-add-rule'),
+                  onAction: _firstRule,
                 ),
-              for (final proposal in proposals)
-                _ProposalCard(
-                  proposal: proposal,
-                  busy: _busy,
-                  nameOf: _nameOf,
-                  onApprove: () => _review(proposal: proposal, approve: true),
-                  onReject: () => _review(proposal: proposal, approve: false),
-                ),
+              LuminaCardGrid(
+                children: [
+                  for (final proposal in proposals)
+                    _ProposalCard(
+                      proposal: proposal,
+                      busy: _busy,
+                      nameOf: _nameOf,
+                      onApprove: () =>
+                          _review(proposal: proposal, approve: true),
+                      onReject: () =>
+                          _review(proposal: proposal, approve: false),
+                    ),
+                ],
+              ),
             ],
           ),
         ],
@@ -390,12 +420,9 @@ class _ProposalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final assignees = <String, int>{};
-    for (final item in proposal.items) {
-      final name = nameOf(item.assigneeId);
-      assignees[name] = (assignees[name] ?? 0) + 1;
-    }
-    final people = assignees.entries.toList();
+    // Pelo id: duas pessoas podem ter o mesmo nome.
+    final people = {for (final item in proposal.items) item.assigneeId}
+        .toList();
 
     return LuminaCard(
       key: Key('luma-proposal-${proposal.id}'),
@@ -434,7 +461,7 @@ class _ProposalCard extends StatelessWidget {
           ),
           if (people.length >= 2) ...[
             const SizedBox(height: 12),
-            _ProposalPeopleGrid(people: people),
+            _ProposalPeopleGrid(people: people, nameOf: nameOf),
           ],
           const SizedBox(height: 6),
           if (proposal.items.isEmpty)
@@ -450,6 +477,7 @@ class _ProposalCard extends StatelessWidget {
                 dense: true,
                 leading: LuminaMemberAvatar(
                   name: nameOf(item.assigneeId),
+                  userId: item.assigneeId,
                   size: 32,
                 ),
                 title: Text(
@@ -487,14 +515,15 @@ class _ProposalCard extends StatelessWidget {
 
 /// Grelha equilibrada de avatares na proposta da Luma (3 colunas quando ha 3+ pessoas).
 class _ProposalPeopleGrid extends StatelessWidget {
-  const _ProposalPeopleGrid({required this.people});
+  const _ProposalPeopleGrid({required this.people, required this.nameOf});
 
-  final List<MapEntry<String, int>> people;
+  final List<String?> people;
+  final String Function(String? userId) nameOf;
 
   @override
   Widget build(BuildContext context) {
     final cols = people.length >= 3 ? 3 : people.length;
-    final rows = <List<MapEntry<String, int>>>[];
+    final rows = <List<String?>>[];
     for (int i = 0; i < people.length; i += cols) {
       rows.add(people.sublist(i, (i + cols).clamp(0, people.length)));
     }
@@ -508,15 +537,19 @@ class _ProposalPeopleGrid extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final entry in row)
+                for (final userId in row)
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        LuminaMemberAvatar(name: entry.key, size: 40),
+                        LuminaMemberAvatar(
+                          name: nameOf(userId),
+                          userId: userId,
+                          size: 40,
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          entry.key,
+                          nameOf(userId),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -657,6 +690,15 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
             showMascot: true,
             title: t.lumaRulesEmpty,
             subtitle: t.lumaRulesEmptySteps,
+            actionLabel: t.lumaAddRule,
+            actionIcon: Icons.add,
+            actionKey: const Key('luma-rules-empty-add'),
+            onAction: () => showLumaRuleForm(
+              context,
+              ref,
+              spaceId: widget.spaceId,
+              members: widget.members,
+            ),
           );
         }
         final preview = previewNextProposal(
@@ -693,7 +735,9 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
                   ],
                 ),
               ),
-              for (final rule in rules) _ruleCard(t, rule, zones),
+              LuminaCardGrid(
+                children: [for (final rule in rules) _ruleCard(t, rule, zones)],
+              ),
             ],
           ),
         );
@@ -705,66 +749,63 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
     final zone = zones.where((z) => z.id == rule.zoneId).firstOrNull;
     final people = <String>[
       if (rule.mode == AssignmentMode.fixed && rule.fixedUserId != null)
-        _nameOf(t, rule.fixedUserId),
+        rule.fixedUserId!,
       if (rule.mode == AssignmentMode.rotation)
-        for (final rm in rule.membersInOrder) _nameOf(t, rm.userId),
+        for (final rm in rule.membersInOrder) rm.userId,
     ];
     final busy = _deleting.contains(rule.id);
-    return LuminaCard(
-      padding: EdgeInsets.zero,
+    final colors = Theme.of(context).colorScheme;
+    return LuminaItemCard(
+      key: Key('luma-rule-${rule.id}'),
       onTap: busy ? null : () => _edit(rule),
-      child: ListTile(
-        key: Key('luma-rule-${rule.id}'),
-        contentPadding: luminaTilePadding(hasMenu: true),
-        leading: LuminaZoneFurniture(
-          kind: zone?.kind ?? ZoneKind.other,
-          size: 42,
-          showBackdrop: true,
-        ),
-        title: Text(rule.title, style: Theme.of(context).textTheme.titleSmall),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              _subtitle(t, rule, zone == null ? null : zoneLabel(t, zone.name)),
-            ),
-            if (people.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              ExcludeSemantics(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final person in people.take(4))
-                      LuminaMemberAvatar(name: person, size: 26),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-        trailing: LuminaItemMenu(
-          key: Key('luma-rule-menu-${rule.id}'),
-          itemName: rule.title,
-          enabled: !busy,
-          actions: [
-            LuminaMenuAction(
-              key: Key('luma-rule-edit-${rule.id}'),
-              icon: Icons.edit_outlined,
-              label: t.lumaEditRule,
-              onSelected: () => _edit(rule),
-            ),
-            LuminaMenuAction(
-              key: Key('luma-rule-delete-${rule.id}'),
-              icon: Icons.delete_outline,
-              label: t.lumaRuleDelete,
-              destructive: true,
-              onSelected: () => _deleteRule(rule),
-            ),
-          ],
-        ),
+      leading: LuminaZoneFurniture(
+        kind: zone?.kind ?? ZoneKind.other,
+        size: 42,
+        showBackdrop: true,
       ),
+      title: rule.title,
+      menu: LuminaItemMenu(
+        key: Key('luma-rule-menu-${rule.id}'),
+        itemName: rule.title,
+        enabled: !busy,
+        actions: [
+          LuminaMenuAction(
+            key: Key('luma-rule-edit-${rule.id}'),
+            icon: Icons.edit_outlined,
+            label: t.lumaEditRule,
+            onSelected: () => _edit(rule),
+          ),
+          LuminaMenuAction(
+            key: Key('luma-rule-delete-${rule.id}'),
+            icon: Icons.delete_outline,
+            label: t.lumaRuleDelete,
+            destructive: true,
+            onSelected: () => _deleteRule(rule),
+          ),
+        ],
+      ),
+      children: [
+        Text(
+          _subtitle(t, rule, zone == null ? null : zoneLabel(t, zone.name)),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: colors.onSurfaceVariant),
+        ),
+        if (people.isNotEmpty)
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final userId in people.take(4))
+                  LuminaMemberAvatar(
+                    name: _nameOf(t, userId),
+                    userId: userId,
+                    size: 30,
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

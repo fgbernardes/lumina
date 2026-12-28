@@ -6,6 +6,7 @@ import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../domain/models/task.dart';
 import 'task_placement.dart';
+import 'task_status_badge.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
@@ -297,8 +298,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
+                    LuminaCardAction(
                       child: FilledButton.icon(
                         key: const Key('tasks-create'),
                         onPressed: widget.onCreate,
@@ -319,19 +319,31 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 key: const Key('tasks-section-todo'),
                 showAccent: true,
               ),
-              for (final task in todo) _tile(task, kind: _TileKind.open),
+              LuminaCardGrid(
+                children: [
+                  for (final task in todo) _tile(task, kind: _TileKind.open),
+                ],
+              ),
               LuminaSectionHeader(
                 title: t.tasksSectionDone,
                 key: const Key('tasks-section-done'),
               ),
-              for (final task in done) _tile(task, kind: _TileKind.done),
+              LuminaCardGrid(
+                children: [
+                  for (final task in done) _tile(task, kind: _TileKind.done),
+                ],
+              ),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.tasksSectionCancelled,
                   key: const Key('tasks-section-cancelled'),
                 ),
-                for (final task in cancelled)
-                  _tile(task, kind: _TileKind.cancelled),
+                LuminaCardGrid(
+                  children: [
+                    for (final task in cancelled)
+                      _tile(task, kind: _TileKind.cancelled),
+                  ],
+                ),
               ],
             ],
           ),
@@ -364,11 +376,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
             children: [
               ?sub,
               const SizedBox(height: 6),
-              LuminaStatusBadge(
-                label: t.tasksStatusCancelled,
-                icon: Icons.block,
-                tone: LuminaBadgeTone.neutral,
-              ),
+              TaskStatusBadge(task.status),
             ],
           ),
           onTap: () => _open(task),
@@ -377,7 +385,6 @@ class _TaskListState extends ConsumerState<_TaskList> {
     }
     final busy = _busy.contains(task.id);
     final isDone = kind == _TileKind.done;
-    final inProgress = task.status == TaskStatus.inProgress;
     final myId = ref.watch(authRepositoryProvider).userId;
     final members =
         ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
@@ -421,21 +428,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
           children: [
             ?sub,
             const SizedBox(height: 6),
-            LuminaStatusBadge(
-              label: isDone
-                  ? t.tasksStatusDone
-                  : (inProgress ? t.tasksStatusInProgress : t.tasksStatusTodo),
-              icon: isDone
-                  ? Icons.check_circle_outline
-                  : (inProgress
-                        ? Icons.timelapse
-                        : Icons.radio_button_unchecked),
-              tone: isDone
-                  ? LuminaBadgeTone.success
-                  : (inProgress
-                        ? LuminaBadgeTone.info
-                        : LuminaBadgeTone.warning),
-            ),
+            TaskStatusBadge(task.status),
           ],
         ),
         onTap: () => _open(task),
@@ -553,6 +546,7 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
     );
     return LuminaFormDialog(
       title: t.tasksCreateTitle,
+      icon: Icons.add_task,
       formKey: _form,
       busy: _busy,
       error: _error,

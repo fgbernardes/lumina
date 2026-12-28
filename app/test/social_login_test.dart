@@ -5,7 +5,8 @@ import 'package:lumina/core/config/auth_redirect.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthClientOptions, AuthException, SupabaseClient;
 
 import 'fakes.dart';
 
@@ -105,6 +106,52 @@ void main() {
     );
   });
 
+  testWidgets('um link de email expirado explica como pedir outro', (
+    tester,
+  ) async {
+    final auth = FakeAuth()..callbackFailure = AuthFailure.linkExpired;
+    await tester.pumpWidget(
+      _app(auth, initial: '/?error=access_denied&error_code=otp_expired'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Este link expirou ou já foi usado.'), findsOne);
+    expect(find.byKey(const Key('auth-forgot')), findsOne);
+  });
+
+  test('com sessão iniciada, um link expirado não deixa aviso', () async {
+    for (final signedIn in [false, true]) {
+      final client = SupabaseClient(
+        'http://localhost',
+        'chave',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      final repo = SupabaseAuthRepository(client);
+      if (signedIn) {
+        await client.auth.setInitialSession(
+          '{"access_token":"a","token_type":"bearer","refresh_token":"r",'
+          '"user":{"id":"u1","aud":"authenticated","app_metadata":{},'
+          '"user_metadata":{},"created_at":"2026-12-01T10:00:00Z"}}',
+        );
+      }
+      expect(repo.isSignedIn, signedIn);
+      // ignore: invalid_use_of_internal_member
+      client.auth.notifyException(
+        const AuthException(
+          'Email link is invalid or has expired',
+          code: 'access_denied',
+          statusCode: 'otp_expired',
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        repo.takeCallbackFailure(),
+        signedIn ? isNull : AuthFailure.linkExpired,
+      );
+      repo.dispose();
+      await client.dispose();
+    }
+  });
+
   testWidgets('Android: o erro aparece com a app já aberta', (tester) async {
     final auth = FakeAuth();
     await tester.pumpWidget(_app(auth));
@@ -147,8 +194,7 @@ void main() {
     );
     expect(map('access_denied', 'user_banned'), AuthFailure.socialFailed);
     expect(map('server_error', 'unexpected_failure'), AuthFailure.socialFailed);
-    // Já existiam antes das contas externas e não mudam.
-    expect(map('access_denied', 'otp_expired'), isNull);
+    expect(map('access_denied', 'otp_expired'), AuthFailure.linkExpired);
     expect(map('refresh_token_not_found', '400'), isNull);
   });
 

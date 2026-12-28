@@ -950,6 +950,16 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
         .toList();
   }
 
+  /// O que o servidor diz de um convite, antes de o aceitar.
+  String? invitedTo;
+  Object? spaceNameError;
+
+  @override
+  Future<String?> spaceName(String token) async {
+    if (spaceNameError != null) throw spaceNameError!;
+    return invitedTo;
+  }
+
   @override
   Future<String> accept(String token) async {
     final normalized = normalizeInviteToken(token);

@@ -9,6 +9,7 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
@@ -369,23 +370,27 @@ class _ExpensesBodyState extends ConsumerState<_ExpensesBody> {
                   SliverPadding(
                     padding: page.copyWith(top: 0, bottom: 0),
                     sliver: SliverList.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final e = items[index];
-                        return _ExpenseTile(
-                          expense: e,
-                          paidByName: names[e.paidBy] ?? t.dashUnknownMember,
-                          busy: _deleting.contains(e.id),
-                          onDelete:
-                              canDeleteExpense(
-                                expense: e,
-                                userId: myId,
-                                isAdmin: isAdmin,
-                              )
-                              ? () => _deleteExpense(e)
-                              : null,
-                        );
-                      },
+                      itemCount: luminaRowCount(context, items.length),
+                      itemBuilder: (context, row) => LuminaCardRow(
+                        row: row,
+                        count: items.length,
+                        itemBuilder: (index) {
+                          final e = items[index];
+                          return _ExpenseTile(
+                            expense: e,
+                            paidByName: names[e.paidBy] ?? t.dashUnknownMember,
+                            busy: _deleting.contains(e.id),
+                            onDelete:
+                                canDeleteExpense(
+                                  expense: e,
+                                  userId: myId,
+                                  isAdmin: isAdmin,
+                                )
+                                ? () => _deleteExpense(e)
+                                : null,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 SliverPadding(
@@ -509,67 +514,46 @@ class _ExpenseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final split = switch (expense.split) {
       SplitMethod.equal => t.expensesSplitEqual,
       SplitMethod.shares => t.expensesSplitShares,
       SplitMethod.exact => t.expensesSplitExact,
     };
-    return LuminaCard(
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        key: Key('expenses-item-${expense.id}'),
-        isThreeLine: true,
-        contentPadding: luminaTilePadding(hasMenu: onDelete != null),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: isDark
-                ? LuminaTokens.escuroMentaSuave
-                : LuminaTokens.mentaSuave,
-            borderRadius: BorderRadius.circular(LuminaRadius.sm),
-          ),
-          child: Icon(
-            Icons.receipt_long_outlined,
-            color: isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo,
+    return LuminaItemCard(
+      key: Key('expenses-item-${expense.id}'),
+      leading: const LuminaIconTile(Icons.receipt_long_outlined),
+      title: expense.title,
+      menu: onDelete == null
+          ? null
+          : LuminaItemMenu(
+              key: Key('expenses-menu-${expense.id}'),
+              itemName: expense.title,
+              enabled: !busy,
+              actions: [
+                LuminaMenuAction(
+                  key: Key('expenses-delete-${expense.id}'),
+                  icon: Icons.delete_outline,
+                  label: t.expensesDelete,
+                  destructive: true,
+                  onSelected: onDelete!,
+                ),
+              ],
+            ),
+      children: [
+        Text(
+          '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        title: Text(expense.title, style: theme.textTheme.titleMedium),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              '${t.expensesPaidByLabel(paidByName)} · $split · ${formatDay(expense.spentAt)}',
-            ),
-            const SizedBox(height: 8),
-            // Montante em linha propria e com simbolo de euro unico (ex.: 45,00 €)
-            LuminaStatusBadge(
-              key: Key('expenses-amount-${expense.id}'),
-              label: formatEuros(expense.amountCents),
-              icon: Icons.payments_outlined,
-              tone: LuminaBadgeTone.info,
-            ),
-          ],
+        // Montante em linha propria e com simbolo de euro unico (ex.: 45,00 €)
+        LuminaStatusBadge(
+          key: Key('expenses-amount-${expense.id}'),
+          label: formatEuros(expense.amountCents),
+          icon: Icons.payments_outlined,
+          tone: LuminaBadgeTone.info,
         ),
-        trailing: onDelete == null
-            ? null
-            : LuminaItemMenu(
-                key: Key('expenses-menu-${expense.id}'),
-                itemName: expense.title,
-                enabled: !busy,
-                actions: [
-                  LuminaMenuAction(
-                    key: Key('expenses-delete-${expense.id}'),
-                    icon: Icons.delete_outline,
-                    label: t.expensesDelete,
-                    destructive: true,
-                    onSelected: onDelete!,
-                  ),
-                ],
-              ),
-      ),
+      ],
     );
   }
 }
@@ -782,6 +766,7 @@ class _CreateExpenseDialogState extends ConsumerState<_CreateExpenseDialog> {
     );
     return LuminaFormDialog(
       title: t.expensesCreateTitle,
+      icon: Icons.receipt_long_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -1000,15 +985,20 @@ class _SettlementsSection extends ConsumerWidget {
               key: const Key('expenses-settlements'),
               title: t.expensesSettlements,
             ),
-            for (final s in items)
-              _SettlementTile(
-                settlement: s,
-                label: label(s),
-                busy: deleting.contains(s.id),
-                onDelete: canDeleteSettlement(settlement: s, isAdmin: isAdmin)
-                    ? () => onDeleteSettlement(s, label(s))
-                    : null,
-              ),
+            LuminaCardGrid(
+              children: [
+                for (final s in items)
+                  _SettlementTile(
+                    settlement: s,
+                    label: label(s),
+                    busy: deleting.contains(s.id),
+                    onDelete:
+                        canDeleteSettlement(settlement: s, isAdmin: isAdmin)
+                        ? () => onDeleteSettlement(s, label(s))
+                        : null,
+                  ),
+              ],
+            ),
           ],
         );
       },
@@ -1031,30 +1021,30 @@ class _SettlementTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return LuminaCard(
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        key: Key('expenses-settlement-${settlement.id}'),
-        contentPadding: luminaTilePadding(hasMenu: onDelete != null),
-        title: Text(label),
-        subtitle: Text(formatDay(settlement.settledAt)),
-        trailing: onDelete == null
-            ? null
-            : LuminaItemMenu(
-                key: Key('settlements-menu-${settlement.id}'),
-                itemName: label,
-                enabled: !busy,
-                actions: [
-                  LuminaMenuAction(
-                    key: Key('settlements-delete-${settlement.id}'),
-                    icon: Icons.delete_outline,
-                    label: t.settlementsDelete,
-                    destructive: true,
-                    onSelected: onDelete!,
-                  ),
-                ],
-              ),
+    return LuminaItemCard(
+      key: Key('expenses-settlement-${settlement.id}'),
+      leading: const LuminaIconTile(
+        Icons.handshake_outlined,
+        tone: LuminaBadgeTone.warning,
       ),
+      title: label,
+      menu: onDelete == null
+          ? null
+          : LuminaItemMenu(
+              key: Key('settlements-menu-${settlement.id}'),
+              itemName: label,
+              enabled: !busy,
+              actions: [
+                LuminaMenuAction(
+                  key: Key('settlements-delete-${settlement.id}'),
+                  icon: Icons.delete_outline,
+                  label: t.settlementsDelete,
+                  destructive: true,
+                  onSelected: onDelete!,
+                ),
+              ],
+            ),
+      children: [Text(formatDay(settlement.settledAt))],
     );
   }
 }
@@ -1255,6 +1245,7 @@ class _CreateSettlementDialogState
 
     return LuminaFormDialog(
       title: t.expensesSettleTitle,
+      icon: Icons.handshake_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,

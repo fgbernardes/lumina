@@ -805,18 +805,30 @@ class _InvitesTable extends _Table implements SpaceInvitesRepository {
         server._invites.remove(invite);
       });
 
+  SpaceInvite? _usable(String token) => server._invites
+      .where(
+        (i) =>
+            i.token == normalizeInviteToken(token) &&
+            _isOpen(i) &&
+            server._isAdmin(i.spaceId, i.invitedBy ?? ''),
+      )
+      .firstOrNull;
+
+  /// `invite_space_name`: o nome do espaço, ou null se o convite não servir.
+  @override
+  Future<String?> spaceName(String token) => server._read(() {
+    final invite = _usable(token);
+    return invite == null
+        ? null
+        : server._spaces.firstWhere((s) => s.id == invite.spaceId).name;
+  });
+
   /// `accept_invite`: só serve por usar, dentro do prazo e enquanto quem
   /// convidou for admin.
   @override
   Future<String> accept(String token) => server._write('accept_invite', () {
-    final code = normalizeInviteToken(token);
-    final invite = server._invites
-        .where((i) => i.token == code && _isOpen(i))
-        .firstOrNull;
-    if (invite == null ||
-        !server._isAdmin(invite.spaceId, invite.invitedBy ?? '')) {
-      _refuse('Convite inválido ou expirado');
-    }
+    final invite = _usable(token);
+    if (invite == null) _refuse('Convite inválido ou expirado');
     if (server._isMember(invite.spaceId, me)) return invite.spaceId;
     final joined = _Member(
       invite.spaceId,

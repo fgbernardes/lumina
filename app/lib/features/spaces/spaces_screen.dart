@@ -96,6 +96,8 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
     if (id == null) return;
     container.invalidate(mySpacesProvider);
     container.read(currentSpaceProvider.notifier).select(id);
+    if (!mounted) return;
+    GoRouter.maybeOf(context)?.go(AppRoutes.dashboard);
   }
 
   Future<void> _rename(SpaceSummary space) async {
@@ -143,12 +145,6 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
         title: LuminaFitText(t.navSpaces, oneLine: true),
         actions: [
           IconButton(
-            key: const Key('space-accept-invite'),
-            tooltip: t.spacesAcceptInvite,
-            icon: const Icon(Icons.mail_outline),
-            onPressed: _accept,
-          ),
-          IconButton(
             key: const Key('space-sign-out'),
             tooltip: t.signOut,
             icon: const Icon(Icons.logout),
@@ -182,6 +178,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                   actionKey: const Key('space-create'),
                   onAction: _create,
                   secondaryActionLabel: t.spacesAcceptInvite,
+                  secondaryActionKey: const Key('space-accept-invite'),
                   onSecondaryAction: _accept,
                 ),
               )
@@ -193,14 +190,30 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                   // Folga para o botão flutuante não tapar o último espaço.
                   bottom: 96,
                   children: [
-                    for (final s in list)
-                      _SpaceTile(
-                        space: s,
-                        selected: s.id == current,
-                        onTap: () => _select(s.id),
-                        onRename: s.isOwner ? () => _rename(s) : null,
-                        onDelete: s.isOwner ? () => _delete(s, current) : null,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const Key('space-accept-invite'),
+                        onPressed: _accept,
+                        icon: const Icon(Icons.mail_outline),
+                        label: Text(t.spacesAcceptInvite),
                       ),
+                    ),
+                    const SizedBox(height: LuminaSpacing.sm),
+                    LuminaCardGrid(
+                      children: [
+                        for (final s in list)
+                          _SpaceTile(
+                            space: s,
+                            selected: s.id == current,
+                            onTap: () => _select(s.id),
+                            onRename: s.isOwner ? () => _rename(s) : null,
+                            onDelete: s.isOwner
+                                ? () => _delete(s, current)
+                                : null,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -357,6 +370,7 @@ class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceCreateTitle,
+      icon: Icons.add_home_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -435,6 +449,7 @@ class _AcceptInviteDialogState extends ConsumerState<_AcceptInviteDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spacesAcceptInviteTitle,
+      icon: Icons.mail_outline,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -506,6 +521,7 @@ class _RenameSpaceDialogState extends ConsumerState<_RenameSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceRenameTitle,
+      icon: Icons.edit_outlined,
       formKey: _form,
       busy: _busy,
       error: _error,
@@ -577,6 +593,7 @@ class _DeleteSpaceDialogState extends ConsumerState<_DeleteSpaceDialog> {
     final t = AppLocalizations.of(context);
     return LuminaFormDialog(
       title: t.spaceDeleteTitle,
+      icon: Icons.warning_amber_rounded,
       formKey: _form,
       busy: _busy,
       error: _error,

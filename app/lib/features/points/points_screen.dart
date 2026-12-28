@@ -13,6 +13,7 @@ import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/points_event.dart';
 import '../../shared/widgets/lumina_back_button.dart';
+import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 
 String pointsReasonLabel(AppLocalizations t, PointsReason reason) =>
@@ -105,21 +106,19 @@ class PointsScreen extends ConsumerWidget {
               builder: (context, constraints) => ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: luminaPagePadding(context, constraints.maxWidth),
-                itemCount: items.isEmpty ? 2 : items.length + 1,
+                itemCount: items.isEmpty
+                    ? 2
+                    : luminaRowCount(context, items.length) + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: LuminaStatTile(
-                        tileKey: const Key('points-total'),
-                        icon: Icons.star_rounded,
-                        label: t.pointsTotal,
-                        value: total != null
+                      child: _PointsTotal(
+                        total != null
                             ? '$total'
                             : dash.isLoading
                             ? t.loadingLabel
                             : t.pointsTotalUnavailable,
-                        tone: LuminaBadgeTone.warning,
                       ),
                     );
                   }
@@ -132,12 +131,56 @@ class PointsScreen extends ConsumerWidget {
                       ),
                     );
                   }
-                  return _PointsEventTile(event: items[index - 1]);
+                  return LuminaCardRow(
+                    row: index - 1,
+                    count: items.length,
+                    itemBuilder: (i) => _PointsEventTile(event: items[i]),
+                  );
                 },
               ),
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// O total, em destaque no topo.
+class _PointsTotal extends StatelessWidget {
+  const _PointsTotal(this.value);
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LuminaCard(
+      key: const Key('points-total'),
+      backgroundColor: theme.colorScheme.primaryContainer,
+      padding: const EdgeInsets.all(LuminaSpacing.lg),
+      child: Row(
+        spacing: LuminaSpacing.md,
+        children: [
+          const LuminaIconTile(
+            Icons.star_rounded,
+            tone: LuminaBadgeTone.warning,
+            size: 64,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppLocalizations.of(context).pointsTotal),
+                LuminaFitText(
+                  value,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -159,30 +202,26 @@ class _PointsEventTile extends StatelessWidget {
       if (event.note != null && event.note!.trim().isNotEmpty)
         event.note!.trim(),
     ];
-    final details = Text(subtitleParts.join(' · '));
     final badge = LuminaStatusBadge(
       label: '$sign${event.points}',
       icon: event.points >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
       tone: tone,
     );
-    // Com letra grande num ecrã estreito, ao lado do valor a data partia-se.
+    // Com letra grande num ecrã estreito, ao lado do valor o título partia-se.
     final sideBySide =
         MediaQuery.sizeOf(context).width >=
         MediaQuery.textScalerOf(context).scale(16) * 12;
-    return Card(
+    return LuminaItemCard(
       key: Key('points-event-${event.id}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(pointsReasonLabel(t, event.reason)),
-        subtitle: sideBySide
-            ? details
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: LuminaSpacing.xs,
-                children: [details, badge],
-              ),
-        trailing: sideBySide ? badge : null,
-      ),
+      leading: LuminaIconTile(switch (event.reason) {
+        PointsReason.taskDone => Icons.task_alt,
+        PointsReason.onTimeBonus => Icons.schedule,
+        PointsReason.taskReopened => Icons.undo,
+        PointsReason.manualAdjust => Icons.tune,
+      }, tone: LuminaBadgeTone.neutral),
+      title: pointsReasonLabel(t, event.reason),
+      trailing: sideBySide ? badge : null,
+      children: [Text(subtitleParts.join(' · ')), if (!sideBySide) badge],
     );
   }
 }

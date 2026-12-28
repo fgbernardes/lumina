@@ -20,6 +20,7 @@ import '../../shared/widgets/lumina_back_button.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_illustrations.dart';
 import '../../shared/widgets/lumina_page_list.dart';
+import 'zone_floor.dart';
 
 /// Trava partilhada pelas ações da planta (S18): enquanto uma ação está em
 /// curso, as outras chamadas são ignoradas, mesmo antes de o ecrã redesenhar.
@@ -270,46 +271,54 @@ class _FloorplanBodyState extends ConsumerState<_FloorplanBody> {
               ? _selectedZoneId
               : (items.isNotEmpty ? items.first.id : null);
 
+          final rows = [
+            for (final z in items)
+              ListTile(
+                key: Key('floorplan-item-${z.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: LuminaZoneFurniture(
+                  kind: z.kind,
+                  size: 40,
+                  showBackdrop: true,
+                ),
+                title: Text(zoneLabel(t, z.name)),
+                subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  setState(() => _selectedZoneId = z.id);
+                  _openZone(context, ref, spaceId, fp, items, z);
+                },
+              ),
+          ];
           return LuminaPageList(
             key: listOnly ? const Key('floorplan-accessible-list') : null,
             physics: const AlwaysScrollableScrollPhysics(),
             top: LuminaSpacing.sm,
             children: [
-              if (!listOnly) ...[
-                _FloorplanGrid(
-                  plan: fp,
-                  zones: items,
-                  selectedZoneId: activeZoneId,
-                  openByZone: openByZone,
-                  statusFor: statusLabelFor,
-                  onZoneTap: (z) {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
-                ),
-                const SizedBox(height: 10),
-                _FloorplanLegend(
-                  selectedLabel: t.floorplanLegendSelected,
-                  okLabel: t.floorplanZoneOk,
-                ),
-                const SizedBox(height: 10),
-              ],
-              for (final z in items)
-                ListTile(
-                  key: Key('floorplan-item-${z.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: LuminaZoneFurniture(
-                    kind: z.kind,
-                    size: 40,
-                    showBackdrop: true,
-                  ),
-                  title: Text(zoneLabel(t, z.name)),
-                  subtitle: Text(_zoneSubtitle(t, z, statusLabelFor(z))),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    setState(() => _selectedZoneId = z.id);
-                    _openZone(context, ref, spaceId, fp, items, z);
-                  },
+              if (listOnly)
+                ...rows
+              else
+                LuminaTwoColumns(
+                  left: [
+                    _FloorplanGrid(
+                      plan: fp,
+                      zones: items,
+                      selectedZoneId: activeZoneId,
+                      openByZone: openByZone,
+                      statusFor: statusLabelFor,
+                      onZoneTap: (z) {
+                        setState(() => _selectedZoneId = z.id);
+                        _openZone(context, ref, spaceId, fp, items, z);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _FloorplanLegend(
+                      selectedLabel: t.floorplanLegendSelected,
+                      okLabel: t.floorplanZoneOk,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  right: rows,
                 ),
             ],
           );
@@ -635,84 +644,6 @@ class _FloorplanWallsPainter extends CustomPainter {
       old.zones != zones || old.cell != cell || old.wallColor != wallColor;
 }
 
-/// Textura de pavimento subtil (4% a 8% de opacidade) por tipo de divisao,
-/// mais pequeno vaso verde num canto da sala.
-class _RoomFloorTexturePainter extends CustomPainter {
-  const _RoomFloorTexturePainter({required this.kind, required this.isDark});
-
-  final ZoneKind kind;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final baseInk = isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo;
-    final tilePaint = Paint()
-      ..color = baseInk.withValues(alpha: isDark ? 0.07 : 0.055)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-
-    if (kind == ZoneKind.kitchen ||
-        kind == ZoneKind.bathroom ||
-        kind == ZoneKind.laundry) {
-      // Azulejo subtil
-      const step = 14.0;
-      for (double x = step; x < size.width; x += step) {
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), tilePaint);
-      }
-      for (double y = step; y < size.height; y += step) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
-      }
-    } else {
-      // Tabuas de madeira suaves e tapete central quente
-      const plankH = 12.0;
-      for (double y = plankH; y < size.height; y += plankH) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), tilePaint);
-      }
-      final rugRect = Rect.fromCenter(
-        center: Offset(size.width * 0.5, size.height * 0.56),
-        width: size.width * 0.62,
-        height: size.height * 0.48,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rugRect, const Radius.circular(8)),
-        Paint()
-          ..color = (isDark ? LuminaTokens.ambar : LuminaTokens.marfim)
-              .withValues(alpha: isDark ? 0.06 : 0.24),
-      );
-    }
-
-    // Micro detalhe de vida: pequena planta verde num canto da sala
-    if (kind == ZoneKind.livingRoom && size.width >= 60 && size.height >= 48) {
-      final plantCenter = Offset(size.width - 14, size.height - 14);
-      canvas.drawCircle(
-        plantCenter.translate(0, 1.5),
-        6.5,
-        Paint()..color = LuminaTokens.azulPetroleo.withValues(alpha: 0.14),
-      );
-      canvas.drawCircle(plantCenter, 5.5, Paint()..color = LuminaTokens.ambar);
-      canvas.drawCircle(
-        plantCenter.translate(-2.2, -1.8),
-        3.2,
-        Paint()..color = LuminaTokens.verdeProfundo,
-      );
-      canvas.drawCircle(
-        plantCenter.translate(2.2, -1.2),
-        3.0,
-        Paint()..color = LuminaTokens.turquesa,
-      );
-      canvas.drawCircle(
-        plantCenter.translate(0, 2.0),
-        2.8,
-        Paint()..color = LuminaTokens.verdeProfundo,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RoomFloorTexturePainter old) =>
-      old.kind != kind || old.isDark != isDark;
-}
-
 class _FloorplanZoneCell extends StatelessWidget {
   const _FloorplanZoneCell({
     required this.zone,
@@ -744,108 +675,169 @@ class _FloorplanZoneCell extends StatelessWidget {
         onTap: onTap,
         // O nome e o estado já vêm na etiqueta da divisão.
         child: ExcludeSemantics(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // Uma divisão com uma só linha tem 18 dp de altura num telemóvel:
-              // o nome vai ao meio e o selo encolhe, para nada sair cortado. As
-              // divisões não crescem com a letra; os nomes completos, no tamanho
-              // pedido, estão na lista por baixo da planta.
-              final slim = box.maxHeight < 28;
-              return MediaQuery.withClampedTextScaling(
-                maxScaleFactor: slim ? 1 : 1.3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Textura subtil de pavimento + detalhe de planta na sala
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _RoomFloorTexturePainter(
-                            kind: zone.kind,
-                            isDark: isDark,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Moveis vistos de cima com detalhe e ligeiro volume
-                    Positioned.fill(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 22, 6, 6),
-                        child: LayoutBuilder(
-                          builder: (_, box) {
-                            final side = box.maxWidth < box.maxHeight
-                                ? box.maxWidth
-                                : box.maxHeight;
-                            if (side < 14) return const SizedBox.shrink();
-                            return Center(
-                              child: LuminaZoneFurniture(
-                                kind: zone.kind,
-                                size: side.clamp(14.0, 72.0),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    // Nome da divisao + selo caloroso reservado ao estado Em dia
-                    Positioned(
-                      left: 6,
-                      right: 6,
-                      top: slim ? 0 : 4,
-                      bottom: slim ? 0 : null,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: isDark
-                                        ? LuminaTokens.marfim
-                                        : LuminaTokens.azulPetroleo,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
-                          if (isOk)
-                            Container(
-                              key: Key('floorplan-zone-ok-${zone.id}'),
-                              padding: EdgeInsets.all(slim ? 1 : 2),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? LuminaTokens.escuroSucessoFundo
-                                    : LuminaTokens.mentaSuave,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isDark
-                                      ? LuminaTokens.turquesa
-                                      : LuminaTokens.verdeProfundo,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: slim ? 10 : 12,
-                                color: isDark
-                                    ? LuminaTokens.turquesa
-                                    : LuminaTokens.verdeProfundo,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    // Quatro cantos de selecao (nunca visto) quando selecionada
-                    if (selected)
-                      const Positioned.fill(child: LuminaCornerBrackets()),
-                  ],
-                ),
-              );
-            },
+          child: CustomPaint(
+            painter: ZoneFloorPainter(kind: zone.kind, isDark: isDark),
+            child: LayoutBuilder(builder: _content),
           ),
         ),
       ),
+    );
+  }
+
+  /// Nome inteiro em cima, móvel no espaço que sobra e selo no canto de baixo.
+  /// As divisões não crescem com a letra: o nome passa à linha seguinte e, se
+  /// uma palavra não couber, encolhe um pouco. Um nome comprido demais para a
+  /// divisão está completo na lista ao lado da planta.
+  Widget _content(BuildContext context, BoxConstraints box) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final width = box.maxWidth;
+    final height = box.maxHeight;
+    // Uma divisão com uma só linha tem 18 dp de altura num telemóvel: o nome
+    // vai ao meio, com o selo ao lado.
+    final slim = height < 36;
+    final badge = isOk ? _okBadge(isDark, small: slim || width < 56) : null;
+    final style = Theme.of(context).textTheme.labelSmall!.copyWith(
+      color: isDark ? LuminaTokens.marfim : LuminaTokens.azulPetroleo,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0,
+    );
+    final edge = width < 72 ? 5.0 : 8.0;
+    final room = width - 2 * edge - (slim && isOk ? 18 : 0);
+    final scaler = _nameScaler(
+      context,
+      style,
+      room,
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: slim ? 1 : 1.3),
+    );
+
+    if (slim) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: edge),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+                textScaler: scaler,
+              ),
+            ),
+            ?badge,
+          ],
+        ),
+      );
+    }
+
+    final line = scaler.scale(style.fontSize!) * style.height!;
+    // Reticências antes de uma palavra partida a meio.
+    final wholeWords = _widestWord(context, style, scaler) <= room;
+    final maxLines = wholeWords
+        ? ((height - 10) / line).floor().clamp(1, 3)
+        : 1;
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: maxLines,
+    )..layout(maxWidth: room);
+    final nameBottom = 6 + painter.height;
+    final nameRight = edge + painter.width;
+    painter.dispose();
+
+    // Numa divisão baixa e larga o móvel cabe ao lado do nome, e não por baixo.
+    final tall = height - 12;
+    final alongside = (width - tall) / 2 > nameRight + 6;
+    final top = alongside ? 6.0 : nameBottom + 2;
+    final free = height - top - 6;
+    final side = math.min(math.min(width - 12, free), _maxFurniture(free));
+    // Sem folga para os dois lado a lado, o móvel chega-se para a esquerda.
+    final beside = isOk && (width - side) / 2 < 26;
+    return Stack(
+      children: [
+        Positioned(
+          left: edge,
+          right: edge,
+          top: 6,
+          child: Text(
+            label,
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+            textScaler: scaler,
+          ),
+        ),
+        if (side >= 18)
+          Positioned(
+            left: 6,
+            right: beside ? 24 : 6,
+            top: top,
+            bottom: 6,
+            child: Center(
+              child: LuminaZoneFurniture(
+                kind: zone.kind,
+                size: beside ? math.min(side, width - 30) : side,
+              ),
+            ),
+          ),
+        if (badge != null)
+          Positioned(
+            right: selected ? 9 : 6,
+            bottom: selected ? 9 : 6,
+            child: badge,
+          ),
+        // Quatro cantos de seleção, nunca um visto, que é do «Em dia».
+        if (selected) const Positioned.fill(child: LuminaCornerBrackets()),
+      ],
+    );
+  }
+
+  /// Num ecrã largo o móvel cresce com a divisão, sem a encher.
+  static double _maxFurniture(double free) =>
+      math.max(72, math.min(free * 0.7, 120));
+
+  /// Encolhe o nome só o preciso para a palavra mais comprida caber, até um
+  /// mínimo que ainda se lê.
+  TextScaler _nameScaler(
+    BuildContext context,
+    TextStyle style,
+    double room,
+    TextScaler scaler,
+  ) {
+    final size = style.fontSize!;
+    var scale = scaler.scale(size) / size;
+    while (scale > 0.8) {
+      final widest = _widestWord(context, style, scaler);
+      if (widest <= room) break;
+      scale = math.max(0.8, scale * room / widest - 0.01);
+      scaler = TextScaler.linear(scale);
+    }
+    return scaler;
+  }
+
+  double _widestWord(
+    BuildContext context,
+    TextStyle style,
+    TextScaler scaler,
+  ) => label
+      .split(' ')
+      .map((word) => luminaTextWidth(context, word, style, scaler))
+      .reduce(math.max);
+
+  Widget _okBadge(bool isDark, {required bool small}) {
+    final color = isDark ? LuminaTokens.turquesa : LuminaTokens.verdeProfundo;
+    return Container(
+      key: Key('floorplan-zone-ok-${zone.id}'),
+      padding: EdgeInsets.all(small ? 1 : 2),
+      decoration: BoxDecoration(
+        color: isDark
+            ? LuminaTokens.escuroSucessoFundo
+            : LuminaTokens.mentaSuave,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1.2),
+      ),
+      child: Icon(Icons.check_rounded, size: small ? 10 : 12, color: color),
     );
   }
 }
@@ -953,6 +945,7 @@ Future<void> _pickTemplateLocked(
     context,
     builder: (ctx) => LuminaFormDialog(
       title: t.floorplanApplyTitle,
+      icon: Icons.dashboard_customize_outlined,
       children: [
         Text(t.floorplanApplyHint),
         if (sorted.isEmpty)
@@ -1357,6 +1350,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     if (widget.readOnly) return _readOnly(t);
     return LuminaFormDialog(
       title: widget.isNew ? t.floorplanAdd : t.floorplanEdit,
+      icon: widget.isNew ? Icons.add_home_outlined : Icons.edit_outlined,
       busy: _busy,
       error: _error,
       errorKey: const Key('floorplan-zone-error'),
@@ -1425,6 +1419,7 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     );
     return LuminaFormDialog(
       title: zoneLabel(t, zone.name),
+      icon: Icons.grid_view_rounded,
       children: [
         Column(
           children: [

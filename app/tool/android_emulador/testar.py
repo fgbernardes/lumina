@@ -92,17 +92,21 @@ def percurso(apk):
     assert volta.startswith(f"{RETORNO}?code="), volta.split("?")[0]
     abre(volta)
     espera("Aceitar convite")
+    espera(DADOS["espaco"])
     captura("4-de-volta-ao-convite")
     passo("O email volta à app, com sessão iniciada e no convite certo")
 
+    # O convite já mostra o nome do espaço: só o painel prova que se entrou.
     toca(espera("Aceitar convite"))
+    espera("O meu dia")
     espera(DADOS["espaco"])
     captura("5-espaco")
     passo("O convite é aceite e o espaço aparece")
 
     shell(f"am force-stop {APP}")
     abre_app()
-    espera(DADOS["espaco"], 120)
+    espera("O meu dia", 120)
+    espera(DADOS["espaco"])
     captura("6-reaberta")
     passo("Ao fechar e abrir, a sessão mantém-se")
 
@@ -124,6 +128,7 @@ def percurso(apk):
     passo("Depois do Google, o navegador volta à app, com sessão e no convite certo")
 
     toca(espera("Aceitar convite"))
+    espera("O meu dia")
     espera(DADOS["espaco"])
     contas = google_falso.contas_criadas(DADOS["servico"])
     assert contas == [google_falso.EMAIL], contas
@@ -131,7 +136,8 @@ def percurso(apk):
 
     shell(f"am force-stop {APP}")
     abre_app()
-    espera(DADOS["espaco"], 120)
+    espera("O meu dia", 120)
+    espera(DADOS["espaco"])
     captura("9-google-reaberta")
     passo("Ao fechar e abrir, a sessão do Google mantém-se")
 
