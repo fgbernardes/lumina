@@ -47,6 +47,7 @@ void paintDecorObject(
     rotation: object.rotation,
     colors: object.paint,
     plant: object.plant ?? PlantState.fresh,
+    pebbles: object.pebbles,
   );
   canvas.restore();
 }
@@ -168,17 +169,20 @@ class DecorItemThumbnail extends StatelessWidget {
     this.size = 64,
     this.colors = const {},
     this.plant = PlantState.best,
+    this.pebbles = false,
   });
 
   /// Um objeto já colocado, com as cores e o estado dele.
   DecorItemThumbnail.of(DecorObject object, {super.key, this.size = 64})
     : item = object.item!,
       colors = object.paint,
-      plant = object.plant ?? PlantState.fresh;
+      plant = object.plant ?? PlantState.fresh,
+      pebbles = object.pebbles;
 
   final DecorItem item;
   final Map<DecorPart, DecorColor> colors;
   final PlantState plant;
+  final bool pebbles;
   final double size;
 
   @override
@@ -189,17 +193,20 @@ class DecorItemThumbnail extends StatelessWidget {
       color: LuminaTokens.marfim,
       borderRadius: BorderRadius.circular(size < 48 ? 8 : LuminaRadius.sm),
     ),
-    child: CustomPaint(painter: _ThumbnailPainter(item, colors, plant)),
+    child: CustomPaint(
+      painter: _ThumbnailPainter(item, colors, plant, pebbles),
+    ),
   );
 }
 
 class _ThumbnailPainter extends CustomPainter {
-  _ThumbnailPainter(this.item, this.colors, this.plant)
+  _ThumbnailPainter(this.item, this.colors, this.plant, this.pebbles)
     : super(repaint: DecorArt.instance);
 
   final DecorItem item;
   final Map<DecorPart, DecorColor> colors;
   final PlantState plant;
+  final bool pebbles;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -220,11 +227,15 @@ class _ThumbnailPainter extends CustomPainter {
       ink: LuminaTokens.azulPetroleo,
       colors: colors,
       plant: plant,
+      pebbles: pebbles,
     );
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_ThumbnailPainter old) =>
-      old.item != item || old.plant != plant || !mapEquals(old.colors, colors);
+      old.item != item ||
+      old.plant != plant ||
+      old.pebbles != pebbles ||
+      !mapEquals(old.colors, colors);
 }

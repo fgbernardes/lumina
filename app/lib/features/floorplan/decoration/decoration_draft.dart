@@ -154,14 +154,24 @@ class DecorationDraft extends ChangeNotifier {
   void setColor(DecorPart part, DecorColor? color) {
     final object = selected;
     if (object == null || object.paint[part] == color) return;
-    final painted = object.withColor(part, color);
-    _change(
-      _current.withObjects([
-        for (final o in _current.objects) o.id == object.id ? painted : o,
-      ]),
-    );
+    _change(_withObject(object.withColor(part, color)));
     _tell(null);
   }
+
+  /// Põe ou tira as pedras brancas da planta selecionada (ADR-065).
+  void setPebbles(bool pebbles) {
+    final object = selected;
+    if (object == null || !object.item!.isPlant || object.pebbles == pebbles) {
+      return;
+    }
+    _change(_withObject(object.copyWith(pebbles: pebbles)));
+    _tell(null);
+  }
+
+  /// A decoração com [object] no lugar do que tem o mesmo id.
+  ZoneDecoration _withObject(DecorObject object) => _current.withObjects([
+    for (final o in _current.objects) o.id == object.id ? object : o,
+  ]);
 
   void toggleMoving() {
     if (selected == null) return;
@@ -282,9 +292,7 @@ class DecorationDraft extends ChangeNotifier {
 
   void _replace(DecorObject object) {
     _redo.clear();
-    _current = _current.withObjects([
-      for (final o in _current.objects) o.id == object.id ? object : o,
-    ]);
+    _current = _withObject(object);
   }
 
   static DecorNotice _noticeFor(DecorIssue issue) => switch (issue) {

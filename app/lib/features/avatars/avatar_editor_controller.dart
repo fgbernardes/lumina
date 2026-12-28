@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import 'avatar_catalog.dart';
-import 'avatar_recipe.dart';
+import '../../domain/models/avatar_catalog.dart';
+import '../../domain/models/avatar_recipe.dart';
 
 enum AvatarEditorSavePhase { idle, saving, success, error }
 

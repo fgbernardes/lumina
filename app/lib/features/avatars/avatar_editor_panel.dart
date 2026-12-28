@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'avatar_catalog.dart';
+import '../../domain/models/avatar_catalog.dart';
 import 'avatar_editor_cards.dart';
 import 'avatar_editor_controller.dart';
 import 'avatar_editor_strings.dart';
-import 'avatar_palette.dart';
-import 'avatar_recipe.dart';
+import '../../shared/avatars/avatar_palette.dart';
+import '../../domain/models/avatar_recipe.dart';
 
 /// Escolhas da categoria aberta.
 class AvatarEditorPanel extends StatelessWidget {

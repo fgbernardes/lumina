@@ -69,6 +69,33 @@ void main() {
     expect(paint(), {DecorPart.fabric: DecorColor.lavender});
   });
 
+  test('as pedras brancas são um passo, só das plantas, e desfazem-se', () {
+    final draft = _draft()
+      ..choose(DecorItem.fern)
+      ..add();
+    bool pebbles() => draft.current.objects.single.pebbles;
+    expect(pebbles(), isFalse, reason: 'por defeito não há pedras');
+    draft.setPebbles(true);
+    expect(pebbles(), isTrue);
+    // Mudar o vaso, mover e rodar não as tiram.
+    draft
+      ..setColor(DecorPart.pot, DecorColor.lavender)
+      ..nudge(1, 0)
+      ..rotate();
+    expect(pebbles(), isTrue);
+    draft
+      ..undo()
+      ..undo()
+      ..undo()
+      ..undo();
+    expect(pebbles(), isFalse);
+    final sofa = _draft()
+      ..choose(DecorItem.sofa)
+      ..add()
+      ..setPebbles(true);
+    expect(sofa.current.objects.single.pebbles, isFalse);
+  });
+
   test('a mesma cor outra vez não conta como passo', () {
     final draft = _draft()
       ..choose(DecorItem.chair)

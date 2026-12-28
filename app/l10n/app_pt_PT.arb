@@ -1085,6 +1085,8 @@
   "decorColorShort": "Cor",
   "decorColorHint": "Escolhe a cor de cada parte. O resto do objeto fica como está.",
   "decorColorPlantHint": "O vaso muda de cor. A folhagem fica como é.",
+  "decorPebbles": "Pedras brancas",
+  "decorPebblesHint": "Por cima da terra, à volta da planta.",
   "decorColorOriginal": "Cor de origem",
   "decorColorOf": "{part}: {color}",
   "@decorColorOf": {
@@ -1268,11 +1270,43 @@
   "avatarEditorCoatUni": "Uma cor",
   "avatarEditorCoatBi": "Duas cores",
   "avatarEditorCoatTri": "Três cores",
-  "avatarEditorDemoThemeLight": "Tema claro",
-  "avatarEditorDemoThemeDark": "Tema escuro",
-  "avatarEditorDemoSeePerson": "Ver pessoa",
-  "avatarEditorDemoSeeAnimal": "Ver animal",
-  "avatarEditorDemoSaveFail": "falha de teste",
+  "accountAvatars": "O meu avatar e os meus animais",
+  "avatarsTitle": "Avatares",
+  "avatarsHint": "Quem partilha um espaço contigo vê o teu avatar.",
+  "avatarsMine": "O teu avatar",
+  "avatarsMineEmpty": "Ainda não criaste o teu avatar.",
+  "avatarsCreateMine": "Criar o meu avatar",
+  "avatarsEditMine": "Editar o meu avatar",
+  "avatarsAnimals": "Os teus animais",
+  "avatarsAnimalsEmpty": "Junta os animais que vivem contigo.",
+  "avatarsAddAnimal": "Juntar um animal",
+  "avatarsAnimalsFull": "Chegaste ao limite de 10 animais.",
+  "avatarsAnimalName": "Nome do animal",
+  "avatarsAnimalNameLength": "O nome tem de ter entre 1 e 40 letras.",
+  "avatarsEditAnimal": "Editar o avatar",
+  "avatarsRenameAnimal": "Mudar o nome",
+  "avatarsDeleteAnimal": "Apagar",
+  "avatarsDeleteTitle": "Apagar {name}?",
+  "@avatarsDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "avatarsDeleteBody": "O avatar deste animal desaparece. Não dá para voltar atrás.",
+  "avatarsDeleted": "Animal apagado",
+  "avatarsOf": "Avatar de {name}",
+  "@avatarsOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "avatarsLoadError": "Não foi possível abrir os avatares.",
+  "avatarsSaveError": "Não foi possível guardar. Tenta outra vez.",
+  "avatarsAnimalGone": "Este animal já não existe.",
   "avatarEditorWarnTypeUnknown": "Tipo desconhecido. Fica uma pessoa.",
   "avatarEditorWarnSchemaVersion": "Versão da receita ajustada.",
   "avatarEditorWarnAgeBand": "Faixa visual desconhecida. Fica adulto.",

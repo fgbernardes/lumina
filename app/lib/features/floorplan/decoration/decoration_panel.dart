@@ -734,6 +734,15 @@ class _DecorColorDialog extends StatelessWidget {
               ),
             ),
             for (final part in item.parts) _part(context, t, object, part),
+            if (item.isPlant)
+              SwitchListTile(
+                key: const Key('decor-pebbles'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(t.decorPebbles),
+                subtitle: Text(t.decorPebblesHint),
+                value: object.pebbles,
+                onChanged: draft.setPebbles,
+              ),
           ],
         );
       },

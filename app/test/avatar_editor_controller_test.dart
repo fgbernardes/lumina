@@ -1,10 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
-import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor_controller.dart';
-import 'package:lumina/features/avatar_editor/avatar_recipe.dart';
+import 'package:lumina/domain/models/avatar_catalog.dart';
+import 'package:lumina/domain/models/avatar_defaults.dart';
+import 'package:lumina/features/avatars/avatar_editor_controller.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
 
 void main() {
   test('Surpreende-me mantém identidade, pele, apoios e vista', () {

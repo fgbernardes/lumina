@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'avatar_editor_controller.dart';
 import 'avatar_editor_panel.dart';
-import 'avatar_editor_preview.dart';
 import 'avatar_editor_strings.dart';
-import 'avatar_recipe.dart';
+import '../../core/theme/lumina_palette.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../domain/models/avatar_recipe.dart';
+import '../../shared/avatars/avatar_view.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
 
 /// Chaves estáveis para testes e para o leitor de ecrã encontrar os comandos.
 class AvatarEditorKeys {
@@ -75,14 +78,13 @@ String _categoryLabel(AvatarEditorStrings strings, String id) => switch (id) {
   _ => id,
 };
 
-/// Editor autónomo de avatares. Não está ligado a rotas nem a providers.
+/// Editor de avatares. Só trata da receita: quem o abre é que a lê e a guarda.
 class LuminaAvatarEditor extends StatefulWidget {
   const LuminaAvatarEditor({
     super.key,
     required this.initialRecipe,
     required this.onSave,
     this.onCancel,
-    this.previewBuilder,
     this.title,
     this.isNew = false,
   });
@@ -90,18 +92,20 @@ class LuminaAvatarEditor extends StatefulWidget {
   final AvatarRecipe initialRecipe;
   final Future<void> Function(AvatarRecipe recipe) onSave;
   final VoidCallback? onCancel;
-  final AvatarPreviewBuilder? previewBuilder;
   final String? title;
   final bool isNew;
 
   @override
-  State<LuminaAvatarEditor> createState() => _LuminaAvatarEditorState();
+  State<LuminaAvatarEditor> createState() => LuminaAvatarEditorState();
 }
 
-class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
+class LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
   late final AvatarEditorController _controller;
   late String _category;
   var _askingLeave = false;
+
+  /// A pessoa já disse que quer sair sem guardar.
+  var _leaving = false;
 
   @override
   void initState() {
@@ -155,42 +159,26 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
   }
 
   Future<void> _back() async {
-    if (_askingLeave) return;
-    if (!_controller.isDirty) {
-      widget.onCancel?.call();
-      return;
-    }
+    if (await mayLeave() && mounted) widget.onCancel?.call();
+  }
+
+  /// Verdade se já se pode sair. Com alterações por guardar, pergunta antes.
+  Future<bool> mayLeave() async {
+    if (_leaving || !_controller.isDirty) return true;
+    if (_askingLeave) return false;
     _askingLeave = true;
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          title: Text(_s.leaveTitle),
-          content: Text(_s.leaveBody),
-          actions: [
-            TextButton(
-              key: const ValueKey('avatar-editor-keep-editing'),
-              autofocus: true,
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(_s.keepEditing),
-            ),
-            FilledButton(
-              key: const ValueKey('avatar-editor-leave'),
-              style: FilledButton.styleFrom(
-                backgroundColor: scheme.error,
-                foregroundColor: scheme.onError,
-                minimumSize: const Size(48, 48),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(_s.leave),
-            ),
-          ],
-        );
-      },
+    _leaving = await confirmAction(
+      context,
+      title: _s.leaveTitle,
+      body: _s.leaveBody,
+      confirmLabel: _s.leave,
+      cancelLabel: _s.keepEditing,
+      confirmKey: const ValueKey('avatar-editor-leave'),
+      cancelKey: const ValueKey('avatar-editor-keep-editing'),
+      destructive: true,
     );
     _askingLeave = false;
-    if (leave == true && mounted) widget.onCancel?.call();
+    return _leaving;
   }
 
   Future<void> _save() => _controller.save(widget.onSave);
@@ -213,7 +201,15 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
               return Column(
                 children: [
                   _header(context),
-                  Expanded(child: wide ? _wide(context) : _column(context)),
+                  Expanded(
+                    child: Center(
+                      child: SizedBox(
+                        width: LuminaTokens.contentMaxWidth,
+                        height: double.infinity,
+                        child: wide ? _wide(context) : _column(context),
+                      ),
+                    ),
+                  ),
                   _actions(context),
                 ],
               );
@@ -302,14 +298,22 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     final view = recipe.preferredView;
     final width = MediaQuery.sizeOf(context).width;
     final size = width < 360 ? width - 48 : fallback;
-    final child = widget.previewBuilder != null
-        ? widget.previewBuilder!(context, recipe, view, size.clamp(96, 360))
-        : AvatarEditorProvisionalPreview(
-            recipe: recipe,
-            view: view,
-            size: size.clamp(96, 360),
-          );
-    return KeyedSubtree(key: AvatarEditorKeys.preview, child: child);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: AvatarEditorKeys.preview,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: context.palette.tint,
+        borderRadius: BorderRadius.circular(LuminaRadius.lg),
+        border: Border.all(color: scheme.outline, width: 1.5),
+      ),
+      child: LuminaLayeredAvatar(
+        recipe: recipe,
+        view: view,
+        size: size.clamp(96, 360),
+        semanticLabel: _s.previewLabel,
+      ),
+    );
   }
 
   Widget _viewSwitch() {
@@ -344,21 +348,21 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     required VoidCallback onPressed,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: label,
-      child: OutlinedButton.icon(
-        key: key,
-        onPressed: onPressed,
-        icon: Icon(selected ? Icons.check_rounded : icon),
-        label: Text(label),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          backgroundColor: selected ? scheme.primaryContainer : null,
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outline,
-            width: selected ? 3 : 1.5,
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: OutlinedButton.icon(
+          key: key,
+          onPressed: onPressed,
+          icon: Icon(selected ? Icons.check_rounded : icon),
+          label: Text(label),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            backgroundColor: selected ? scheme.primaryContainer : null,
+            side: BorderSide(
+              color: selected ? scheme.primary : scheme.outline,
+              width: selected ? 3 : 1.5,
+            ),
           ),
         ),
       ),
@@ -367,19 +371,13 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
 
   Widget _undoButton() {
     final enabled = _controller.canUndo;
-    final label = enabled ? _s.undo : _s.nothingToUndo;
     return Align(
       alignment: Alignment.centerLeft,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: label,
-        child: OutlinedButton.icon(
-          key: AvatarEditorKeys.undo,
-          onPressed: enabled ? _controller.undo : null,
-          icon: const Icon(Icons.undo_rounded),
-          label: Text(enabled ? _s.undo : label),
-        ),
+      child: OutlinedButton.icon(
+        key: AvatarEditorKeys.undo,
+        onPressed: enabled ? _controller.undo : null,
+        icon: const Icon(Icons.undo_rounded),
+        label: Text(enabled ? _s.undo : _s.nothingToUndo),
       ),
     );
   }
@@ -427,23 +425,21 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     final selected = _category == category.id;
     final scheme = Theme.of(context).colorScheme;
     final label = _categoryLabel(_s, category.id);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: OutlinedButton(
-        key: AvatarEditorKeys.category(category.id),
-        onPressed: () => setState(() => _category = category.id),
-        style: OutlinedButton.styleFrom(
-          minimumSize: Size(horizontal ? 96 : 48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          backgroundColor: selected ? scheme.primaryContainer : null,
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outline,
-            width: selected ? 3 : 1.5,
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: OutlinedButton(
+          key: AvatarEditorKeys.category(category.id),
+          onPressed: () => setState(() => _category = category.id),
+          style: OutlinedButton.styleFrom(
+            minimumSize: Size(horizontal ? 96 : 48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            backgroundColor: selected ? scheme.primaryContainer : null,
+            side: BorderSide(
+              color: selected ? scheme.primary : scheme.outline,
+              width: selected ? 3 : 1.5,
+            ),
           ),
-        ),
-        child: ExcludeSemantics(
           child: horizontal
               ? Column(
                   mainAxisSize: MainAxisSize.min,
@@ -496,7 +492,6 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     final saving = phase == AvatarEditorSavePhase.saving;
     final canSave = _controller.isDirty && !saving;
     final saveLabel = saving ? _s.saving : _s.save;
-    final saveSemantics = !canSave && !saving ? _s.noChanges : saveLabel;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
@@ -511,23 +506,23 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
                 onPressed: saving ? null : _controller.surprise,
                 child: Text(_s.surprise, textAlign: TextAlign.center),
               );
-              final save = Semantics(
-                button: true,
-                enabled: canSave,
-                label: saveSemantics,
-                child: FilledButton(
-                  key: AvatarEditorKeys.save,
-                  onPressed: canSave ? _save : null,
-                  child: Text(saveLabel, textAlign: TextAlign.center),
-                ),
+              final save = FilledButton(
+                key: AvatarEditorKeys.save,
+                onPressed: canSave ? _save : null,
+                child: Text(saveLabel, textAlign: TextAlign.center),
               );
               if (sideBySide) {
-                return Row(
-                  children: [
-                    Expanded(child: surprise),
-                    const SizedBox(width: 8),
-                    Expanded(child: save),
-                  ],
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Row(
+                      children: [
+                        Expanded(child: surprise),
+                        const SizedBox(width: 8),
+                        Expanded(child: save),
+                      ],
+                    ),
+                  ),
                 );
               }
               return Column(

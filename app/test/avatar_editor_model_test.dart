@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
-import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
-import 'package:lumina/features/avatar_editor/avatar_recipe.dart';
-import 'package:lumina/features/avatar_editor/avatar_validation.dart';
+import 'package:lumina/domain/models/avatar_catalog.dart';
+import 'package:lumina/domain/models/avatar_defaults.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
+import 'package:lumina/domain/models/avatar_validation.dart';
 
 void main() {
   test('a receita de pessoa faz a ida e volta do JSON', () {

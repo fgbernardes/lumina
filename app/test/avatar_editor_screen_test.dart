@@ -3,11 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
-import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor_preview.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor_strings.dart';
-import 'package:lumina/features/avatar_editor/avatar_recipe.dart';
+import 'package:lumina/domain/models/avatar_defaults.dart';
+import 'package:lumina/features/avatars/avatar_editor.dart';
+import 'package:lumina/shared/avatars/avatar_view.dart';
+import 'package:lumina/features/avatars/avatar_editor_strings.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -157,8 +157,8 @@ void main() {
     );
     expect(semantics.properties.selected, isTrue);
 
-    final preview = tester.widget<AvatarEditorProvisionalPreview>(
-      find.byType(AvatarEditorProvisionalPreview),
+    final preview = tester.widget<LuminaLayeredAvatar>(
+      find.byType(LuminaLayeredAvatar),
     );
     expect(
       (preview.recipe as PersonAvatarRecipe).layers.body,
@@ -246,8 +246,8 @@ void main() {
     );
     final body =
         (tester
-                    .widget<AvatarEditorProvisionalPreview>(
-                      find.byType(AvatarEditorProvisionalPreview),
+                    .widget<LuminaLayeredAvatar>(
+                      find.byType(LuminaLayeredAvatar),
                     )
                     .recipe
                 as PersonAvatarRecipe)
@@ -302,8 +302,8 @@ void main() {
     );
     final body =
         (tester
-                    .widget<AvatarEditorProvisionalPreview>(
-                      find.byType(AvatarEditorProvisionalPreview),
+                    .widget<LuminaLayeredAvatar>(
+                      find.byType(LuminaLayeredAvatar),
                     )
                     .recipe
                 as PersonAvatarRecipe)
@@ -358,8 +358,8 @@ void main() {
 
     final current =
         (tester
-                    .widget<AvatarEditorProvisionalPreview>(
-                      find.byType(AvatarEditorProvisionalPreview),
+                    .widget<LuminaLayeredAvatar>(
+                      find.byType(LuminaLayeredAvatar),
                     )
                     .recipe
                 as PersonAvatarRecipe)
@@ -379,9 +379,7 @@ void main() {
 
     final shown =
         tester
-                .widget<AvatarEditorProvisionalPreview>(
-                  find.byType(AvatarEditorProvisionalPreview),
-                )
+                .widget<LuminaLayeredAvatar>(find.byType(LuminaLayeredAvatar))
                 .recipe
             as PersonAvatarRecipe;
     expect(shown.layers.hair, 'avatar-cabelo-05');
@@ -403,8 +401,8 @@ void main() {
 
     final before =
         (tester
-                    .widget<AvatarEditorProvisionalPreview>(
-                      find.byType(AvatarEditorProvisionalPreview),
+                    .widget<LuminaLayeredAvatar>(
+                      find.byType(LuminaLayeredAvatar),
                     )
                     .recipe
                 as PersonAvatarRecipe)
@@ -417,8 +415,8 @@ void main() {
     await tester.pump();
     final after =
         (tester
-                    .widget<AvatarEditorProvisionalPreview>(
-                      find.byType(AvatarEditorProvisionalPreview),
+                    .widget<LuminaLayeredAvatar>(
+                      find.byType(LuminaLayeredAvatar),
                     )
                     .recipe
                 as PersonAvatarRecipe)

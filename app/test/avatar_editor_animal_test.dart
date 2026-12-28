@@ -3,12 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
-import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
-import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor_preview.dart';
-import 'package:lumina/features/avatar_editor/avatar_editor_strings.dart';
-import 'package:lumina/features/avatar_editor/avatar_recipe.dart';
+import 'package:lumina/domain/models/avatar_catalog.dart';
+import 'package:lumina/domain/models/avatar_defaults.dart';
+import 'package:lumina/features/avatars/avatar_editor.dart';
+import 'package:lumina/shared/avatars/avatar_view.dart';
+import 'package:lumina/features/avatars/avatar_editor_strings.dart';
+import 'package:lumina/domain/models/avatar_recipe.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,9 +51,7 @@ void main() {
 
   AnimalAvatarRecipe previewOf(WidgetTester tester) {
     return tester
-            .widget<AvatarEditorProvisionalPreview>(
-              find.byType(AvatarEditorProvisionalPreview),
-            )
+            .widget<LuminaLayeredAvatar>(find.byType(LuminaLayeredAvatar))
             .recipe
         as AnimalAvatarRecipe;
   }

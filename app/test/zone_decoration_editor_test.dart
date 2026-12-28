@@ -297,6 +297,34 @@ void main() {
       );
     });
 
+    testWidgets('põe e tira pedras brancas numa planta, e só nela', (
+      tester,
+    ) async {
+      final home = AuditHousehold();
+      await _openEditor(tester, home);
+      final pebbles = find.byKey(const Key('decor-pebbles'));
+      Future<void> close() async {
+        await tester.tap(find.text('Fechar'));
+        await tester.pumpAndSettle();
+      }
+
+      await _place(tester, DecorItem.sofa);
+      await tapKey(tester, 'decor-color');
+      expect(pebbles, findsNothing);
+      await close();
+      await _place(tester, DecorItem.fern);
+      await tapKey(tester, 'decor-color');
+      expect(tester.widget<SwitchListTile>(pebbles).value, isFalse);
+      await tapKey(tester, 'decor-pebbles');
+      expect(tester.widget<SwitchListTile>(pebbles).value, isTrue);
+      await close();
+      await tapKey(tester, 'decor-save');
+      expect(
+        [for (final o in home.decorations.saved.single.$2.objects) o.pebbles],
+        [false, true],
+      );
+    });
+
     testWidgets('a barra do objeto tem os cinco botões numa fila a 360', (
       tester,
     ) async {

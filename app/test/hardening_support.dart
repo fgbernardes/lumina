@@ -19,7 +19,10 @@ import 'package:lumina/core/theme/color_theme_provider.dart';
 import 'package:lumina/core/theme/lumina_palette.dart';
 import 'package:lumina/core/theme/theme_mode_provider.dart';
 import 'package:lumina/data/repositories/current_space_store.dart';
+import 'package:lumina/domain/models/avatar_catalog.dart';
+import 'package:lumina/domain/models/avatar_defaults.dart';
 import 'package:lumina/domain/models/enums.dart';
+import 'package:lumina/domain/models/saved_avatar.dart';
 import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/floorplan.dart';
 import 'package:lumina/domain/models/luma.dart';
@@ -92,6 +95,22 @@ Future<void> loadLuminaFonts() async {
   }
 }
 
+/// O avatar de quem tem sessão, o de outra pessoa e tantos animais quantos
+/// cabem, menos um, para o botão de juntar ficar à vista.
+List<SavedAvatar> auditAvatars() => [
+  SavedAvatar(id: 'av-eu', ownerId: 'u1', recipe: defaultPersonAvatar('u1')),
+  for (var i = 1; i < kMaxAnimalAvatars; i++)
+    SavedAvatar(
+      id: 'av-animal-$i',
+      ownerId: 'u1',
+      name: i == 1 ? 'Dona Farrusca de Trás-os-Montes e Douro' : 'Bolota $i',
+      recipe: defaultAnimalAvatar(
+        'animal-$i',
+        species: i.isEven ? AvatarCatalog.cat : AvatarCatalog.dog,
+      ),
+    ),
+];
+
 /// Casa com cinco pessoas e tudo cheio: é o pior caso para o espaço no ecrã.
 class AuditHousehold {
   AuditHousehold({bool full = true, SpaceRole role = SpaceRole.admin})
@@ -157,6 +176,7 @@ class AuditHousehold {
         zones: full ? _zones : const [],
       ),
       decorations = FakeZoneDecorations(),
+      avatars = FakeAvatars(full ? auditAvatars() : []),
       luma = FakeLumaStore(
         rules: full ? _rules : const [],
         proposals: full ? _proposals : const [],
@@ -234,6 +254,7 @@ class AuditHousehold {
   final FakeSpaceInvites invites;
   final FakeFloorplan floorplan;
   final FakeZoneDecorations decorations;
+  final FakeAvatars avatars;
   final FakeLumaStore luma;
 
   Widget app() => scoped(
@@ -252,6 +273,7 @@ class AuditHousehold {
     invites: invites,
     floorplan: floorplan,
     decorations: decorations,
+    avatars: avatars,
     luma: luma,
     clock: () => auditNow,
   );

@@ -14,6 +14,7 @@ class DecorPen {
     this.dp,
     int rotation, {
     this.colors = const {},
+    this.pebbles = false,
   }) : _shadow = switch (rotation % 360) {
          90 => Offset(dp, 0),
          180 => Offset(0, -dp),
@@ -30,6 +31,9 @@ class DecorPen {
 
   /// Cor escolhida para cada parte (ADR-062).
   final Map<DecorPart, DecorColor> colors;
+
+  /// Pedras brancas por cima da terra (ADR-065).
+  final bool pebbles;
 
   /// A cor de um pedaço de [part], que de origem é [color]. Os vários tons da
   /// mesma parte mantêm a diferença entre si: [main] é o tom principal, o que

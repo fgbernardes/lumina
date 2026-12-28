@@ -1,13 +1,17 @@
+import 'customization_item.dart';
+
 /// Catálogo fechado dos avatares (contrato C1, 27/12/2026).
 ///
 /// Cada peça traz o id, a camada, a quem se aplica e a chave de texto.
 /// Nada aqui é recompensa: todas as peças estão disponíveis.
-class AvatarPiece {
+class AvatarPiece implements CustomizationItem {
   const AvatarPiece({
     required this.id,
     required this.layer,
     required this.appliesTo,
     required this.textKey,
+    this.priceCents,
+    this.unlockKey,
   });
 
   final String id;
@@ -16,6 +20,10 @@ class AvatarPiece {
   /// `pessoa`, `cao`, `gato` ou `animal` (cão e gato).
   final String appliesTo;
   final String textKey;
+  @override
+  final int? priceCents;
+  @override
+  final String? unlockKey;
 }
 
 class AvatarCatalog {

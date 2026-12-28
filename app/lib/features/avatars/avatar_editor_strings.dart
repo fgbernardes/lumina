@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/i18n/gen/app_localizations.dart';
-import 'avatar_recipe.dart';
+import '../../domain/models/avatar_recipe.dart';
 
 /// Textos pt-PT do editor, lidos de [AppLocalizations].
 class AvatarEditorStrings {
@@ -99,11 +99,6 @@ class AvatarEditorStrings {
   String get coatUni => t.avatarEditorCoatUni;
   String get coatBi => t.avatarEditorCoatBi;
   String get coatTri => t.avatarEditorCoatTri;
-  String get demoThemeLight => t.avatarEditorDemoThemeLight;
-  String get demoThemeDark => t.avatarEditorDemoThemeDark;
-  String get demoSeePerson => t.avatarEditorDemoSeePerson;
-  String get demoSeeAnimal => t.avatarEditorDemoSeeAnimal;
-  String get demoSaveFail => t.avatarEditorDemoSaveFail;
 
   String piece(String id) => switch (id) {
     'avatar-corpo-01' => t.avatarEditorPieceAvatarCorpo01,
