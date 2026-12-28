@@ -18,7 +18,7 @@ $$;
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname = 'handle_user_deleted'
               and p.prosecdef
-              and coalesce(p.proconfig, '{}') @> array['search_path=public']
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp']
               and not has_function_privilege('authenticated', p.oid, 'execute')
               and not has_function_privilege('anon', p.oid, 'execute')
               and not has_function_privilege('public', p.oid, 'execute')),
@@ -27,7 +27,7 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname = 'delete_my_account'
               and p.prosecdef
-              and coalesce(p.proconfig, '{}') @> array['search_path=public']
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp']
               and has_function_privilege('authenticated', p.oid, 'execute')
               and not has_function_privilege('anon', p.oid, 'execute')
               and not has_function_privilege('public', p.oid, 'execute')),
@@ -45,10 +45,14 @@ insert into auth.users (id, email, raw_user_meta_data) values
 select pg_temp.login('00000000-0000-0000-0000-0000000020a1');
 insert into public.spaces (id, name, created_by)
   values ('00000000-0000-0000-0000-0000000020f1', 'Casa 1', '00000000-0000-0000-0000-0000000020a1');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into public.space_invites (space_id, token, role, relationship, invited_by) values
   ('00000000-0000-0000-0000-0000000020f1', 'tok-20-b', 'member', 'tenant', '00000000-0000-0000-0000-0000000020a1'),
   ('00000000-0000-0000-0000-0000000020f1', 'tok-20-c', 'member', 'tenant', '00000000-0000-0000-0000-0000000020a1'),
   ('00000000-0000-0000-0000-0000000020f1', 'tok-20-pend', 'member', 'other', '00000000-0000-0000-0000-0000000020a1');
+set local role authenticated;
 
 select pg_temp.login('00000000-0000-0000-0000-0000000020b2');
 select public.accept_invite('tok-20-b');
@@ -143,9 +147,11 @@ select ok(
 select pg_temp.login('00000000-0000-0000-0000-0000000020b2');
 insert into public.spaces (id, name, created_by)
   values ('00000000-0000-0000-0000-0000000020f2', 'Casa 2', '00000000-0000-0000-0000-0000000020b2');
+reset role;
 insert into public.space_invites (space_id, token, role, relationship, invited_by) values
   ('00000000-0000-0000-0000-0000000020f2', 'tok-20-2c', 'member', 'tenant', '00000000-0000-0000-0000-0000000020b2'),
   ('00000000-0000-0000-0000-0000000020f2', 'tok-20-2d', 'member', 'tenant', '00000000-0000-0000-0000-0000000020b2');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000020c3');
 select public.accept_invite('tok-20-2c');
 select pg_temp.login('00000000-0000-0000-0000-0000000020d4');

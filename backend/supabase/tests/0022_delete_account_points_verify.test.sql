@@ -175,7 +175,7 @@ select set_config('request.jwt.claims', '', true);
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname in ('handle_user_deleted', 'validate_task')
               and p.prosecdef
-              and coalesce(p.proconfig, '{}') @> array['search_path=public']
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp']
               and not has_function_privilege('authenticated', p.oid, 'execute')
               and not has_function_privilege('anon', p.oid, 'execute')
               and not has_function_privilege('public', p.oid, 'execute')),
@@ -184,7 +184,7 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname in ('space_dashboard', 'verify_task')
               and p.prosecdef
-              and coalesce(p.proconfig, '{}') @> array['search_path=public']
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp']
               and has_function_privilege('authenticated', p.oid, 'execute')
               and not has_function_privilege('anon', p.oid, 'execute')
               and not has_function_privilege('public', p.oid, 'execute')),

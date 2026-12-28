@@ -92,8 +92,8 @@ insert into do_exmembro (coluna, origem, antes) values
   ('title',         'expenses',        'Gás, Luz'),
   ('amount_cents',  'expense_shares',  '298, 302, 499, 501'),
   ('amount_cents',  'settlements',     '111, 222, 333'),
-  ('points',        'points_events',   '11, 13'),
-  ('total',         'points_balance',  '11, 13'),
+  ('points',        'points_events',   '11'),
+  ('total',         'points_balance',  '11'),
   ('title',         'tasks',           'Limpar o forno'),
   ('name',          'task_supplies',   'Esfregão'),
   ('title',         'task_rules',      'Lixo'),
@@ -120,10 +120,10 @@ select is(pg_temp.ve('b1', 'amount_cents', 'expense_shares'), 'nada', 'Bruno, se
 select is(pg_temp.ve('e1', 'amount_cents', 'settlements'), '111, 222, 333', 'Eva, com despesas, vê todos os acertos');
 
 -- =========================================================================
--- 3. Pontos: os próprios e os de quem aceitou aparecer; o admin vê todos
+-- 3. Pontos: cada pessoa lê só os seus; o admin vê todos (0043)
 -- =========================================================================
-select is(pg_temp.ve('b1', 'points', 'points_events'), '13, 7', 'Bruno vê os pontos dele e os da Eva');
-select is(pg_temp.ve('b1', 'total', 'points_balance'), '13, 7', 'a vista points_balance respeita o mesmo limite');
+select is(pg_temp.ve('b1', 'points', 'points_events'), '7', 'Bruno vê só os pontos dele, mesmo com a Eva no ranking');
+select is(pg_temp.ve('b1', 'total', 'points_balance'), '7', 'a vista points_balance respeita o mesmo limite');
 select is(pg_temp.ve('e1', 'total', 'points_balance'), '13', 'Eva não vê o total do Bruno, que não quis aparecer');
 select is(pg_temp.ve('a1', 'total', 'points_balance'), '11, 13, 7', 'Ana, admin, vê os totais de todos');
 

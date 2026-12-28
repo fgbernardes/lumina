@@ -177,7 +177,7 @@ reset role;
 -- 5. A pertença está escrita nas seis políticas (using) e nas duas de update (with check).
 -- Via API o with check não se alcança: guard_task_update e os privilégios de coluna travam antes.
 select is((select count(*)::int from pg_policies
-            where schemaname = 'public' and qual like '%is_member(space_id)%'
+            where schemaname = 'public' and qual like '%space_id IN ( SELECT my_space_ids()%'
               and policyname in ('tasks_update', 'tasks_delete', 'shopping_delete', 'expenses_update', 'expenses_delete', 'settlements_delete')),
   6, 'As seis políticas exigem pertença ao espaço no using');
 select is((select count(*)::int from pg_policies

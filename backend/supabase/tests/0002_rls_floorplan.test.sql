@@ -17,8 +17,12 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 insert into spaces (id, name, created_by) values
   ('11111111-1111-1111-1111-111111111111', 'Casa', '00000000-0000-0000-0000-00000000000a'),
   ('22222222-2222-2222-2222-222222222222', 'Garagem', '00000000-0000-0000-0000-00000000000a');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id, token, invited_by) values
   ('11111111-1111-1111-1111-111111111111', 'tok-b', '00000000-0000-0000-0000-00000000000a');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-00000000000b'); select accept_invite('tok-b');
 
 -- ========== Templates ==========
@@ -101,7 +105,9 @@ select throws_ok(
   $$ update floorplans set grid_rows = 49 where space_id = '11111111-1111-1111-1111-111111111111' $$,
   '23514', null, 'Grelha acima de 48 rejeitada');
 select lives_ok(
-  $$ update floorplans set grid_cols = 4, grid_rows = 48 where space_id = '11111111-1111-1111-1111-111111111111' $$,
+  $$ select create_space('Casa vazia', 'house');
+     insert into floorplans (space_id, grid_cols, grid_rows)
+     select id, 4, 48 from spaces where name = 'Casa vazia' $$,
   'Limites 4 e 48 aceites');
 
 -- ========== Templates globais só de leitura ==========

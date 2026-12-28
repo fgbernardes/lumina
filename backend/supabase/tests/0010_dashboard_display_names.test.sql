@@ -14,8 +14,12 @@ insert into auth.users (id, email, raw_user_meta_data) values
 select pg_temp.login('00000000-0000-0000-0000-000000010a01');
 insert into spaces (id, name, created_by) values
   ('10101010-1010-1010-1010-101010101010', 'Casa', '00000000-0000-0000-0000-000000010a01');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id, token, invited_by) values
   ('10101010-1010-1010-1010-101010101010', 'tok-10', '00000000-0000-0000-0000-000000010a01');
+set local role authenticated;
 select pg_temp.login('00000000-0000-0000-0000-000000010b02');
 select accept_invite('tok-10');
 select set_my_ranking('10101010-1010-1010-1010-101010101010', true);

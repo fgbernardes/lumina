@@ -15,14 +15,14 @@ select is((select count(*) from pg_proc p join pg_namespace n on n.oid = p.prona
 -- search_path fixo em todas as SECURITY DEFINER
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.prosecdef
-              and not coalesce(p.proconfig, '{}') @> array['search_path=public'])::int,
-  0, 'Todas as SECURITY DEFINER têm search_path=public');
+              and not coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp'])::int,
+  0, 'Todas as SECURITY DEFINER têm search_path=public, pg_temp');
 select ok(coalesce((select proconfig from pg_proc where oid = 'public.admin_visibility()'::regprocedure), '{}')
-  @> array['search_path=public'], 'admin_visibility tem search_path fixo');
+  @> array['search_path=public, pg_temp'], 'admin_visibility tem search_path fixo');
 select ok(coalesce((select proconfig from pg_proc where oid = 'public.ensure_admin_left()'::regprocedure), '{}')
-  @> array['search_path=public'], 'ensure_admin_left tem search_path fixo');
+  @> array['search_path=public, pg_temp'], 'ensure_admin_left tem search_path fixo');
 select ok(coalesce((select proconfig from pg_proc where oid = 'public.protect_task_points()'::regprocedure), '{}')
-  @> array['search_path=public'], 'protect_task_points tem search_path fixo');
+  @> array['search_path=public, pg_temp'], 'protect_task_points tem search_path fixo');
 
 -- Amostra explícita
 select ok(not has_function_privilege('anon', 'public.adjust_points(uuid,uuid,integer,text)', 'execute'),

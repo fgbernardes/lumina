@@ -30,12 +30,18 @@ insert into public.space_members (space_id, user_id, role, relationship, can_see
 -- =========================================================================
 -- E cria um convite de admin e A cria outro convite de membro
 select pg_temp.login('00000000-0000-0000-0000-0000000025e1');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into public.space_invites (id, space_id, token, role, invited_by)
   values ('00000000-0000-0000-0000-000000002511', '00000000-0000-0000-0000-000000002501', 'tok-e-admin', 'admin', '00000000-0000-0000-0000-0000000025e1');
+set local role authenticated;
 
 select pg_temp.login('00000000-0000-0000-0000-0000000025a1');
+reset role;
 insert into public.space_invites (id, space_id, token, role, invited_by)
   values ('00000000-0000-0000-0000-000000002512', '00000000-0000-0000-0000-000000002501', 'tok-a-member', 'member', '00000000-0000-0000-0000-0000000025a1');
+set local role authenticated;
 
 -- A remove o admin E do espaço
 delete from public.space_members
@@ -84,8 +90,10 @@ insert into public.space_members (space_id, user_id, role, relationship)
   on conflict (space_id, user_id) do update set role = 'admin';
 
 select pg_temp.login('00000000-0000-0000-0000-0000000025a1');
+reset role;
 insert into public.space_invites (id, space_id, token, role, invited_by)
   values ('00000000-0000-0000-0000-000000002513', '00000000-0000-0000-0000-000000002501', 'tok-before-demote', 'member', '00000000-0000-0000-0000-0000000025a1');
+set local role authenticated;
 
 update public.space_members set role = 'member'
  where space_id = '00000000-0000-0000-0000-000000002501'
@@ -100,8 +108,10 @@ select throws_ok(
 
 -- Saída de um membro comum NÃO mexe nos convites pendentes
 select pg_temp.login('00000000-0000-0000-0000-0000000025a1');
+reset role;
 insert into public.space_invites (id, space_id, token, role, invited_by)
   values ('00000000-0000-0000-0000-000000002514', '00000000-0000-0000-0000-000000002501', 'tok-after-member-leave', 'member', '00000000-0000-0000-0000-0000000025a1');
+set local role authenticated;
 
 -- E agora é membro comum e sai por si próprio
 select pg_temp.login('00000000-0000-0000-0000-0000000025e1');

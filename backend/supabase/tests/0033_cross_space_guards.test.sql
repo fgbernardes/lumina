@@ -138,8 +138,12 @@ rollback to s;
 -- ===== GA-05 =====
 savepoint s;
 select pg_temp.sou('a1');
+-- Só o servidor escolhe o código de um convite (0043), por isso os de teste
+-- entram sem o papel da app.
+reset role;
 insert into space_invites (space_id,token,email,role,invited_by) values
  ('00000000-0000-0000-0000-00000033000a','tok-maria-330500000000','maria@exemplo.pt','admin','00000000-0000-0000-0000-0000000033a1');
+set local role authenticated;
 select pg_temp.sou('c1');
 select throws_ok($$select accept_invite('tok-maria-330500000000')$$,'P0001','Convite inválido ou expirado','GA-05: um convite com email só serve a esse email');
 reset role;
@@ -149,8 +153,10 @@ rollback to s;
 savepoint s;
 update auth.users set email='Maria@Exemplo.pt' where id='00000000-0000-0000-0000-0000000033c1';
 select pg_temp.sou('a1');
+reset role;
 insert into space_invites (space_id,token,email,role,invited_by) values
  ('00000000-0000-0000-0000-00000033000a','tok-maria-330500000000',' maria@exemplo.PT ','admin','00000000-0000-0000-0000-0000000033a1');
+set local role authenticated;
 select pg_temp.sou('c1');
 select is(accept_invite('tok-maria-330500000000'),'00000000-0000-0000-0000-00000033000a'::uuid,'GA-05: o convite com email serve à pessoa certa');
 reset role;

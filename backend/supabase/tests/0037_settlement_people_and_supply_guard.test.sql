@@ -151,7 +151,7 @@ select ok(
 
 select ok(
   coalesce((select proconfig from pg_proc where oid = 'public.settlement_people(uuid)'::regprocedure), '{}')
-    @> array['search_path=public'],
+    @> array['search_path=public, pg_temp'],
   'K1: settlement_people tem search_path=public fixo'
 );
 
@@ -273,7 +273,7 @@ select ok(
   and not has_function_privilege('anon', 'public.guard_task_supply_verified()', 'execute')
   and not has_function_privilege('authenticated', 'public.guard_task_supply_verified()', 'execute')
   and coalesce((select proconfig from pg_proc where oid = 'public.guard_task_supply_verified()'::regprocedure), '{}')
-    @> array['search_path=public'],
+    @> array['search_path=public, pg_temp'],
   'K2: guard_task_supply_verified tem search_path=public e zero EXECUTE para public/anon/authenticated'
 );
 

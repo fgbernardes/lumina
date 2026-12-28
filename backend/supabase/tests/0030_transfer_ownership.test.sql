@@ -28,8 +28,8 @@ $$;
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname = 'transfer_ownership'
               and p.prosecdef
-              and coalesce(p.proconfig, '{}') @> array['search_path=public']),
-  1, 'transfer_ownership existe, é SECURITY DEFINER e tem search_path=public');
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_temp']),
+  1, 'transfer_ownership existe, é SECURITY DEFINER e tem search_path=public, pg_temp');
 
 select ok(not coalesce(has_function_privilege('anon', to_regprocedure('public.transfer_ownership(uuid, uuid)'), 'execute'), false),
   'anon não tem EXECUTE em transfer_ownership');
@@ -41,7 +41,7 @@ select ok(coalesce(has_function_privilege('authenticated', to_regprocedure('publ
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.prosecdef
               and has_function_privilege('authenticated', p.oid, 'execute')),
-  23, 'Passam a ser 23 as funções SECURITY DEFINER de API/RLS executáveis por authenticated');
+  28, 'São 28 (23 na 0030, mais 5 na 0044 e na 0045) as funções SECURITY DEFINER de API/RLS executáveis por authenticated');
 
 -- Espaço principal: A owner/admin, B admin convidado, C membro, D ex-membro
 -- Outro espaço: E owner/admin, F membro
