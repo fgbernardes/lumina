@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
-import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
 import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
 import 'package:lumina/features/avatar_editor/avatar_editor.dart';
 import 'package:lumina/features/avatar_editor/avatar_editor_preview.dart';

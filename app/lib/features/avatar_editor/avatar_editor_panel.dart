@@ -9,7 +9,7 @@ import 'avatar_recipe.dart';
 
 /// Escolhas da categoria aberta.
 class AvatarEditorPanel extends StatelessWidget {
-  AvatarEditorPanel({
+  const AvatarEditorPanel({
     super.key,
     required this.controller,
     required this.category,
@@ -17,11 +17,30 @@ class AvatarEditorPanel extends StatelessWidget {
 
   final AvatarEditorController controller;
   final String category;
-  late AvatarEditorStrings s;
 
   @override
   Widget build(BuildContext context) {
-    s = AvatarEditorStrings.of(context);
+    return _AvatarEditorChoices(
+      controller: controller,
+      category: category,
+      s: AvatarEditorStrings.of(context),
+    );
+  }
+}
+
+class _AvatarEditorChoices extends StatelessWidget {
+  const _AvatarEditorChoices({
+    required this.controller,
+    required this.category,
+    required this.s,
+  });
+
+  final AvatarEditorController controller;
+  final String category;
+  final AvatarEditorStrings s;
+
+  @override
+  Widget build(BuildContext context) {
     final recipe = controller.recipe;
     if (recipe is PersonAvatarRecipe) {
       return _person(context, recipe);
