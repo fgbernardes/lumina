@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/zone_decoration_repository.dart';
+import '../../../domain/models/decor_parts.dart';
 import '../../../domain/models/zone_decoration.dart';
 
 /// Resposta à última ação, para mostrar por baixo da planta.
@@ -146,6 +147,19 @@ class DecorationDraft extends ChangeNotifier {
   void setWall(DecorWall? wall) {
     if (wall?.key == _current.wallColorKey) return;
     _change(_current.withWall(wall));
+    _tell(null);
+  }
+
+  /// Pinta uma parte do objeto selecionado. Nulo volta à cor de origem.
+  void setColor(DecorPart part, DecorColor? color) {
+    final object = selected;
+    if (object == null || object.paint[part] == color) return;
+    final painted = object.withColor(part, color);
+    _change(
+      _current.withObjects([
+        for (final o in _current.objects) o.id == object.id ? painted : o,
+      ]),
+    );
     _tell(null);
   }
 

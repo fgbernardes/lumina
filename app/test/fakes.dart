@@ -36,6 +36,7 @@ import 'package:lumina/data/repositories/floorplan_repository.dart';
 import 'package:lumina/data/repositories/luma_repository.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/domain/models/task_supply.dart';
+import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 
 class FakeAuth implements AuthRepository {
@@ -1058,7 +1059,53 @@ class FakeZoneDecorations implements ZoneDecorationRepository {
     );
     return version;
   }
+
+  /// Cuidados pedidos, por ordem.
+  final cared = <(String, PlantAction)>[];
+  Object? careError;
+
+  @override
+  Future<void> care(String objectId, PlantAction action) async {
+    cared.add((objectId, action));
+    if (gate != null) await gate!.future;
+    if (careError != null) throw careError!;
+    byZone.updateAll((_, zone) => careForPlant(zone, objectId, action));
+  }
 }
+
+/// O que a 0040 faz a uma planta, sem o crescimento, que precisa de dias.
+ZoneDecoration careForPlant(
+  ZoneDecoration zone,
+  String objectId,
+  PlantAction action,
+) => ZoneDecoration(
+  floorKey: zone.floorKey,
+  wallColorKey: zone.wallColorKey,
+  version: zone.version,
+  objects: [
+    for (final o in zone.objects)
+      if (o.id != objectId)
+        o
+      else
+        DecorObject(
+          id: o.id,
+          catalogKey: o.catalogKey,
+          x: o.x,
+          y: o.y,
+          rotation: o.rotation,
+          colors: o.colors,
+          plant: switch ((o.plant ?? PlantState.fresh, action)) {
+            (final plant, PlantAction.water) => PlantState(size: plant.size),
+            (PlantState(size: PlantSize.small), PlantAction.prune) =>
+              throw const PostgrestException(message: 'jovem', code: '23514'),
+            (final plant, PlantAction.prune) => PlantState(
+              size: PlantSize.values[plant.size.index - 1],
+              wilted: plant.wilted,
+            ),
+          },
+        ),
+  ],
+);
 
 class FakeFloorplan implements FloorplanRepository {
   FakeFloorplan({

@@ -31,6 +31,7 @@ import 'package:lumina/data/supabase_client.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/expense.dart';
 import 'package:lumina/domain/models/floorplan.dart';
+import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/data/repositories/zone_decoration_repository.dart';
 import 'package:lumina/domain/models/luma.dart';
@@ -1037,6 +1038,28 @@ class _DecorationTables extends _Table implements ZoneDecorationRepository {
           version: version,
         );
         return version;
+      });
+
+  @override
+  Future<void> care(String objectId, PlantAction action) =>
+      server._write('care_for_plant', () {
+        final zone = server._zones
+            .where(
+              (z) =>
+                  server._isMember(z.spaceId, me) &&
+                  (server._decorations[z.id]?.plants ?? const []).any(
+                    (o) => o.id == objectId,
+                  ),
+            )
+            .firstOrNull;
+        if (zone == null) {
+          throw const PostgrestException(message: 'vazio', code: 'PGRST116');
+        }
+        server._decorations[zone.id] = careForPlant(
+          server._decorations[zone.id]!,
+          objectId,
+          action,
+        );
       });
 }
 

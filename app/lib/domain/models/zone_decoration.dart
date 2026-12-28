@@ -1,4 +1,6 @@
+import 'decor_parts.dart';
 import 'enums.dart';
+import 'plant.dart';
 
 /// Categorias do catálogo de objetos, pela ordem em que aparecem.
 enum DecorCategory {
@@ -9,11 +11,12 @@ enum DecorCategory {
   laundry,
   office,
   decor,
+  plants,
   garage,
   warehouse,
 }
 
-/// Catálogo fechado de objetos. As chaves são as da base de dados (0039) e o
+/// Catálogo fechado de objetos. As chaves são as da base de dados (0040) e o
 /// tamanho é em células da planta, na rotação 0.
 enum DecorItem {
   sofa('sofa_2', DecorCategory.living, 3, 1),
@@ -42,10 +45,24 @@ enum DecorItem {
   desk('desk', DecorCategory.office, 2, 1),
   officeChair('office_chair', DecorCategory.office, 1, 1),
   filingCabinet('filing_cabinet', DecorCategory.office, 1, 1),
-  plantPot('plant_pot', DecorCategory.decor, 1, 1),
   floorLamp('floor_lamp', DecorCategory.decor, 1, 1),
-  planter('planter', DecorCategory.decor, 2, 1),
   coatRack('coat_rack', DecorCategory.decor, 1, 1),
+  plantPot('plant_pot', DecorCategory.plants, 1, 1),
+  planter('planter', DecorCategory.plants, 2, 1),
+  monstera('plant_monstera', DecorCategory.plants, 1, 1),
+  ficus('plant_ficus', DecorCategory.plants, 1, 1),
+  snake('plant_snake', DecorCategory.plants, 1, 1),
+  fern('plant_fern', DecorCategory.plants, 1, 1),
+  palm('plant_palm', DecorCategory.plants, 1, 1),
+  cactus('plant_cactus', DecorCategory.plants, 1, 1),
+  succulent('plant_succulent', DecorCategory.plants, 1, 1),
+  aloe('plant_aloe', DecorCategory.plants, 1, 1),
+  peaceLily('plant_peace_lily', DecorCategory.plants, 1, 1),
+  orchid('plant_orchid', DecorCategory.plants, 1, 1),
+  lavender('plant_lavender', DecorCategory.plants, 1, 1),
+  basil('plant_basil', DecorCategory.plants, 1, 1),
+  olive('plant_olive', DecorCategory.plants, 1, 1),
+  lemon('plant_lemon', DecorCategory.plants, 1, 1),
   car('car', DecorCategory.garage, 2, 3),
   workbench('workbench', DecorCategory.garage, 2, 1),
   toolbox('toolbox', DecorCategory.garage, 1, 1),
@@ -64,6 +81,36 @@ enum DecorItem {
 
   /// Os tapetes ficam no chão, por baixo dos outros objetos.
   bool get isRug => this == rugRound;
+
+  /// As plantas regam-se, podam-se e crescem (ADR-063).
+  bool get isPlant => category == DecorCategory.plants;
+
+  /// As partes que podem mudar de cor (ADR-062). O que não está aqui fica como
+  /// é: a folhagem das plantas, os vidros, os metais, os livros.
+  List<DecorPart> get parts => switch (this) {
+    _ when isPlant => const [DecorPart.pot],
+    sofa || armchair => const [DecorPart.fabric, DecorPart.cushions],
+    bedDouble || bedSingle => const [
+      DecorPart.fabric,
+      DecorPart.cushions,
+      DecorPart.headboard,
+      DecorPart.wood,
+    ],
+    diningTable || chair => const [DecorPart.wood, DecorPart.seat],
+    officeChair => const [DecorPart.seat],
+    rugRound => const [DecorPart.fabric, DecorPart.accent],
+    floorLamp => const [DecorPart.fabric],
+    coatRack => const [DecorPart.wood, DecorPart.fabric],
+    coffeeTable ||
+    tvStand ||
+    bookshelf ||
+    nightstand ||
+    laundryBasket ||
+    desk ||
+    workbench ||
+    pallet => const [DecorPart.wood],
+    _ => const [DecorPart.body],
+  };
 
   /// Nulo para uma chave que esta versão da app ainda não conhece.
   static DecorItem? fromKey(String key) =>
@@ -112,8 +159,7 @@ DecorCategory? suggestedCategory(ZoneKind kind, SpaceKind? space) =>
       ZoneKind.bedroom => DecorCategory.bedroom,
       ZoneKind.bathroom => DecorCategory.bathroom,
       ZoneKind.laundry => DecorCategory.laundry,
-      ZoneKind.balcony ||
-      ZoneKind.outdoor ||
+      ZoneKind.balcony || ZoneKind.outdoor => DecorCategory.plants,
       ZoneKind.hallway => DecorCategory.decor,
       ZoneKind.garageBay => DecorCategory.garage,
       ZoneKind.storageArea => DecorCategory.warehouse,
@@ -138,6 +184,8 @@ class DecorObject {
     required this.x,
     required this.y,
     this.rotation = 0,
+    this.colors = const {},
+    this.plant,
   });
 
   final String id;
@@ -149,14 +197,43 @@ class DecorObject {
   final int y;
   final int rotation;
 
+  /// Cor escolhida para cada parte, pelas chaves da base de dados. Uma parte que
+  /// falta tem a cor de origem.
+  final Map<String, String> colors;
+
+  /// Como está a planta. Nulo nos outros objetos e numa planta por guardar.
+  final PlantState? plant;
+
   DecorItem? get item => DecorItem.fromKey(catalogKey);
 
-  DecorObject copyWith({int? x, int? y, int? rotation}) => DecorObject(
+  /// As cores que esta versão da app sabe pintar.
+  Map<DecorPart, DecorColor> get paint => {
+    for (final part in item?.parts ?? const <DecorPart>[])
+      part: ?DecorColor.fromKey(colors[part.name]),
+  };
+
+  /// O objeto com [part] de outra cor, ou com a cor de origem se for nula.
+  DecorObject withColor(DecorPart part, DecorColor? color) => copyWith(
+    colors: {
+      for (final MapEntry(:key, :value) in colors.entries)
+        if (key != part.name) key: value,
+      part.name: ?color?.key,
+    },
+  );
+
+  DecorObject copyWith({
+    int? x,
+    int? y,
+    int? rotation,
+    Map<String, String>? colors,
+  }) => DecorObject(
     id: id,
     catalogKey: catalogKey,
     x: x ?? this.x,
     y: y ?? this.y,
     rotation: rotation ?? this.rotation,
+    colors: colors ?? this.colors,
+    plant: plant,
   );
 
   @override
@@ -166,10 +243,21 @@ class DecorObject {
       other.catalogKey == catalogKey &&
       other.x == x &&
       other.y == y &&
-      other.rotation == rotation;
+      other.rotation == rotation &&
+      other.plant == plant &&
+      other.colors.length == colors.length &&
+      colors.entries.every((c) => other.colors[c.key] == c.value);
 
   @override
-  int get hashCode => Object.hash(id, catalogKey, x, y, rotation);
+  int get hashCode => Object.hash(
+    id,
+    catalogKey,
+    x,
+    y,
+    rotation,
+    plant,
+    Object.hashAllUnordered(colors.values),
+  );
 }
 
 /// Decoração de uma divisão: o chão, a cor das paredes e os objetos, por ordem
@@ -204,6 +292,15 @@ class ZoneDecoration {
     for (final o in objects)
       if (o.item != null) o,
   ];
+
+  /// Só as plantas.
+  List<DecorObject> get plants => [
+    for (final o in objects)
+      if (o.item?.isPlant ?? false) o,
+  ];
+
+  /// Quantas plantas estão murchas.
+  int get wiltedPlants => plants.where((o) => o.plant?.wilted ?? false).length;
 
   ZoneDecoration withFloor(DecorFloor? floor) => ZoneDecoration(
     floorKey: floor?.key,

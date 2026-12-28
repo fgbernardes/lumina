@@ -9,6 +9,17 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `claude/sharp-noether-x1sk5t` (mudança de cor e plantas, ADR-062 e ADR-063)
+- **ADR-062 (decisão do Filipe, 27/12/2026):** todos os componentes dos avatares e todos os móveis, eletrodomésticos e elementos de decoração permitem mudar de cor, com critério. Cada objeto declara que partes podem mudar de cor. Numa planta a folhagem não muda de cor, mas o vaso pode.
+- **ADR-063 (decisão do Filipe, 27/12/2026):** há uma variedade considerável de plantas. Cada planta está murcha ou verde e esplendorosa, e é pequena (jovem), média ou grande. As interações são regar e podar.
+- Branch a partir de `feat/personalizacao-espacos` (PR #61) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0040_decor_colors_and_plants.sql`, testada só na base local e **por aplicar** no Lumina prod. Tem de entrar antes de publicar a app: sem ela a decoração não carrega.
+- **Motor de cor (`app/lib/shared/recolor/`):** separa a luz da cor (OKLab), troca só a cor da parte com máscara e mantém sombra e brilho. O que está fora da máscara não muda nem um ponto. Serve para móveis e avatares; o editor de avatares não foi alterado.
+- **Partes e cores:** os 52 objetos têm pelo menos uma parte. As cores são as 6 da paleta aprovada; a madeira aceita 3 tons de madeira, marfim, verde e petróleo. As listas são iguais na app e na `0040`, com teste.
+- **Imagens ilustradas:** a app usa-as assim que existirem em `app/assets/decor/`, pelo nome. Até lá fica o desenho em código, que já muda de cor. Lista em [IMAGENS_GEMINI.md](IMAGENS_GEMINI.md).
+- **Plantas:** 16 espécies (a planta e a floreira que já havia, e 14 novas), numa categoria própria. O estado vive em `zone_plants`. A app só escreve `last_care`; um trigger `security invoker` faz o resto. Sem RPC nova nem `SECURITY DEFINER`.
+- **Regras por confirmar pelo Filipe:** a planta murcha ao fim de 7 dias sem água; nasce jovem; cresce um tamanho ao ser regada, ainda verde, 14 dias ou mais depois da última mudança de tamanho; regar uma murcha recupera-a; podar baixa um tamanho; todos os membros regam e podam, só admins mudam cores.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1393 testes Flutter, 48 ficheiros pgTAP (1309 asserções) sem falhas, com o defeito da `verify_task` assinalado, e `flutter build web` a compilar.
+
 ## Branch `feat/personalizacao-espacos` (personalização dos espaços, ADR-054)
 - **ADR-054 (decisão do Filipe, 27/12/2026):** o primeiro incremento da personalização dos espaços entra na 1.0. Substitui, só neste âmbito, a indicação de não antecipar a personalização e a nota do ROADMAP de que os objetos não teriam esquema novo. Avatares, animais, animação e planta isométrica continuam fora.
 - Branch a partir de `feat/prioridades-1-0` (PR #59) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0039_zone_decoration.sql`, testada só na base local e **por aplicar** no Lumina prod.

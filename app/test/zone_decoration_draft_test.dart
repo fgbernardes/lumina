@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/domain/models/decor_parts.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/decoration/decoration_draft.dart';
 
@@ -41,6 +42,40 @@ void main() {
       ..redo();
     expect(draft.current.wall, DecorWall.ink);
     expect(draft.canRedo, isFalse);
+  });
+
+  test('mudar a cor de uma parte é um passo e volta à cor de origem', () {
+    final draft = _draft()
+      ..choose(DecorItem.sofa)
+      ..add();
+    Map<DecorPart, DecorColor> paint() => draft.current.objects.single.paint;
+    draft.setColor(DecorPart.fabric, DecorColor.lavender);
+    draft.setColor(DecorPart.cushions, DecorColor.amber);
+    expect(paint(), {
+      DecorPart.fabric: DecorColor.lavender,
+      DecorPart.cushions: DecorColor.amber,
+    });
+    // Continua selecionado, para se experimentar outra.
+    expect(draft.selected, isNotNull);
+    draft.undo();
+    expect(paint(), {DecorPart.fabric: DecorColor.lavender});
+    draft.redo();
+    draft.setColor(DecorPart.cushions, null);
+    expect(paint(), {DecorPart.fabric: DecorColor.lavender});
+    // Mover e rodar não perdem a cor.
+    draft
+      ..nudge(1, 0)
+      ..rotate();
+    expect(paint(), {DecorPart.fabric: DecorColor.lavender});
+  });
+
+  test('a mesma cor outra vez não conta como passo', () {
+    final draft = _draft()
+      ..choose(DecorItem.chair)
+      ..add()
+      ..setColor(DecorPart.seat, null);
+    draft.undo();
+    expect(draft.current.objects, isEmpty);
   });
 
   test('uma ação nova depois de desfazer limpa o refazer', () {

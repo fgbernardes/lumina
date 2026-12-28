@@ -115,21 +115,28 @@ void main() {
     await tapKey(tester, 'floorplan-zone-customize');
     await tapKey(tester, 'decor-item-stove');
     await tapKey(tester, 'decor-add');
+    await tapKey(tester, 'decor-item-plant_fern');
+    await tapKey(tester, 'decor-add');
+    await tapKey(tester, 'decor-color');
+    await tapKey(tester, 'decor-paint-pot-color_lavender');
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
     expect(server.decorationOf('zone.kitchen'), isNull);
     await tapKey(tester, 'decor-save');
     await expectMessage(tester, 'Divisão guardada.');
-    expect(
-      server.decorationOf('zone.kitchen')!.objects.single.item,
-      DecorItem.stove,
-    );
-    expect(find.textContaining('1 objeto'), findsOneWidget);
+    final saved = server.decorationOf('zone.kitchen')!.objects;
+    expect([for (final o in saved) o.item], [DecorItem.stove, DecorItem.fern]);
+    expect(saved.last.colors, {'pot': 'color_lavender'});
+    expect(find.textContaining('2 objetos'), findsOneWidget);
 
-    // O Rui vê o mesmo, sem o botão de personalizar.
+    // O Rui vê o mesmo, sem o botão de personalizar, e rega a planta.
     await pickUp(tester, home.ruiDevice);
     await openFromHome(tester, 'Planta');
-    expect(find.textContaining('1 objeto'), findsOneWidget);
+    expect(find.textContaining('2 objetos'), findsOneWidget);
     await tapKey(tester, 'floorplan-item-$kitchen');
     expect(find.text('Personalizar divisão'), findsNothing);
+    await tapKey(tester, 'plant-water-${saved.last.id}');
+    expect(find.text('Regaste: Feto.'), findsOneWidget);
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
 
@@ -144,7 +151,7 @@ void main() {
     );
     await tapKey(tester, 'floorplan-apply-confirm-ok');
     expect(server.decorationOf('zone.kitchen'), isNull);
-    expect(find.textContaining('1 objeto'), findsNothing);
+    expect(find.textContaining('2 objetos'), findsNothing);
   });
 
   testWidgets('tarefa com material em falta, compra, confirmação e pontos', (

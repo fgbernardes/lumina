@@ -1,4 +1,4 @@
--- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0039).
+-- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0040).
 -- Cada restrição CHECK é posta à prova no valor que ainda passa e no primeiro
 -- que já não passa, e cada chave única com um repetido. Corre como dono das
 -- tabelas: o que segura aqui é a base de dados, mesmo que uma RPC se engane.
@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(129);
+select plan(136);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -75,6 +75,9 @@ insert into modelos values
   ('objeto.tipo',       $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', %s, 0, 0)$$),
   ('objeto.posição',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', %s)$$),
   ('objeto.rotação',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y, rotation) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', 0, 0, %s)$$),
+  ('objeto.cores',      $$insert into zone_objects (zone_id, space_id, catalog_key, x, y, colors) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', 0, 0, %s)$$),
+  ('planta.tamanho',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set size = %s$$),
+  ('planta.cuidado',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set last_care = %s$$),
   ('tarefa.título',     $$insert into tasks (space_id, title) values ('00000000-0000-0000-0000-000000005101', %s)$$),
   ('tarefa.pontos',     $$insert into tasks (space_id, title, points) values ('00000000-0000-0000-0000-000000005101', 'Varrer', %s)$$),
   ('material.nome',     $$insert into task_supplies (task_id, space_id, name) values ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', %s)$$),
@@ -231,7 +234,14 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('objeto.posição', '0, 1001',  'zone_objects_y_check',            'objeto: para lá do fundo'),
   ('objeto.rotação', '270',      'aceite',                          'objeto: três quartos de volta'),
   ('objeto.rotação', '360',      'zone_objects_rotation_check',     'objeto: uma volta inteira'),
-  ('objeto.rotação', '45',       'zone_objects_rotation_check',     'objeto: torto');
+  ('objeto.rotação', '45',       'zone_objects_rotation_check',     'objeto: torto'),
+  ('objeto.cores', $$'{"wood": "color_ivory"}'$$, 'aceite',         'objeto: uma parte pintada'),
+  ('objeto.cores', $$'[]'$$,     'zone_objects_colors_check',       'objeto: cores que não vêm por parte'),
+  ('planta.tamanho', $$'large'$$, 'aceite',                         'planta: grande'),
+  ('planta.tamanho', $$'giant'$$, 'zone_plants_size_check',         'planta: gigante'),
+  ('planta.cuidado', $$'water'$$, 'aceite',                         'planta: regada'),
+  ('planta.cuidado', 'null',      'aceite',                         'planta: ainda sem cuidados'),
+  ('planta.cuidado', $$'burn'$$,  'zone_plants_last_care_check',    'planta: um cuidado que não existe');
 
 select is(pg_temp.limite(replace(m.comando, '%s', l.valor)), l.esperado, l.descricao)
   from limites l join modelos m using (alvo) order by l.n;

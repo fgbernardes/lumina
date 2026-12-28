@@ -516,7 +516,11 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
     final planWidth = math.min(box.maxWidth - 2 * margin, 520.0);
     final planHeight = planWidth * widget.plan.gridRows / widget.plan.gridCols;
     final big = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final pinned = !big && box.maxHeight - planHeight >= 370;
+    // Com letra maior a barra do objeto passa a duas filas.
+    final needed = DecorObjectBar.fitsOneRow(context, box.maxWidth - 2 * margin)
+        ? 370
+        : 430;
+    final pinned = !big && box.maxHeight - planHeight >= needed;
     final plan = [
       if (box.maxWidth < LuminaTokens.compactBreakpoint && !_titleInBar(t))
         Semantics(

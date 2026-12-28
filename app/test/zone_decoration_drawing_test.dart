@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumina/core/router/app_router.dart';
 import 'package:lumina/core/theme/lumina_tokens.dart';
+import 'package:lumina/domain/models/decor_parts.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/floorplan.dart';
+import 'package:lumina/domain/models/plant.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:lumina/features/floorplan/decoration/decor_items_paint.dart';
 import 'package:lumina/features/floorplan/decoration/decor_objects.dart';
@@ -36,6 +38,35 @@ Future<Color Function(int x, int y)> _render(
     return Color((rgba & 0xff) << 24 | rgba >> 8);
   };
 }
+
+/// Pontos de um objeto desenhado sozinho, com uma margem à volta.
+Future<List<Color>> _pixels(
+  DecorItem item, {
+  Map<DecorPart, DecorColor> colors = const {},
+  PlantState plant = PlantState.best,
+}) async {
+  final width = item.width * 40 + 12, height = item.height * 40 + 12;
+  final at = await _render(Size(width * 1.0, height * 1.0), (canvas) {
+    canvas.translate(6, 6);
+    paintDecorItem(
+      canvas,
+      item,
+      cell: 40,
+      ink: LuminaTokens.azulPetroleo,
+      colors: colors,
+      plant: plant,
+    );
+  });
+  return [
+    for (var y = 0; y < height; y++)
+      for (var x = 0; x < width; x++) at(x, y),
+  ];
+}
+
+int _differences(List<Color> a, List<Color> b) => [
+  for (var i = 0; i < a.length; i++)
+    if (a[i] != b[i]) i,
+].length;
 
 Zone _zone(String id, int x, int y, int width, int height) => Zone(
   id: id,
@@ -72,7 +103,7 @@ bool _paints<T extends CustomPainter>(String id) => _inZone(
 void main() {
   setUpAll(loadLuminaFonts);
 
-  test('os 38 objetos desenham-se dentro da caixa deles', () async {
+  test('os 52 objetos desenham-se dentro da caixa deles', () async {
     const cell = 40.0;
     const margin = 6;
     for (final item in DecorItem.values) {
@@ -108,6 +139,77 @@ void main() {
         reason: '${item.key} quase não se vê',
       );
     }
+  });
+
+  group('cor por partes', () {
+    test('cada parte de cada objeto muda mesmo de cor', () async {
+      for (final item in DecorItem.values) {
+        for (final part in item.parts) {
+          final before = await _pixels(item, colors: {part: DecorColor.petrol});
+          final after = await _pixels(item, colors: {part: DecorColor.ivory});
+          expect(
+            _differences(before, after),
+            greaterThan(20),
+            reason: '${item.key}: ${part.name}',
+          );
+        }
+      }
+    });
+
+    test('a folhagem não muda de cor com o vaso', () async {
+      for (final item in DecorItem.values.where((i) => i.isPlant)) {
+        for (final wilted in [false, true]) {
+          final plant = PlantState(size: PlantSize.large, wilted: wilted);
+          final before = await _pixels(item, plant: plant);
+          final after = await _pixels(
+            item,
+            plant: plant,
+            colors: {DecorPart.pot: DecorColor.lavender},
+          );
+          var leaves = 0;
+          for (var i = 0; i < before.length; i++) {
+            // Verde, vivo ou seco, e mais claro do que os contornos.
+            final old = before[i];
+            if (old.a < 1 || old.g < 0.4 || old.g - old.r < 0.05) continue;
+            leaves++;
+            // Na orla do vaso os pontos misturam-se muito pouco.
+            for (final (a, b) in [
+              (old.r, after[i].r),
+              (old.g, after[i].g),
+              (old.b, after[i].b),
+            ]) {
+              expect(b, closeTo(a, 0.03), reason: '${item.key} em $i');
+            }
+          }
+          // Um cato murcho fica todo cor de palha.
+          if (!wilted) {
+            expect(leaves, greaterThan(10), reason: '${item.key} sem folhas');
+          }
+        }
+      }
+    });
+
+    test('uma planta murcha e cada tamanho têm desenho próprio', () async {
+      for (final item in DecorItem.values.where((i) => i.isPlant)) {
+        final looks = [
+          for (final size in PlantSize.values)
+            for (final wilted in [false, true])
+              await _pixels(
+                item,
+                plant: PlantState(size: size, wilted: wilted),
+              ),
+        ];
+        for (var i = 0; i < looks.length; i++) {
+          for (var j = i + 1; j < looks.length; j++) {
+            expect(
+              _differences(looks[i], looks[j]),
+              greaterThan(20),
+              reason: '${item.key}: $i e $j',
+            );
+          }
+        }
+      }
+    });
   });
 
   group('paredes', () {
