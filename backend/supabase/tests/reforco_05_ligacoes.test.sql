@@ -78,6 +78,8 @@ insert into expense_shares (expense_id, space_id, user_id, amount_cents) values
   ('00000000-0000-0000-0000-000000005571', '00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', 500);
 insert into settlements (space_id, from_user, to_user, amount_cents, created_by) values
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', '00000000-0000-0000-0000-0000000055b1', 200, '00000000-0000-0000-0000-0000000055b1');
+insert into avatars (owner_id, kind, recipe) values
+  ('00000000-0000-0000-0000-0000000055b1', 'pessoa', '{"type": "pessoa"}');
 insert into points_events (space_id, user_id, reason, points, note, created_by) values
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055b1', 'manual_adjust', 5, 'do Bruno', '00000000-0000-0000-0000-0000000055a1'),
   ('00000000-0000-0000-0000-000000005501', '00000000-0000-0000-0000-0000000055a1', 'manual_adjust', 9, 'da Ana',   '00000000-0000-0000-0000-0000000055b1');

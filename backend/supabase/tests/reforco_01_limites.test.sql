@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(136);
+select plan(148);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -78,6 +78,11 @@ insert into modelos values
   ('objeto.cores',      $$insert into zone_objects (zone_id, space_id, catalog_key, x, y, colors) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', 0, 0, %s)$$),
   ('planta.tamanho',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set size = %s$$),
   ('planta.cuidado',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'plant_fern', 0, 0); update zone_plants set last_care = %s$$),
+  ('planta.pedras',     $$insert into zone_objects (zone_id, space_id, x, y, catalog_key, pebbles) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 0, 0, %s)$$),
+  ('avatar.tipo',       $$insert into avatars (owner_id, name, recipe, kind) values ('00000000-0000-0000-0000-0000000051a1', 'Bolota', '{"type": "animal"}', %s)$$),
+  ('avatar.nome',       $$insert into avatars (owner_id, kind, recipe, name) values ('00000000-0000-0000-0000-0000000051a1', 'animal', '{"type": "animal"}', %s)$$),
+  ('avatar.receita',    $$insert into avatars (owner_id, kind, name, recipe) values ('00000000-0000-0000-0000-0000000051a1', 'animal', 'Bolota', %s)$$),
+  ('avatar.pessoa',     $$insert into avatars (owner_id, kind, recipe) values ('00000000-0000-0000-0000-0000000051a1', 'pessoa', '{"type": "pessoa"}'), (%s, 'pessoa', '{"type": "pessoa"}')$$),
   ('tarefa.título',     $$insert into tasks (space_id, title) values ('00000000-0000-0000-0000-000000005101', %s)$$),
   ('tarefa.pontos',     $$insert into tasks (space_id, title, points) values ('00000000-0000-0000-0000-000000005101', 'Varrer', %s)$$),
   ('material.nome',     $$insert into task_supplies (task_id, space_id, name) values ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', %s)$$),
@@ -241,7 +246,19 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('planta.tamanho', $$'giant'$$, 'zone_plants_size_check',         'planta: gigante'),
   ('planta.cuidado', $$'water'$$, 'aceite',                         'planta: regada'),
   ('planta.cuidado', 'null',      'aceite',                         'planta: ainda sem cuidados'),
-  ('planta.cuidado', $$'burn'$$,  'zone_plants_last_care_check',    'planta: um cuidado que não existe');
+  ('planta.cuidado', $$'burn'$$,  'zone_plants_last_care_check',    'planta: um cuidado que não existe'),
+  ('planta.pedras', $$'plant_fern', true$$, 'aceite',                'planta: com pedras brancas'),
+  ('planta.pedras', $$'chair', false$$,     'aceite',                'objeto: sem pedras'),
+  ('planta.pedras', $$'chair', true$$, 'zone_objects_pebbles_check', 'objeto: pedras fora de uma planta'),
+  ('avatar.tipo', $$'animal'$$,  'aceite',                           'avatar: de um animal'),
+  ('avatar.tipo', $$'robô'$$,    'avatars_kind_check',               'avatar: de outra coisa'),
+  ('avatar.nome', 'repeat(''a'', 40)', 'aceite',                     'avatar: nome no limite'),
+  ('avatar.nome', 'repeat(''a'', 41)', 'avatars_name_check',         'avatar: nome comprido demais'),
+  ('avatar.nome', 'null',        'avatars_name_check',               'avatar: animal sem nome'),
+  ('avatar.receita', $$'{"type": "animal", "layers": {}}'$$, 'aceite', 'avatar: receita de animal'),
+  ('avatar.receita', $$'{"type": "pessoa"}'$$, 'avatars_recipe_check', 'avatar: receita de outro tipo'),
+  ('avatar.pessoa', $$'00000000-0000-0000-0000-0000000051b1'$$, 'aceite', 'avatar: um por pessoa'),
+  ('avatar.pessoa', $$'00000000-0000-0000-0000-0000000051a1'$$, 'avatars_one_person', 'avatar: dois da mesma pessoa');
 
 select is(pg_temp.limite(replace(m.comando, '%s', l.valor)), l.esperado, l.descricao)
   from limites l join modelos m using (alvo) order by l.n;

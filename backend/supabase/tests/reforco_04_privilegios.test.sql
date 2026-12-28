@@ -60,7 +60,7 @@ select set_eq(
   array[
     'admin_visibility()', 'care_for_plant()', 'ensure_admin_left()', 'guard_owner()', 'guard_shopping()',
     'guard_task_insert()', 'guard_task_supply_update()', 'guard_task_supply_verified()',
-    'guard_task_update()', 'protect_task_assignment()', 'protect_task_points()',
+    'guard_task_update()', 'limit_animal_avatars()', 'protect_task_assignment()', 'protect_task_points()',
     'start_zone_plant()', 'validate_decor_colors()', 'validate_zone_decor()', 'validate_zone_plant()'],
   'as guardas correm com o papel de quem escreve, que é o que elas verificam');
 select set_eq(
