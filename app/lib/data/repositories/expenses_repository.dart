@@ -6,10 +6,14 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/settlement.dart';
 import '../supabase_client.dart';
+import 'paged_rows.dart';
 
 /// Lista, cria e lê o saldo das despesas do espaço.
 abstract class ExpenseStore {
-  Future<List<Expense>> listForSpace(String spaceId);
+  Future<List<Expense>> listForSpace(
+    String spaceId, {
+    int limit = SupabaseExpenseStore.defaultListLimit,
+  });
   Future<String> createExpense({
     required String spaceId,
     required String title,
@@ -22,7 +26,10 @@ abstract class ExpenseStore {
     String? taskId,
   });
   Future<int> myBalance(String spaceId);
-  Future<List<Settlement>> listSettlements(String spaceId);
+  Future<List<Settlement>> listSettlements(
+    String spaceId, {
+    int limit = SupabaseExpenseStore.defaultListLimit,
+  });
   Future<List<SettlementPerson>> listSettlementPeople(String spaceId);
   Future<Settlement> createSettlement({
     required String spaceId,
@@ -38,7 +45,7 @@ class SupabaseExpenseStore implements ExpenseStore {
   SupabaseExpenseStore(this._client);
   final SupabaseClient _client;
 
-  /// Limite de segurança por consulta para evitar listas sem teto (R-44).
+  /// Quantas linhas traz cada lista se não se pedir outra medida (R-44).
   static const int defaultListLimit = 200;
 
   static const _columns =
@@ -50,14 +57,21 @@ class SupabaseExpenseStore implements ExpenseStore {
   );
 
   @override
-  Future<List<Expense>> listForSpace(String spaceId) async {
-    final rows = await _client
-        .from('expenses')
-        .select(_columns)
-        .eq('space_id', spaceId)
-        .order('spent_at', ascending: false)
-        .order('created_at', ascending: false)
-        .limit(defaultListLimit);
+  Future<List<Expense>> listForSpace(
+    String spaceId, {
+    int limit = defaultListLimit,
+  }) async {
+    final rows = await fetchRecent(
+      limit,
+      (from, to) => _client
+          .from('expenses')
+          .select(_columns)
+          .eq('space_id', spaceId)
+          .order('spent_at', ascending: false)
+          .order('created_at', ascending: false)
+          .order('id', ascending: true)
+          .range(from, to),
+    );
     return sortExpenses([for (final row in rows) expenseFromRow(row)]);
   }
 
@@ -95,13 +109,20 @@ class SupabaseExpenseStore implements ExpenseStore {
       'id, space_id, from_user, to_user, amount_cents, settled_at, created_by';
 
   @override
-  Future<List<Settlement>> listSettlements(String spaceId) async {
-    final rows = await _client
-        .from('settlements')
-        .select(_settlementColumns)
-        .eq('space_id', spaceId)
-        .order('settled_at', ascending: false)
-        .limit(defaultListLimit);
+  Future<List<Settlement>> listSettlements(
+    String spaceId, {
+    int limit = defaultListLimit,
+  }) async {
+    final rows = await fetchRecent(
+      limit,
+      (from, to) => _client
+          .from('settlements')
+          .select(_settlementColumns)
+          .eq('space_id', spaceId)
+          .order('settled_at', ascending: false)
+          .order('id', ascending: true)
+          .range(from, to),
+    );
     return sortSettlements([for (final row in rows) settlementFromRow(row)]);
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error.dart';
+import '../../../core/feedback/lumina_feedback.dart';
 import '../../../core/i18n/gen/app_localizations.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../data/repositories/providers.dart';
@@ -13,7 +14,11 @@ import 'decor_objects.dart';
 /// «Murcha, precisa de água · Média»: o estado está sempre escrito, para não
 /// depender da cor das folhas.
 String describePlant(AppLocalizations t, PlantState plant) => [
-  plant.wilted ? t.plantWilted : t.plantGreen,
+  switch (plant.mood) {
+    PlantMood.green => t.plantGreen,
+    PlantMood.thirsty => t.plantThirsty,
+    PlantMood.wilted => t.plantWilted,
+  },
   t.plantSizeName(plant.size.name),
 ].join(' · ');
 
@@ -68,6 +73,9 @@ class _PlantCareListState extends ConsumerState<PlantCareList> {
     }
     // Mesmo depois de uma falha: outra pessoa pode ter retirado a planta.
     container.invalidate(decorations);
+    if (error == null && action == PlantAction.water) {
+      container.read(feedbackProvider).play(LuminaCue.water);
+    }
     try {
       await container.read(decorations.future);
     } catch (_) {
@@ -158,6 +166,13 @@ class _PlantCareListState extends ConsumerState<PlantCareList> {
                     Text(name, style: theme.textTheme.titleSmall),
                     Text(
                       describePlant(t, plant),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      t.livingPlantPhrase(plant.mood.name),
+                      key: Key('plant-phrase-${object.id}'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

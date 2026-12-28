@@ -23,10 +23,33 @@ void ensureRowUpdated(List<dynamic> rows) {
   }
 }
 
+/// A rede não respondeu a tempo. O `gotrue` embrulha a causa num erro dele e só
+/// a deixa no texto.
+bool _isTimeout(Object error) =>
+    error is TimeoutException ||
+    (error is AuthRetryableFetchException &&
+        error.message.contains('TimeoutException'));
+
+/// O pedido pode ter chegado ao servidor antes de a ligação falhar: não se sabe
+/// se ficou guardado.
+bool mayHaveBeenSaved(Object error) {
+  // Sem sessão renovada, o pedido nem chegou a sair.
+  if (error is AuthException) return false;
+  if (_isTimeout(error)) return true;
+  final text = error.toString().toLowerCase();
+  return text.contains('connection closed') ||
+      text.contains('connection reset');
+}
+
+/// Explica uma falha de rede, ou null se a causa for outra.
+String? networkErrorHint(AppLocalizations t, Object? error) {
+  if (error == null) return null;
+  if (_isTimeout(error)) return t.errorTimeout;
+  return _looksLikeNetworkError(error) ? t.errorNetwork : null;
+}
+
 bool _looksLikeNetworkError(Object error) {
-  if (error is TimeoutException || error is AuthRetryableFetchException) {
-    return true;
-  }
+  if (error is AuthRetryableFetchException) return true;
   final name = error.runtimeType.toString().toLowerCase();
   if (name.contains('socketexception') || name.contains('clientexception')) {
     return true;
@@ -38,25 +61,27 @@ bool _looksLikeNetworkError(Object error) {
       msg.contains('network is unreachable') ||
       msg.contains('socketexception') ||
       msg.contains('connection closed') ||
+      msg.contains('connection reset') ||
       msg.contains('timed out');
 }
 
 /// Traduz erros técnicos (rede, RLS, RPC, Postgrest, Auth) para mensagens
 /// amigáveis em pt-PT, sem nunca expor stacktraces ou toString() cru (R-33).
+/// Com [creating], avisa que a repetição pode criar uma coisa em duplicado.
 String friendlyErrorMessage(
   AppLocalizations t,
   Object error, {
   String? fallback,
+  bool creating = false,
 }) {
   if (error is PartialRuleSaveException) {
     return friendlyErrorMessage(t, error.cause, fallback: fallback);
   }
+  if (creating && mayHaveBeenSaved(error)) return t.errorMaybeSaved;
   if (error is NoRowUpdatedException) {
     return t.errorPermission;
   }
-  if (_looksLikeNetworkError(error)) {
-    return t.errorNetwork;
-  }
+  if (networkErrorHint(t, error) case final hint?) return hint;
   if (error is AuthException) {
     return t.errorSessionExpired;
   }
@@ -92,8 +117,9 @@ String friendlyErrorMessage(
 /// Erro ao eliminar a conta. Uma recusa da base de dados não se resolve a
 /// tentar outra vez, por isso indica o contacto.
 String accountDeleteErrorMessage(AppLocalizations t, Object error) {
+  if (networkErrorHint(t, error) case final hint?) return hint;
   final text = friendlyErrorMessage(t, error);
-  if (text == t.errorNetwork || text == t.errorSessionExpired) return text;
+  if (text == t.errorSessionExpired) return text;
   final code = error is PostgrestException ? (error.code ?? '') : '';
   final refused =
       code == '42501' || code == 'P0001' || RegExp(r'^23\d{3}$').hasMatch(code);
@@ -103,8 +129,7 @@ String accountDeleteErrorMessage(AppLocalizations t, Object error) {
 /// Erro ao aceitar um convite: só a falta de rede e a sessão expirada têm
 /// mensagem própria; o resto é o código não servir.
 String inviteErrorMessage(AppLocalizations t, Object error) {
+  if (networkErrorHint(t, error) case final hint?) return hint;
   final text = friendlyErrorMessage(t, error);
-  return text == t.errorNetwork || text == t.errorSessionExpired
-      ? text
-      : t.spacesAcceptInviteError;
+  return text == t.errorSessionExpired ? text : t.spacesAcceptInviteError;
 }

@@ -101,8 +101,10 @@ void main() {
       textScale: textScale,
       route: AppRoutes.tasks,
     );
-    final row = find.byType(LuminaCardGrid).first;
-    final cards = find.descendant(of: row, matching: find.byType(LuminaCard));
+    final cards = find.descendant(
+      of: find.byType(LuminaCardRow),
+      matching: find.byType(LuminaCard),
+    );
     return tester.getTopLeft(cards.at(0)).dy ==
         tester.getTopLeft(cards.at(1)).dy;
   }

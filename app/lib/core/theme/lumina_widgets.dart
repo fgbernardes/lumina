@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../errors/friendly_error.dart';
 import '../i18n/gen/app_localizations.dart';
 import 'lumina_palette.dart';
 import 'lumina_tokens.dart';
@@ -762,22 +763,32 @@ class LuminaLoading extends StatelessWidget {
 }
 
 /// Falhou só uma parte do ecrã: a mensagem com o botão ao lado, ou por baixo
-/// quando não cabem os dois.
+/// quando não cabem os dois. Com [error], diz também se foi a rede.
 class LuminaInlineError extends StatelessWidget {
   const LuminaInlineError({
     super.key,
     required this.message,
     required this.onRetry,
+    this.error,
   });
 
   final String message;
   final VoidCallback onRetry;
+  final Object? error;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.sm),
     child: LuminaSplitRow(
-      start: Text(message),
+      start: Semantics(
+        liveRegion: true,
+        child: Text(
+          [
+            message,
+            ?networkErrorHint(AppLocalizations.of(context), error),
+          ].join(' '),
+        ),
+      ),
       end: TextButton(
         onPressed: onRetry,
         child: Text(AppLocalizations.of(context).retry),
@@ -787,16 +798,19 @@ class LuminaInlineError extends StatelessWidget {
 }
 
 /// Não deu para carregar: diz o que falhou e deixa tentar outra vez. Num ecrã
-/// baixo ou com letra grande desloca-se, em vez de cortar o botão.
+/// baixo ou com letra grande desloca-se, em vez de cortar o botão. Com [error],
+/// diz também se foi a rede.
 class LuminaLoadError extends StatelessWidget {
   const LuminaLoadError({
     super.key,
     required this.message,
     required this.onRetry,
+    this.error,
   });
 
   final String message;
   final VoidCallback onRetry;
+  final Object? error;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -804,6 +818,7 @@ class LuminaLoadError extends StatelessWidget {
     child: LuminaEmptyState(
       icon: Icons.cloud_off_rounded,
       title: message,
+      subtitle: networkErrorHint(AppLocalizations.of(context), error),
       actionLabel: AppLocalizations.of(context).retry,
       onAction: onRetry,
     ),

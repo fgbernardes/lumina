@@ -52,11 +52,12 @@ class LumaScreen extends ConsumerWidget {
         currentRoute: AppRoutes.luma,
         body: const LuminaLoading(),
       ),
-      error: (_, _) => LuminaScaffold(
+      error: (e, _) => LuminaScaffold(
         title: t.navLuma,
         currentRoute: AppRoutes.luma,
         body: LuminaLoadError(
           message: t.lumaLoadError,
+          error: e,
           onRetry: () => ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
         ),
       ),
@@ -312,9 +313,10 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
           const SizedBox(height: LuminaSpacing.sm),
           ...value.when(
             loading: () => const [LuminaLoading()],
-            error: (_, _) => [
+            error: (e, _) => [
               LuminaLoadError(
                 message: t.lumaLoadError,
+                error: e,
                 onRetry: () => ref.invalidate(p),
               ),
             ],
@@ -679,8 +681,9 @@ class _RulesTabState extends ConsumerState<_RulesTab> {
         ref.watch(zonesForSpaceProvider(widget.spaceId)).value ?? const [];
     return value.when(
       loading: () => const LuminaLoading(),
-      error: (_, _) => LuminaLoadError(
+      error: (e, _) => LuminaLoadError(
         message: t.lumaRulesLoadError,
+        error: e,
         onRetry: () => ref.invalidate(p),
       ),
       data: (rules) {

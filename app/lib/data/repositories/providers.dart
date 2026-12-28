@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/env.dart';
+import '../../core/network/deadline.dart';
 import '../../domain/models/avatar_recipe.dart';
 import '../../domain/models/saved_avatar.dart';
 import '../../domain/models/dashboard.dart';
@@ -24,6 +25,7 @@ import 'current_space_store.dart';
 import 'dashboard_repository.dart';
 import 'expenses_repository.dart';
 import 'floorplan_repository.dart';
+import 'list_limits.dart';
 import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
@@ -90,7 +92,8 @@ final currentUserIdProvider = NotifierProvider<CurrentUserIdNotifier, String?>(
 final mySpacesProvider = FutureProvider<List<SpaceSummary>>((ref) {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return const [];
-  return ref.watch(mySpacesRepositoryProvider).listMine();
+  final repository = ref.watch(mySpacesRepositoryProvider);
+  return ref.withDeadline(repository.listMine);
 });
 
 final currentSpaceStoreProvider = Provider<CurrentSpaceStore>(
@@ -170,7 +173,8 @@ class CurrentSpaceNotifier extends Notifier<String?> {
       state = null;
       return null;
     }
-    final mine = await ref.read(mySpacesRepositoryProvider).listMine();
+    final repository = ref.read(mySpacesRepositoryProvider);
+    final mine = await ref.withDeadline(repository.listMine);
     if (isStale()) return current();
     if (mine.any((s) => s.id == saved)) {
       state = saved;
@@ -234,11 +238,10 @@ final spaceInvitesRepositoryProvider = Provider<SpaceInvitesRepository>(
 /// Nome do espaço de um convite. Sem resposta, o ecrã do convite mostra um
 /// texto neutro, por isso não insiste.
 final inviteSpaceNameProvider = FutureProvider.autoDispose
-    .family<String?, String>(
-      (ref, token) =>
-          ref.watch(spaceInvitesRepositoryProvider).spaceName(token),
-      retry: (_, _) => null,
-    );
+    .family<String?, String>((ref, token) {
+      final repository = ref.watch(spaceInvitesRepositoryProvider);
+      return ref.withDeadline(() => repository.spaceName(token));
+    }, retry: (_, _) => null);
 final privacyRepositoryProvider = Provider<PrivacyRepository>(
   (ref) => SupabasePrivacyRepository(ref.watch(supabaseClientProvider)),
 );
@@ -258,88 +261,99 @@ final dashboardRepositoryProvider = Provider(
 /// Painel pessoal (`my_dashboard`). Sem retry automático: o ecrã tem
 /// "Tentar outra vez" e puxar para atualizar.
 final myDashboardProvider = FutureProvider.autoDispose
-    .family<MyDashboard, String>(
-      (ref, spaceId) => ref.watch(dashboardRepositoryProvider).my(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<MyDashboard, String>((ref, spaceId) {
+      final repository = ref.watch(dashboardRepositoryProvider);
+      return ref.withDeadline(() => repository.my(spaceId));
+    }, retry: (_, _) => null);
 
 /// Painel do espaço. Os nomes do ranking e dos saldos vêm na própria RPC
 /// (`display_name`, migração 0010).
 final spaceDashboardProvider = FutureProvider.autoDispose
-    .family<SpaceDashboard, String>(
-      (ref, spaceId) => ref.watch(dashboardRepositoryProvider).space(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<SpaceDashboard, String>((ref, spaceId) {
+      final repository = ref.watch(dashboardRepositoryProvider);
+      return ref.withDeadline(() => repository.space(spaceId));
+    }, retry: (_, _) => null);
 
 /// Lista de tarefas do espaço. Sem retry automático: o ecrã tem
 /// "Tentar outra vez" e puxar para atualizar.
 final tasksForSpaceProvider = FutureProvider.autoDispose
-    .family<List<Task>, String>(
-      (ref, spaceId) =>
-          ref.watch(tasksRepositoryProvider).listForSpace(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<Task>, String>((ref, spaceId) {
+      final limit = ref.watch(listLimitProvider((LongList.tasks, spaceId)));
+      final repository = ref.watch(tasksRepositoryProvider);
+      return ref.withDeadline(
+        () => repository.listForSpace(spaceId, historyLimit: limit + 1),
+      );
+    }, retry: (_, _) => null);
 
 /// Lista de compras do espaço. Sem retry automático: o ecrã tem
 /// "Tentar outra vez" e puxar para atualizar.
 final shoppingForSpaceProvider = FutureProvider.autoDispose
-    .family<List<ShoppingItem>, String>(
-      (ref, spaceId) =>
-          ref.watch(shoppingRepositoryProvider).listForSpace(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<ShoppingItem>, String>((ref, spaceId) {
+      final limit = ref.watch(listLimitProvider((LongList.shopping, spaceId)));
+      final repository = ref.watch(shoppingRepositoryProvider);
+      return ref.withDeadline(
+        () => repository.listForSpace(spaceId, historyLimit: limit + 1),
+      );
+    }, retry: (_, _) => null);
 
 /// Materiais de uma tarefa. Sem retry automático.
 final suppliesForTaskProvider = FutureProvider.autoDispose
-    .family<List<TaskSupply>, String>(
-      (ref, taskId) => ref.watch(tasksRepositoryProvider).listSupplies(taskId),
-      retry: (_, _) => null,
-    );
+    .family<List<TaskSupply>, String>((ref, taskId) {
+      final repository = ref.watch(tasksRepositoryProvider);
+      return ref.withDeadline(() => repository.listSupplies(taskId));
+    }, retry: (_, _) => null);
 
 /// Lista de despesas do espaço. Sem retry automático.
 final expensesForSpaceProvider = FutureProvider.autoDispose
-    .family<List<Expense>, String>(
-      (ref, spaceId) => ref.watch(expenseStoreProvider).listForSpace(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<Expense>, String>((ref, spaceId) {
+      final limit = ref.watch(listLimitProvider((LongList.expenses, spaceId)));
+      final repository = ref.watch(expenseStoreProvider);
+      return ref.withDeadline(
+        () => repository.listForSpace(spaceId, limit: limit + 1),
+      );
+    }, retry: (_, _) => null);
 
 /// Saldo do utilizador atual neste espaço (`my_balance`).
-final myBalanceProvider = FutureProvider.autoDispose.family<int, String>(
-  (ref, spaceId) => ref.watch(expenseStoreProvider).myBalance(spaceId),
-  retry: (_, _) => null,
-);
+final myBalanceProvider = FutureProvider.autoDispose.family<int, String>((
+  ref,
+  spaceId,
+) {
+  final repository = ref.watch(expenseStoreProvider);
+  return ref.withDeadline(() => repository.myBalance(spaceId));
+}, retry: (_, _) => null);
 
 /// Membros do espaço, para quem pagou e os participantes.
 final spaceMembersForSpaceProvider = FutureProvider.autoDispose
-    .family<List<SpaceMember>, String>(
-      (ref, spaceId) =>
-          ref.watch(spaceMembersRepositoryProvider).listForSpace(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<SpaceMember>, String>((ref, spaceId) {
+      final repository = ref.watch(spaceMembersRepositoryProvider);
+      return ref.withDeadline(() => repository.listForSpace(spaceId));
+    }, retry: (_, _) => null);
 
 /// Acertos do espaço. Sem retry automático.
 final settlementsForSpaceProvider = FutureProvider.autoDispose
-    .family<List<Settlement>, String>(
-      (ref, spaceId) =>
-          ref.watch(expenseStoreProvider).listSettlements(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<Settlement>, String>((ref, spaceId) {
+      final limit = ref.watch(
+        listLimitProvider((LongList.settlements, spaceId)),
+      );
+      final repository = ref.watch(expenseStoreProvider);
+      return ref.withDeadline(
+        () => repository.listSettlements(spaceId, limit: limit + 1),
+      );
+    }, retry: (_, _) => null);
 
 /// Pessoas elegíveis para acertar contas (`settlement_people`, 0037).
 final settlementPeopleForSpaceProvider = FutureProvider.autoDispose
-    .family<List<SettlementPerson>, String>(
-      (ref, spaceId) =>
-          ref.watch(expenseStoreProvider).listSettlementPeople(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<SettlementPerson>, String>((ref, spaceId) {
+      final repository = ref.watch(expenseStoreProvider);
+      return ref.withDeadline(() => repository.listSettlementPeople(spaceId));
+    }, retry: (_, _) => null);
 
 /// Convites por aceitar do espaço. Só os admins os vêem (RLS).
 final pendingInvitesForSpaceProvider = FutureProvider.autoDispose
-    .family<List<SpaceInvite>, String>(
-      (ref, spaceId) =>
-          ref.watch(spaceInvitesRepositoryProvider).listPending(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<SpaceInvite>, String>((ref, spaceId) {
+      final repository = ref.watch(spaceInvitesRepositoryProvider);
+      return ref.withDeadline(() => repository.listPending(spaceId));
+    }, retry: (_, _) => null);
 
 final floorplanRepositoryProvider = Provider<FloorplanRepository>(
   (ref) => SupabaseFloorplanRepository(
@@ -350,19 +364,17 @@ final floorplanRepositoryProvider = Provider<FloorplanRepository>(
 
 /// Planta do espaço, ou null se ainda não existir. Sem retry automático.
 final floorplanForSpaceProvider = FutureProvider.autoDispose
-    .family<Floorplan?, String>(
-      (ref, spaceId) =>
-          ref.watch(floorplanRepositoryProvider).getForSpace(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<Floorplan?, String>((ref, spaceId) {
+      final repository = ref.watch(floorplanRepositoryProvider);
+      return ref.withDeadline(() => repository.getForSpace(spaceId));
+    }, retry: (_, _) => null);
 
 /// Zonas da planta do espaço. Sem retry automático.
 final zonesForSpaceProvider = FutureProvider.autoDispose
-    .family<List<Zone>, String>(
-      (ref, spaceId) =>
-          ref.watch(floorplanRepositoryProvider).listZones(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<Zone>, String>((ref, spaceId) {
+      final repository = ref.watch(floorplanRepositoryProvider);
+      return ref.withDeadline(() => repository.listZones(spaceId));
+    }, retry: (_, _) => null);
 
 final zoneDecorationRepositoryProvider = Provider<ZoneDecorationRepository>(
   (ref) => SupabaseZoneDecorationRepository(
@@ -376,7 +388,8 @@ final zoneDecorationRepositoryProvider = Provider<ZoneDecorationRepository>(
 final zoneDecorationsForSpaceProvider = FutureProvider.autoDispose
     .family<Map<String, ZoneDecoration>, String>((ref, spaceId) {
       if (ref.watch(currentUserIdProvider) == null) return const {};
-      return ref.watch(zoneDecorationRepositoryProvider).listForSpace(spaceId);
+      final repository = ref.watch(zoneDecorationRepositoryProvider);
+      return ref.withDeadline(() => repository.listForSpace(spaceId));
     }, retry: (_, _) => null);
 
 final avatarsRepositoryProvider = Provider<AvatarsRepository>(
@@ -389,7 +402,8 @@ final avatarsRepositoryProvider = Provider<AvatarsRepository>(
 final avatarsProvider = FutureProvider<List<SavedAvatar>>((ref) {
   if (ref.watch(currentUserIdProvider) == null) return const [];
   ref.watch(currentSpaceProvider);
-  return ref.watch(avatarsRepositoryProvider).listVisible();
+  final repository = ref.watch(avatarsRepositoryProvider);
+  return ref.withDeadline(repository.listVisible);
 }, retry: (_, _) => null);
 
 /// O avatar guardado de cada pessoa, pelo id dela.
@@ -403,24 +417,24 @@ final memberAvatarsProvider = Provider<Map<String, PersonAvatarRecipe>>(
 
 /// Modelos de planta visíveis (globais e do espaço, via RLS).
 final floorplanTemplatesProvider =
-    FutureProvider.autoDispose<List<FloorplanTemplate>>(
-      (ref) => ref.watch(floorplanRepositoryProvider).listTemplates(),
-      retry: (_, _) => null,
-    );
+    FutureProvider.autoDispose<List<FloorplanTemplate>>((ref) {
+      final repository = ref.watch(floorplanRepositoryProvider);
+      return ref.withDeadline(repository.listTemplates);
+    }, retry: (_, _) => null);
 
 /// Propostas da Luma no espaço. Só os admins as vêem (RLS).
 final lumaProposalsForSpaceProvider = FutureProvider.autoDispose
-    .family<List<LumaProposal>, String>(
-      (ref, spaceId) => ref.watch(lumaStoreProvider).listProposals(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<LumaProposal>, String>((ref, spaceId) {
+      final repository = ref.watch(lumaStoreProvider);
+      return ref.withDeadline(() => repository.listProposals(spaceId));
+    }, retry: (_, _) => null);
 
 /// Regras de tarefas do espaço. Sem retry automático.
 final lumaRulesForSpaceProvider = FutureProvider.autoDispose
-    .family<List<TaskRule>, String>(
-      (ref, spaceId) => ref.watch(lumaStoreProvider).listRules(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<TaskRule>, String>((ref, spaceId) {
+      final repository = ref.watch(lumaStoreProvider);
+      return ref.withDeadline(() => repository.listRules(spaceId));
+    }, retry: (_, _) => null);
 
 final pointsRepositoryProvider = Provider<PointsRepository>(
   (ref) => SupabasePointsRepository(ref.watch(supabaseClientProvider)),
@@ -428,17 +442,20 @@ final pointsRepositoryProvider = Provider<PointsRepository>(
 
 /// Histórico de pontos do próprio no espaço atual. Sem retry automático.
 final myPointsEventsProvider = FutureProvider.autoDispose
-    .family<List<PointsEvent>, String>(
-      (ref, spaceId) => ref.watch(pointsRepositoryProvider).listMine(spaceId),
-      retry: (_, _) => null,
-    );
+    .family<List<PointsEvent>, String>((ref, spaceId) {
+      final limit = ref.watch(listLimitProvider((LongList.points, spaceId)));
+      final repository = ref.watch(pointsRepositoryProvider);
+      return ref.withDeadline(
+        () => repository.listMine(spaceId, limit: limit + 1),
+      );
+    }, retry: (_, _) => null);
 
 final accountRepositoryProvider = Provider<AccountRepository>(
   (ref) => SupabaseAccountRepository(ref.watch(supabaseClientProvider)),
 );
 
 /// Nome de apresentação do utilizador atual. Sem retry automático.
-final myDisplayNameProvider = FutureProvider.autoDispose<String>(
-  (ref) => ref.watch(accountRepositoryProvider).getMyDisplayName(),
-  retry: (_, _) => null,
-);
+final myDisplayNameProvider = FutureProvider.autoDispose<String>((ref) {
+  final repository = ref.watch(accountRepositoryProvider);
+  return ref.withDeadline(repository.getMyDisplayName);
+}, retry: (_, _) => null);

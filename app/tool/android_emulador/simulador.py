@@ -110,6 +110,8 @@ def instala(apk, *opcoes):
         check=False,
     )
     adb("install", "-r", *opcoes, apk)
+    # O registo de origem é curto: numa espera longa perdia-se o que a causou.
+    adb("logcat", "-G", "16M")
     adb("logcat", "-c")
 
 
@@ -120,6 +122,29 @@ def espera_navegador():
             break
         time.sleep(1)
     assert "chrome" in frente or "browser" in frente, frente
+
+
+def guarda_registo():
+    """Guarda o registo inteiro e o estado da app. Nada aqui esconde a falha."""
+    pedidos = {
+        "logcat.txt": ["logcat", "-b", "main,system,crash,events", "-d"],
+        "processos.txt": ["shell", "ps -A -o PID,PPID,STAT,WCHAN,NAME"],
+        "atividades.txt": ["shell", "dumpsys activity activities"],
+        "app.txt": ["shell", f"dumpsys activity processes {APP}"],
+    }
+    for ficheiro, pedido in pedidos.items():
+        try:
+            (CAPTURAS / ficheiro).write_bytes(adb(*pedido, check=False))
+        except subprocess.TimeoutExpired:
+            print(f"Sem resposta ao pedir {ficheiro}.", flush=True)
+    # Onde está parada cada tarefa da app, se ainda houver processo.
+    try:
+        adb("root", check=False)
+        adb("wait-for-device")
+        pilhas = shell(f"for p in $(pidof {APP}); do debuggerd -b $p; done", False)
+        (CAPTURAS / "pilhas.txt").write_text(pilhas)
+    except subprocess.TimeoutExpired:
+        print("Sem resposta ao pedir as pilhas da app.", flush=True)
 
 
 def corre(percurso):
@@ -135,8 +160,6 @@ def corre(percurso):
         passo("A app nunca foi abaixo nem bloqueou")
     except BaseException:
         captura("falha")
-        (CAPTURAS / "logcat.txt").write_bytes(
-            adb("logcat", "-d", "-t", "2000", check=False)
-        )
+        guarda_registo()
         print(adb("logcat", "-b", "crash", "-d").decode(errors="replace"))
         raise

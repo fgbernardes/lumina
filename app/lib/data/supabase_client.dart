@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/env.dart';
+import '../core/network/deadline.dart';
 
 /// Abstração mínima sobre `rpc` para os repositórios serem testáveis.
 abstract class RpcClient {
@@ -22,6 +23,7 @@ Future<void> initSupabase() async {
   await Supabase.initialize(
     url: Env.supabaseUrl,
     publishableKey: Env.supabaseAnonKey,
+    httpClient: DeadlineHttpClient(),
   );
 }
 

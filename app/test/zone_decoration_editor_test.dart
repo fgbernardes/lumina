@@ -173,11 +173,11 @@ void main() {
       final home = AuditHousehold();
       await _openEditor(tester, home);
       expect(_enabled(tester, 'decor-save'), isFalse);
-      expect(find.text('Prévia, ainda não guardado'), findsNothing);
+      expect(find.text('Pré-visualização, ainda não guardado'), findsNothing);
       await _tab(tester, 'Chão');
       await tapKey(tester, 'floor_stone');
       expect(_draft(tester).current.floor, DecorFloor.stone);
-      expect(find.text('Prévia, ainda não guardado'), findsOneWidget);
+      expect(find.text('Pré-visualização, ainda não guardado'), findsOneWidget);
       expect(_enabled(tester, 'decor-save'), isTrue);
       expect(home.decorations.saved, isEmpty);
     });
@@ -762,7 +762,7 @@ void main() {
         expect(find.text('Objeto retirado.'), findsOneWidget);
         expect(find.text('Não foi possível guardar.'), findsOneWidget);
         home.decorations.saveError = null;
-        await tester.tap(find.text('Tentar novamente'));
+        await tester.tap(find.text('Tentar outra vez'));
         await tester.pumpAndSettle();
         expect(home.decorations.saved, hasLength(2));
         expect(find.text('Divisão guardada.'), findsOneWidget);

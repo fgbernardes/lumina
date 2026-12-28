@@ -63,15 +63,10 @@ void main() {
         'status.in.(todo,in_progress),'
         'and(status.eq.done,verified_at.is.null)',
       );
-      expect(
-        historyTasksFilter,
-        'status.eq.cancelled,and(status.eq.done,verified_at.not.is.null)',
-      );
     });
 
     test('compras: por comprar são obrigatórias, o resto é histórico', () {
       expect(pendingShoppingStatuses, ['needed']);
-      expect(historyShoppingStatuses, ['bought', 'cancelled']);
     });
   });
 
@@ -104,10 +99,17 @@ void main() {
     final tasks = await SupabaseTasksRepository(client).listForSpace('s1');
     expect(tasks, hasLength(451));
     expect(tasks.map((t) => t.id).toSet(), hasLength(451));
-    expect(requests, hasLength(4)); // 200 + 200 + 50, e o histórico
+    // 200 + 200 + 50, as confirmadas e as canceladas
+    expect(requests, hasLength(5));
     for (final uri in requests) {
       expect(uri.queryParameters['space_id'], 'eq.s1');
     }
+    // U-10: uma tarefa antiga acabada hoje conta como recente.
+    final confirmed = requests.singleWhere(
+      (uri) => uri.queryParameters['verified_at'] == 'not.is.null',
+    );
+    expect(confirmed.queryParameters['order'], startsWith('completed_at.desc'));
+    expect(confirmed.queryParameters['limit'], '200');
   });
 
   test('compras: traz as 450 por comprar e limita só o histórico', () async {
@@ -126,6 +128,26 @@ void main() {
     final items = await SupabaseShoppingRepository(client).listForSpace('s1');
     expect(items, hasLength(451));
     expect(items.map((i) => i.id).toSet(), hasLength(451));
-    expect(requests, hasLength(4));
+    expect(requests, hasLength(5));
+    final bought = requests.singleWhere(
+      (uri) => uri.queryParameters['status'] == 'eq.bought',
+    );
+    expect(bought.queryParameters['order'], startsWith('bought_at.desc'));
+  });
+
+  test('fetchRecent pede em blocos e para quando a lista acaba', () async {
+    final asked = <(int, int)>[];
+    Future<List<Map<String, dynamic>>> read(int limit, int total) =>
+        fetchRecent(limit, (from, to) async {
+          asked.add((from, to));
+          return [
+            for (var i = from; i <= to && i < total; i++) {'id': _id(i)},
+          ];
+        });
+    expect(await read(1201, 5000), hasLength(1201));
+    expect(asked, [(0, 499), (500, 999), (1000, 1200)]);
+    asked.clear();
+    expect(await read(1201, 620), hasLength(620));
+    expect(asked, [(0, 499), (500, 999)]);
   });
 }

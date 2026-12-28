@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:lumina/core/feedback/lumina_feedback.dart';
 import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/router/app_router.dart';
@@ -318,6 +319,33 @@ extension LumaProposalCopy on LumaProposal {
       );
 }
 
+/// O que o servidor devolve: as por fechar todas e, das confirmadas e das
+/// canceladas, só as [limit] mais recentes de cada.
+List<Task> recentTasks(List<Task> tasks, int limit) {
+  var confirmed = 0;
+  var cancelled = 0;
+  return [
+    for (final task in sortTasks(tasks))
+      if (switch (task.status) {
+        TaskStatus.done when task.isVerified => ++confirmed <= limit,
+        TaskStatus.cancelled => ++cancelled <= limit,
+        _ => true,
+      })
+        task,
+  ];
+}
+
+/// O mesmo para as compras: comprados e cancelados com limite.
+List<ShoppingItem> recentShopping(List<ShoppingItem> items, int limit) {
+  final seen = <ShoppingStatus, int>{};
+  return [
+    for (final item in sortShopping(items))
+      if (item.status == ShoppingStatus.needed ||
+          (seen[item.status] = (seen[item.status] ?? 0) + 1) <= limit)
+        item,
+  ];
+}
+
 class FakeTasks implements TasksRepository {
   Object? updateError;
   Object? deleteError;
@@ -339,11 +367,17 @@ class FakeTasks implements TasksRepository {
   }
 
   @override
-  Future<List<Task>> listForSpace(String spaceId) async {
+  Future<List<Task>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) async {
     calls.add('list:$spaceId');
     if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
-    return sortTasks(tasks.where((t) => t.spaceId == spaceId).toList());
+    return recentTasks(
+      tasks.where((t) => t.spaceId == spaceId).toList(),
+      historyLimit,
+    );
   }
 
   @override
@@ -566,11 +600,17 @@ class FakeShopping implements ShoppingRepository {
   }
 
   @override
-  Future<List<ShoppingItem>> listForSpace(String spaceId) async {
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) async {
     calls.add('list:$spaceId');
     if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
-    return sortShopping(items.where((i) => i.spaceId == spaceId).toList());
+    return recentShopping(
+      items.where((i) => i.spaceId == spaceId).toList(),
+      historyLimit,
+    );
   }
 
   @override
@@ -666,11 +706,13 @@ class FakeExpenseStore implements ExpenseStore {
   }
 
   @override
-  Future<List<Expense>> listForSpace(String spaceId) async {
+  Future<List<Expense>> listForSpace(String spaceId, {int limit = 200}) async {
     calls.add('list:$spaceId');
     if (gate != null) await gate!.future;
     if (listError != null) throw listError!;
-    return sortExpenses(items.where((e) => e.spaceId == spaceId).toList());
+    return sortExpenses(items.where((e) => e.spaceId == spaceId).toList())
+        .take(limit)
+        .toList();
   }
 
   @override
@@ -743,13 +785,16 @@ class FakeExpenseStore implements ExpenseStore {
   }
 
   @override
-  Future<List<Settlement>> listSettlements(String spaceId) async {
+  Future<List<Settlement>> listSettlements(
+    String spaceId, {
+    int limit = 200,
+  }) async {
     calls.add('settlements:$spaceId');
     if (gate != null) await gate!.future;
     if (settleListError != null) throw settleListError!;
     return sortSettlements(
       settlements.where((s) => s.spaceId == spaceId).toList(),
-    );
+    ).take(limit).toList();
   }
 
   @override
@@ -1708,6 +1753,7 @@ Widget scoped(
   PrivacyRepository? privacy,
   DateTime Function()? clock,
   Stream<Uri>? deepLinks,
+  LuminaCuePlayer? haptics,
 }) => ProviderScope(
   overrides: [
     dashboardRepositoryProvider.overrideWithValue(
@@ -1737,6 +1783,7 @@ Widget scoped(
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
     privacyRepositoryProvider.overrideWithValue(privacy ?? FakePrivacy()),
     if (clock != null) clockProvider.overrideWithValue(clock),
+    if (haptics != null) hapticPlayerProvider.overrideWithValue(haptics),
     if (deepLinks != null) deepLinksProvider.overrideWithValue(deepLinks),
   ],
   child: child,

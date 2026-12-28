@@ -7,7 +7,12 @@ import 'paged_rows.dart';
 
 /// Lista de compras do espaço: tabela `shopping_items` (0003).
 abstract class ShoppingRepository {
-  Future<List<ShoppingItem>> listForSpace(String spaceId);
+  /// Traz todos os que faltam comprar e, dos comprados e dos cancelados, os
+  /// [historyLimit] mais recentes de cada.
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = SupabaseShoppingRepository.defaultListLimit,
+  });
   Future<ShoppingItem> create({required String spaceId, required String name});
   Future<void> markBought(String itemId);
   Future<void> updateQuantity(String itemId, {required num quantity});
@@ -18,21 +23,21 @@ abstract class ShoppingRepository {
 /// Itens que nunca podem faltar na lista.
 const pendingShoppingStatuses = ['needed'];
 
-/// Itens fechados: podem ficar limitados aos mais recentes.
-const historyShoppingStatuses = ['bought', 'cancelled'];
-
 class SupabaseShoppingRepository implements ShoppingRepository {
   SupabaseShoppingRepository(this._client);
   final SupabaseClient _client;
 
-  /// Tamanho de cada página dos por comprar e teto do histórico (R-44).
+  /// Tamanho de cada página dos por comprar e medida do histórico (R-44).
   static const int defaultListLimit = 200;
 
   static const _columns =
       'id, space_id, name, quantity, unit, status, source_task_id, bought_at, added_by, created_at, tasks!source_task_id(title)';
 
   @override
-  Future<List<ShoppingItem>> listForSpace(String spaceId) async {
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = defaultListLimit,
+  }) async {
     final results = await Future.wait([
       // Por comprar: todos, em páginas, porque o servidor também limita as linhas.
       fetchAllById(defaultListLimit, (afterId) {
@@ -44,14 +49,22 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         if (afterId != null) query = query.gt('id', afterId);
         return query.order('id', ascending: true).limit(defaultListLimit);
       }),
-      // Histórico: só os mais recentes.
-      _client
-          .from('shopping_items')
-          .select(_columns)
-          .eq('space_id', spaceId)
-          .inFilter('status', historyShoppingStatuses)
-          .order('created_at', ascending: false)
-          .limit(defaultListLimit),
+      // Comprados: pela data da compra, não pela data em que entraram na lista.
+      for (final (status, date) in const [
+        ('bought', 'bought_at'),
+        ('cancelled', 'created_at'),
+      ])
+        fetchRecent(
+          historyLimit,
+          (from, to) => _client
+              .from('shopping_items')
+              .select(_columns)
+              .eq('space_id', spaceId)
+              .eq('status', status)
+              .order(date, ascending: false)
+              .order('id', ascending: true)
+              .range(from, to),
+        ),
     ]);
     return sortShopping([
       for (final row in mergeRowsById(results)) shoppingFromRow(row),

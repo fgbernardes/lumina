@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/network/deadline.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
@@ -59,7 +60,8 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
   Future<void> _refresh() async {
     try {
       ref.invalidate(mySpacesProvider);
-      await ref.read(mySpacesProvider.future);
+      // Este provider volta a tentar sozinho, e a espera ficava sem fim.
+      await ref.read(mySpacesProvider.future).timeout(networkDeadline);
     } catch (e) {
       if (!mounted) return;
       final t = AppLocalizations.of(context);
@@ -165,8 +167,9 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
           : null,
       body: spaces.when(
         loading: () => const LuminaLoading(),
-        error: (_, _) => LuminaLoadError(
+        error: (e, _) => LuminaLoadError(
           message: t.spacesLoadError,
+          error: e,
           onRetry: () => ref.invalidate(mySpacesProvider),
         ),
         data: (list) => list.isEmpty
@@ -349,9 +352,18 @@ class _CreateSpaceDialogState extends ConsumerState<CreateSpaceDialog> {
       if (mounted) closeDialog(context, id);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(mySpacesProvider);
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.spaceCreateError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.spaceCreateError,
+            creating: true,
+          );
         });
       }
     }

@@ -491,8 +491,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('floorplan-zone-delete')));
       await tester.pumpAndSettle();
-      expect(find.text('Apagar esta zona?'), findsOneWidget);
-      expect(find.textContaining('ficam sem zona'), findsOneWidget);
+      expect(find.text('Apagar esta divisão?'), findsOneWidget);
+      expect(find.textContaining('ficam sem divisão'), findsOneWidget);
       expect(find.textContaining('regras da Luma'), findsOneWidget);
       expect(fp.calls, isNot(contains('delete:z-k')));
 

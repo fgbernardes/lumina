@@ -28,7 +28,7 @@ void main() {
     () {
       expect(
         friendlyErrorMessage(t, TimeoutException('timeout')),
-        t.errorNetwork,
+        t.errorTimeout,
       );
       expect(
         friendlyErrorMessage(

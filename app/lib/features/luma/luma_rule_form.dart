@@ -154,9 +154,18 @@ class _LumaRuleFormDialogState extends ConsumerState<LumaRuleFormDialog> {
       closeDialog(context);
     } catch (e) {
       if (!mounted) return;
+      // Se afinal ficou guardada, já aparece quando se fechar o aviso.
+      if (mayHaveBeenSaved(e)) {
+        ref.invalidate(lumaRulesForSpaceProvider(widget.spaceId));
+      }
       setState(() {
         _busy = false;
-        _error = friendlyErrorMessage(t, e, fallback: t.lumaRuleSaveError);
+        _error = friendlyErrorMessage(
+          t,
+          e,
+          fallback: t.lumaRuleSaveError,
+          creating: _editingRuleId == null,
+        );
         if (e is PartialRuleSaveException) {
           _editingRuleId = e.ruleId;
         }

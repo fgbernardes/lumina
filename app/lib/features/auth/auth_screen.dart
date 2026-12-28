@@ -37,6 +37,8 @@ String authFailureText(
   AuthFailure.socialConfirmEmail => t.authSocialConfirmEmail,
   AuthFailure.socialEmailInUse => t.authErrSocialEmailInUse,
   AuthFailure.linkExpired => t.authErrLinkExpired,
+  AuthFailure.offline => t.errorNetwork,
+  AuthFailure.timeout => t.errorTimeout,
   AuthFailure.unknown => signUp ? t.authErrSignUpFailed : t.authErrUnknown,
 };
 

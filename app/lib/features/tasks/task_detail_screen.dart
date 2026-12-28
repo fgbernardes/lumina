@@ -482,9 +482,10 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
         ),
         ...value.when(
           loading: () => const [LuminaLoading()],
-          error: (_, _) => [
+          error: (e, _) => [
             LuminaInlineError(
               message: t.tasksSupplyLoadError,
+              error: e,
               onRetry: () => ref.invalidate(p),
             ),
           ],
@@ -558,9 +559,18 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(suppliesForTaskProvider(widget.task.id));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.tasksSupplyAddError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.tasksSupplyAddError,
+            creating: true,
+          );
         });
       }
     }

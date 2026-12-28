@@ -38,7 +38,7 @@ Future<ProviderContainer> _pumpAccount(
   required FakeAuth auth,
   required FakeAccount account,
   ThemeData? theme,
-  Size size = const Size(412, 1400),
+  Size size = const Size(412, 2000),
   double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
@@ -257,7 +257,7 @@ void main() {
       String of(Object e) => accountDeleteErrorMessage(t, e);
       PostgrestException db(String code) =>
           PostgrestException(message: 'SEGREDO', code: code);
-      expect(of(TimeoutException('x')), t.errorNetwork);
+      expect(of(TimeoutException('x')), t.errorTimeout);
       expect(of(db('28000')), t.errorSessionExpired);
       expect(of(const AuthException('jwt')), t.errorSessionExpired);
       for (final code in ['42501', 'P0001', '23503', '23514']) {

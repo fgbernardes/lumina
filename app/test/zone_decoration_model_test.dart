@@ -369,11 +369,13 @@ void main() {
         },
       ], now: now)['z1']!;
       DecorObject at(String id) => zone.objects.firstWhere((o) => o.id == id);
-      expect(at('regada').plant, const PlantState(size: PlantSize.large));
-      expect(
-        at('seca').plant,
-        const PlantState(size: PlantSize.medium, wilted: true),
-      );
+      final watered = at('regada').plant!;
+      expect(watered.size, PlantSize.large);
+      expect(watered.mood, PlantMood.thirsty);
+      expect(watered.wateredAt, DateTime.utc(2026, 12, 20, 12, 0, 1));
+      final dry = at('seca').plant!;
+      expect(dry.size, PlantSize.medium);
+      expect(dry.mood, PlantMood.wilted);
       expect(at('fogao').plant, isNull);
       expect(at('regada').paint, {DecorPart.pot: DecorColor.lavender});
       // Um fogão não tem vaso: a cor guarda-se, mas não se pinta.

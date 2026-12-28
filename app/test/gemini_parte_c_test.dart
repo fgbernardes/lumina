@@ -574,7 +574,7 @@ void main() {
     tester,
   ) async {
     final events = [
-      for (var i = 0; i < 50; i++)
+      for (var i = 0; i < 51; i++)
         PointsEvent(
           id: 'p$i',
           spaceId: 's1',
@@ -594,6 +594,7 @@ void main() {
       ),
     );
     expect(find.text('500'), findsNothing);
+    expect(find.text('510'), findsNothing);
   });
 }
 

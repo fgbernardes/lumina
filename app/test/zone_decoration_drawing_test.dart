@@ -492,7 +492,7 @@ void main() {
             .whereType<DecorObjectsPainter>()
             .single;
         Color nameColor(String id) =>
-            tester.widget<Text>(_inZone(id, Text)).style!.color!;
+            tester.widget<Text>(_inZone(id, Text).first).style!.color!;
         // Um chão escolhido é sempre claro.
         expect(painter('z-s').onDark, isFalse);
         expect(nameColor('z-s'), theme.light.scheme.onSurface);

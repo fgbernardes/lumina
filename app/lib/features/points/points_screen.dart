@@ -8,12 +8,13 @@ import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
-import '../../data/repositories/points_repository.dart';
+import '../../data/repositories/list_limits.dart';
 import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/points_event.dart';
 import '../../shared/widgets/lumina_back_button.dart';
 import '../../shared/widgets/lumina_item_card.dart';
+import '../../shared/widgets/lumina_list_tail.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 
 String pointsReasonLabel(AppLocalizations t, PointsReason reason) =>
@@ -50,6 +51,8 @@ class PointsScreen extends ConsumerWidget {
       );
     }
 
+    final list = (LongList.points, spaceId);
+    final limit = ref.watch(listLimitProvider(list));
     final events = ref.watch(myPointsEventsProvider(spaceId));
     final dash = ref.watch(myDashboardProvider(spaceId));
     return Scaffold(
@@ -75,6 +78,8 @@ class PointsScreen extends ConsumerWidget {
           }
         },
         child: events.when(
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => const LuminaLoading(),
           error: (e, _) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -90,35 +95,42 @@ class PointsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          data: (items) {
+          data: (rows) {
+            final (shown: items, :hasMore) = cutToLimit(rows, limit);
             final computedTotal = items.fold<int>(
               0,
               (acc, e) => acc + e.points,
             );
-            // A lista só traz os eventos mais recentes: cheia, a soma dela não
-            // é o total e espera-se pelo painel.
+            // Com eventos por mostrar, a soma da lista não é o total e
+            // espera-se pelo painel.
             final total =
-                dash.value?.points ??
-                (items.length < PointsRepository.defaultListLimit
-                    ? computedTotal
-                    : null);
+                dash.value?.points ?? (hasMore ? null : computedTotal);
             return LayoutBuilder(
               builder: (context, constraints) => ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: luminaPagePadding(context, constraints.maxWidth),
                 itemCount: items.isEmpty
                     ? 2
-                    : luminaRowCount(context, items.length) + 1,
+                    : luminaRowCount(context, items.length) + 2,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _PointsTotal(
-                        total != null
-                            ? '$total'
-                            : dash.isLoading
-                            ? t.loadingLabel
-                            : t.pointsTotalUnavailable,
+                      child: Column(
+                        children: [
+                          LuminaStaleNotice(
+                            value: events,
+                            onRetry: () =>
+                                ref.invalidate(myPointsEventsProvider(spaceId)),
+                          ),
+                          _PointsTotal(
+                            total != null
+                                ? '$total'
+                                : dash.isLoading
+                                ? t.loadingLabel
+                                : t.pointsTotalUnavailable,
+                          ),
+                        ],
                       ),
                     );
                   }
@@ -129,6 +141,16 @@ class PointsScreen extends ConsumerWidget {
                         key: const Key('points-empty'),
                         title: t.pointsEmpty,
                       ),
+                    );
+                  }
+                  if (index > luminaRowCount(context, items.length)) {
+                    return LuminaListTail(
+                      list: list,
+                      value: events,
+                      hasMore: hasMore,
+                      shown: items.length,
+                      onRetry: () =>
+                          ref.invalidate(myPointsEventsProvider(spaceId)),
                     );
                   }
                   return LuminaCardRow(

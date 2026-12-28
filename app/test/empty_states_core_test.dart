@@ -19,14 +19,18 @@ class _SlowTaskStore extends FakeTasks {
   final Completer<List<Task>> completer;
 
   @override
-  Future<List<Task>> listForSpace(String spaceId) => completer.future;
+  Future<List<Task>> listForSpace(String spaceId, {int historyLimit = 200}) =>
+      completer.future;
 }
 
 class _FlakyTaskStore extends FakeTasks {
   int attempts = 0;
 
   @override
-  Future<List<Task>> listForSpace(String spaceId) async {
+  Future<List<Task>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) async {
     attempts += 1;
     if (attempts == 1) throw Exception('boom');
     return const <Task>[];
@@ -38,14 +42,20 @@ class _SlowShoppingStore extends FakeShopping {
   final Completer<List<ShoppingItem>> completer;
 
   @override
-  Future<List<ShoppingItem>> listForSpace(String spaceId) => completer.future;
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) => completer.future;
 }
 
 class _FlakyShoppingStore extends FakeShopping {
   int attempts = 0;
 
   @override
-  Future<List<ShoppingItem>> listForSpace(String spaceId) async {
+  Future<List<ShoppingItem>> listForSpace(
+    String spaceId, {
+    int historyLimit = 200,
+  }) async {
     attempts += 1;
     if (attempts == 1) throw Exception('boom');
     return const <ShoppingItem>[];
@@ -57,14 +67,15 @@ class _SlowExpenseStore extends FakeExpenseStore {
   final Completer<List<Expense>> completer;
 
   @override
-  Future<List<Expense>> listForSpace(String spaceId) => completer.future;
+  Future<List<Expense>> listForSpace(String spaceId, {int limit = 200}) =>
+      completer.future;
 }
 
 class _FlakyExpenseStore extends FakeExpenseStore {
   int attempts = 0;
 
   @override
-  Future<List<Expense>> listForSpace(String spaceId) async {
+  Future<List<Expense>> listForSpace(String spaceId, {int limit = 200}) async {
     attempts += 1;
     if (attempts == 1) throw Exception('boom');
     return const <Expense>[];

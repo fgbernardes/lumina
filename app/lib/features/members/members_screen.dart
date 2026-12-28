@@ -56,10 +56,19 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+      if (mayHaveBeenSaved(e)) {
+        container.invalidate(pendingInvitesForSpaceProvider(spaceId));
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            friendlyErrorMessage(t, e, fallback: t.membersInviteCreateError),
+            friendlyErrorMessage(
+              t,
+              e,
+              fallback: t.membersInviteCreateError,
+              creating: true,
+            ),
           ),
         ),
       );
@@ -183,11 +192,12 @@ class _MembersBodyState extends ConsumerState<_MembersBody> {
       },
       child: list.when(
         loading: () => const LuminaLoading(),
-        error: (_, _) => ListView(
+        error: (e, _) => ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             LuminaLoadError(
               message: t.membersLoadError,
+              error: e,
               onRetry: () =>
                   ref.invalidate(spaceMembersForSpaceProvider(spaceId)),
             ),
@@ -663,9 +673,10 @@ class _PendingInvitesState extends ConsumerState<_PendingInvites> {
         .watch(p)
         .when(
           loading: () => const SizedBox(height: 16),
-          error: (_, _) => LuminaInlineError(
+          error: (e, _) => LuminaInlineError(
             key: const Key('members-invites-error'),
             message: t.membersInvitesLoadError,
+            error: e,
             onRetry: () => ref.invalidate(p),
           ),
           data: (items) => items.isEmpty
@@ -918,9 +929,20 @@ class _AdjustPointsDialogState extends ConsumerState<_AdjustPointsDialog> {
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(myPointsEventsProvider(widget.spaceId));
+          ref.invalidate(myDashboardProvider(widget.spaceId));
+          ref.invalidate(spaceDashboardProvider(widget.spaceId));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.membersAdjustError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.membersAdjustError,
+            creating: true,
+          );
         });
       }
     }

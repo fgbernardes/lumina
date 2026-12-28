@@ -8,8 +8,10 @@ import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
+import '../../shared/widgets/lumina_list_tail.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
+import '../../data/repositories/list_limits.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/shopping_repository.dart';
 import '../../domain/models/enums.dart';
@@ -221,14 +223,23 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     final t = AppLocalizations.of(context);
     final p = shoppingForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
+    final list = (LongList.shopping, widget.spaceId);
+    final limit = ref.watch(listLimitProvider(list));
+    final members =
+        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
+        const <SpaceMember>[];
     return value.when(
+      // Ao ver mais ou ao falhar uma atualização, a lista não desaparece.
+      skipLoadingOnReload: true,
+      skipError: true,
       loading: () => const LuminaSkeletonList(),
-      error: (_, _) => LuminaLoadError(
+      error: (e, _) => LuminaLoadError(
         message: t.shoppingLoadError,
+        error: e,
         onRetry: () => ref.invalidate(p),
       ),
       data: (items) {
-        if (items.isEmpty) {
+        if (items.isEmpty && !value.hasError) {
           return Padding(
             padding: const EdgeInsets.all(LuminaSpacing.lg),
             child: LuminaEmptyState(
@@ -254,18 +265,31 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 (!mine || (myId != null && item.addedBy == myId)))
               item,
         ];
-        final bought = filterActive
-            ? const <ShoppingItem>[]
-            : [
-                for (final item in items)
-                  if (item.status == ShoppingStatus.bought) item,
-              ];
-        final cancelled = filterActive
-            ? const <ShoppingItem>[]
-            : [
-                for (final item in items)
-                  if (item.status == ShoppingStatus.cancelled) item,
-              ];
+        final isAdmin = members.any(
+          (m) => m.userId == myId && m.role == SpaceRole.admin,
+        );
+        ({List<ShoppingItem> shown, bool hasMore}) closed(
+          ShoppingStatus status,
+        ) => cutToLimit([
+          if (!filterActive)
+            for (final item in items)
+              if (item.status == status) item,
+        ], limit);
+        final (shown: bought, hasMore: moreBought) = closed(
+          ShoppingStatus.bought,
+        );
+        final (shown: cancelled, hasMore: moreCancelled) = closed(
+          ShoppingStatus.cancelled,
+        );
+        Widget tile(ShoppingItem item, _TileKind kind) =>
+            _tile(item, kind: kind, myId: myId, isAdmin: isAdmin);
+        Widget tail(int shown, {required bool hasMore}) => LuminaListTail(
+          list: list,
+          value: value,
+          hasMore: hasMore,
+          shown: shown,
+          onRetry: () => ref.invalidate(p),
+        );
         return RefreshIndicator(
           onRefresh: () => ref
               .refresh(p.future)
@@ -279,6 +303,7 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
             physics: const AlwaysScrollableScrollPhysics(),
             top: 12,
             children: [
+              LuminaStaleNotice(value: value, onRetry: () => ref.invalidate(p)),
               if (filterActive)
                 LuminaActiveFilter(
                   key: const Key('shopping-active-filter'),
@@ -329,33 +354,32 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
                 key: const Key('shopping-section-needed'),
                 showAccent: true,
               ),
-              LuminaCardGrid(
-                children: [
-                  for (final item in needed)
-                    _tile(item, kind: _TileKind.needed),
-                ],
+              ...luminaCardRows(
+                context,
+                needed.length,
+                (i) => tile(needed[i], _TileKind.needed),
               ),
               LuminaSectionHeader(
                 title: t.shoppingSectionBought,
                 key: const Key('shopping-section-bought'),
               ),
-              LuminaCardGrid(
-                children: [
-                  for (final item in bought)
-                    _tile(item, kind: _TileKind.bought),
-                ],
+              ...luminaCardRows(
+                context,
+                bought.length,
+                (i) => tile(bought[i], _TileKind.bought),
               ),
+              if (!filterActive) tail(bought.length, hasMore: moreBought),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.shoppingSectionCancelled,
                   key: const Key('shopping-section-cancelled'),
                 ),
-                LuminaCardGrid(
-                  children: [
-                    for (final item in cancelled)
-                      _tile(item, kind: _TileKind.cancelled),
-                  ],
+                ...luminaCardRows(
+                  context,
+                  cancelled.length,
+                  (i) => tile(cancelled[i], _TileKind.cancelled),
                 ),
+                tail(cancelled.length, hasMore: moreCancelled),
               ],
             ],
           ),
@@ -364,15 +388,13 @@ class _ShoppingListState extends ConsumerState<_ShoppingList> {
     );
   }
 
-  Widget _tile(ShoppingItem item, {required _TileKind kind}) {
+  Widget _tile(
+    ShoppingItem item, {
+    required _TileKind kind,
+    required String? myId,
+    required bool isAdmin,
+  }) {
     final t = AppLocalizations.of(context);
-    final myId = ref.watch(authRepositoryProvider).userId;
-    final members =
-        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
-        const <SpaceMember>[];
-    final isAdmin = members.any(
-      (m) => m.userId == myId && m.role == SpaceRole.admin,
-    );
     final canManage = canManageShoppingItem(
       item: item,
       userId: myId,
@@ -558,9 +580,20 @@ class _CreateItemDialogState extends ConsumerState<_CreateItemDialog> {
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(shoppingForSpaceProvider(widget.spaceId));
+          ref.invalidate(myDashboardProvider(widget.spaceId));
+          ref.invalidate(spaceDashboardProvider(widget.spaceId));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.shoppingCreateError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.shoppingCreateError,
+            creating: true,
+          );
         });
       }
     }

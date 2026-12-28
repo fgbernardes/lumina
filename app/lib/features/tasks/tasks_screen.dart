@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/feedback/lumina_feedback.dart';
 import '../../core/i18n/formatters.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../domain/models/task.dart';
@@ -11,13 +12,16 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/lumina_tokens.dart';
 import '../../core/theme/lumina_widgets.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_list_tail.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
+import '../../data/repositories/list_limits.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/tasks_repository.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../data/repositories/space_members_repository.dart';
 import '../../domain/models/enums.dart';
+import '../../domain/models/floorplan.dart';
 import '../../domain/models/space_member.dart';
 import 'task_detail_screen.dart';
 
@@ -182,6 +186,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final t = AppLocalizations.of(context);
     try {
       await container.read(tasksRepositoryProvider).markDone(task.id);
+      container.read(feedbackProvider).play(LuminaCue.done);
       container.invalidate(tasksForSpaceProvider(widget.spaceId));
       container.invalidate(myDashboardProvider(widget.spaceId));
       container.invalidate(spaceDashboardProvider(widget.spaceId));
@@ -205,14 +210,24 @@ class _TaskListState extends ConsumerState<_TaskList> {
     final t = AppLocalizations.of(context);
     final p = tasksForSpaceProvider(widget.spaceId);
     final value = ref.watch(p);
+    final list = (LongList.tasks, widget.spaceId);
+    final limit = ref.watch(listLimitProvider(list));
+    final zones = ref.watch(zonesForSpaceProvider(widget.spaceId)).value;
+    final members = ref
+        .watch(spaceMembersForSpaceProvider(widget.spaceId))
+        .value;
     return value.when(
+      // Ao ver mais ou ao falhar uma atualização, a lista não desaparece.
+      skipLoadingOnReload: true,
+      skipError: true,
       loading: () => const LuminaSkeletonList(),
-      error: (_, _) => LuminaLoadError(
+      error: (e, _) => LuminaLoadError(
         message: t.tasksLoadError,
+        error: e,
         onRetry: () => ref.invalidate(p),
       ),
       data: (tasks) {
-        if (tasks.isEmpty) {
+        if (tasks.isEmpty && !value.hasError) {
           return Padding(
             padding: const EdgeInsets.all(LuminaSpacing.lg),
             child: LuminaEmptyState(
@@ -233,10 +248,43 @@ class _TaskListState extends ConsumerState<_TaskList> {
         final mine = _mine;
         final myId = ref.watch(authRepositoryProvider).userId;
         final filterActive = activeFilter != null || mine;
+        final facts = _ListFacts(
+          t,
+          myId: myId,
+          now: now,
+          zones: zones ?? const [],
+          members: members ?? const [],
+        );
+        final confirmed = cutToLimit([
+          for (final task in tasks)
+            if (task.isVerified && task.status == TaskStatus.done) task.id,
+        ], limit);
+        final closed = cutToLimit([
+          for (final task in tasks)
+            if (task.status == TaskStatus.cancelled) task.id,
+        ], limit);
+        final inHistory = {...confirmed.shown, ...closed.shown};
+        final recent = [
+          for (final task in tasks)
+            if (isPendingTask(
+                  status: toDbEnum(task.status),
+                  verified: task.isVerified,
+                ) ||
+                inHistory.contains(task.id))
+              task,
+        ];
+        Widget tail(({List<String> shown, bool hasMore}) part) =>
+            LuminaListTail(
+              list: list,
+              value: value,
+              hasMore: part.hasMore,
+              shown: filterActive ? null : part.shown.length,
+              onRetry: () => ref.invalidate(p),
+            );
         final visible = !filterActive
-            ? tasks
+            ? recent
             : [
-                for (final task in tasks)
+                for (final task in recent)
                   if ((activeFilter == null ||
                           matchesTasksFilter(task, activeFilter, now)) &&
                       (!mine || (myId != null && task.assigneeId == myId)))
@@ -269,6 +317,7 @@ class _TaskListState extends ConsumerState<_TaskList> {
             physics: const AlwaysScrollableScrollPhysics(),
             top: 12,
             children: [
+              LuminaStaleNotice(value: value, onRetry: () => ref.invalidate(p)),
               if (filterActive)
                 LuminaActiveFilter(
                   key: const Key('tasks-active-filter'),
@@ -319,31 +368,32 @@ class _TaskListState extends ConsumerState<_TaskList> {
                 key: const Key('tasks-section-todo'),
                 showAccent: true,
               ),
-              LuminaCardGrid(
-                children: [
-                  for (final task in todo) _tile(task, kind: _TileKind.open),
-                ],
+              ...luminaCardRows(
+                context,
+                todo.length,
+                (i) => _tile(todo[i], facts, kind: _TileKind.open),
               ),
               LuminaSectionHeader(
                 title: t.tasksSectionDone,
                 key: const Key('tasks-section-done'),
               ),
-              LuminaCardGrid(
-                children: [
-                  for (final task in done) _tile(task, kind: _TileKind.done),
-                ],
+              ...luminaCardRows(
+                context,
+                done.length,
+                (i) => _tile(done[i], facts, kind: _TileKind.done),
               ),
+              if (activeFilter == null) tail(confirmed),
               if (cancelled.isNotEmpty) ...[
                 LuminaSectionHeader(
                   title: t.tasksSectionCancelled,
                   key: const Key('tasks-section-cancelled'),
                 ),
-                LuminaCardGrid(
-                  children: [
-                    for (final task in cancelled)
-                      _tile(task, kind: _TileKind.cancelled),
-                  ],
+                ...luminaCardRows(
+                  context,
+                  cancelled.length,
+                  (i) => _tile(cancelled[i], facts, kind: _TileKind.cancelled),
                 ),
+                tail(closed),
               ],
             ],
           ),
@@ -359,9 +409,9 @@ class _TaskListState extends ConsumerState<_TaskList> {
     );
   }
 
-  Widget _tile(Task task, {required _TileKind kind}) {
-    final t = AppLocalizations.of(context);
-    final sub = _subtitle(task);
+  Widget _tile(Task task, _ListFacts facts, {required _TileKind kind}) {
+    final t = facts.t;
+    final sub = facts.subtitle(task);
     if (kind == _TileKind.cancelled) {
       return LuminaCard(
         padding: EdgeInsets.zero,
@@ -384,17 +434,10 @@ class _TaskListState extends ConsumerState<_TaskList> {
     }
     final busy = _busy.contains(task.id);
     final isDone = kind == _TileKind.done;
-    final myId = ref.watch(authRepositoryProvider).userId;
-    final members =
-        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
-        const <SpaceMember>[];
-    final isAdmin = members.any(
-      (m) => m.userId == myId && m.role == SpaceRole.admin,
-    );
     final canComplete = canCompleteTask(
       task: task,
-      userId: myId,
-      isAdmin: isAdmin,
+      userId: facts.myId,
+      isAdmin: facts.isAdmin,
     );
     return LuminaCard(
       padding: EdgeInsets.zero,
@@ -432,37 +475,40 @@ class _TaskListState extends ConsumerState<_TaskList> {
       ),
     );
   }
+}
 
-  Widget? _subtitle(Task task) {
-    final t = AppLocalizations.of(context);
-    final zones = ref.watch(zonesForSpaceProvider(widget.spaceId)).value ?? [];
-    final members =
-        ref.watch(spaceMembersForSpaceProvider(widget.spaceId)).value ??
-        const <SpaceMember>[];
-    String? name;
-    if (task.zoneId != null) {
-      for (final z in zones) {
-        if (z.id == task.zoneId) {
-          name = z.name;
-          break;
-        }
-      }
-    }
-    String? assigneeName;
-    if (task.assigneeId != null) {
-      for (final m in members) {
-        if (m.userId == task.assigneeId) {
-          assigneeName = memberDisplayName(m, t.dashUnknownMember);
-          break;
-        }
-      }
-    }
+/// O que cada cartão precisa de saber, lido uma vez por ecrã: os cartões
+/// constroem-se ao deslizar a lista, quando já não se podem ler providers.
+class _ListFacts {
+  _ListFacts(
+    this.t, {
+    required this.myId,
+    required this.now,
+    required List<Zone> zones,
+    required List<SpaceMember> members,
+  }) : isAdmin = members.any(
+         (m) => m.userId == myId && m.role == SpaceRole.admin,
+       ),
+       _zoneNames = {for (final z in zones) z.id: z.name},
+       _memberNames = {
+         for (final m in members)
+           m.userId: memberDisplayName(m, t.dashUnknownMember),
+       };
+
+  final AppLocalizations t;
+  final String? myId;
+  final DateTime now;
+  final bool isAdmin;
+  final Map<String, String> _zoneNames;
+  final Map<String, String> _memberNames;
+
+  Widget? subtitle(Task task) {
     final line = taskDetailsLine(
       t,
       task,
-      zoneName: name,
-      assigneeName: assigneeName,
-      now: ref.watch(clockProvider)(),
+      zoneName: _zoneNames[task.zoneId],
+      assigneeName: _memberNames[task.assigneeId],
+      now: now,
     );
     if (line.isEmpty) return null;
     return Text(line, key: Key('task-meta-${task.id}'));
@@ -523,9 +569,20 @@ class _CreateTaskDialogState extends ConsumerState<_CreateTaskDialog> {
       if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
+        // Se afinal ficou guardado, já aparece quando se fechar o aviso.
+        if (mayHaveBeenSaved(e)) {
+          ref.invalidate(tasksForSpaceProvider(widget.spaceId));
+          ref.invalidate(myDashboardProvider(widget.spaceId));
+          ref.invalidate(spaceDashboardProvider(widget.spaceId));
+        }
         setState(() {
           _busy = false;
-          _error = friendlyErrorMessage(t, e, fallback: t.tasksCreateError);
+          _error = friendlyErrorMessage(
+            t,
+            e,
+            fallback: t.tasksCreateError,
+            creating: true,
+          );
         });
       }
     }
