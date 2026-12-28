@@ -20,6 +20,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fakes.dart';
 
+import 'package:lumina/domain/models/fairness.dart';
+import 'package:lumina/domain/models/maintenance.dart';
+import 'package:lumina/domain/models/shopping_suggestion.dart';
 import 'package:lumina/features/avatars/avatar_editor.dart';
 
 import 'hardening_support.dart';
@@ -88,8 +91,11 @@ AuditHousehold _decoratedHousehold({SpaceRole role = SpaceRole.admin}) =>
 
 /// Um espaço da Edição Especial com objetivos em todos os estados, animais,
 /// crianças e artigos premium.
-AuditHousehold _livelyHousehold() {
-  final home = AuditHousehold();
+AuditHousehold _livelyHousehold() => _lively(SpaceRole.admin);
+AuditHousehold _livelyMember() => _lively(SpaceRole.member);
+
+AuditHousehold _lively(SpaceRole role) {
+  final home = AuditHousehold(role: role);
   home.goals.goals
     ..clear()
     ..addAll(const [
@@ -148,13 +154,125 @@ AuditHousehold _livelyHousehold() {
     ),
     ChildProfile(id: 'c2', name: 'Zé'),
   ]);
-  home.editions
-    ..edition = const SpaceEdition(name: 'Lumina AVA')
-    ..redeemedSpace = 's2';
+  home.editions.edition = const SpaceEdition(name: 'Lumina AVA');
+  home.maintenance.items.addAll([
+    MaintenanceItem(
+      id: 'm1',
+      title: longTaskTitle,
+      points: 100,
+      everyCount: 365,
+      everyUnit: MaintenanceUnit.month,
+      nextDueOn: DateTime(2026, 12, 20),
+      lastDoneOn: DateTime(2026, 6, 20),
+      zoneId: 'z-comprida',
+    ),
+    MaintenanceItem(
+      id: 'm2',
+      title: 'Filtros do exaustor',
+      points: 10,
+      everyCount: 3,
+      everyUnit: MaintenanceUnit.month,
+      nextDueOn: DateTime(2027, 3, 1),
+      zoneId: 'z-k',
+    ),
+    MaintenanceItem(
+      id: 'm3',
+      title: 'Bateria do carro',
+      points: 10,
+      everyCount: 1,
+      everyUnit: MaintenanceUnit.week,
+      nextDueOn: DateTime(2027, 1, 1),
+      active: false,
+    ),
+  ]);
+  if (role == SpaceRole.admin) {
+    home.maintenance.proposals.addAll([
+      MaintenanceProposal(
+        id: 'mp1',
+        itemId: 'm1',
+        title: longTaskTitle,
+        dueOn: DateTime(2026, 12, 20),
+      ),
+      MaintenanceProposal(
+        id: 'mp2',
+        itemId: 'm2',
+        title: 'Filtros do exaustor',
+        dueOn: DateTime(2026, 12, 30),
+      ),
+    ]);
+  }
+  home.fairness.fairness = Fairness(
+    availability: Availability(
+      level: AvailabilityLevel.half,
+      awayFrom: DateTime(2026, 12, 28),
+      awayUntil: DateTime(2027, 1, 4),
+    ),
+    workloads: const [
+      Workload(
+        userId: 'u1',
+        conceived: 1200,
+        planned: 340,
+        executed: 12345,
+        total: 7715,
+        level: AvailabilityLevel.half,
+      ),
+      Workload(
+        userId: 'u2',
+        conceived: 10,
+        planned: 0,
+        executed: 25,
+        total: 17.5,
+      ),
+      Workload(
+        userId: 'u3',
+        conceived: 0,
+        planned: 0,
+        executed: 0,
+        total: 0,
+        level: AvailabilityLevel.little,
+      ),
+    ],
+  );
+  home.suggestions.suggestions.addAll([
+    ShoppingSuggestion(
+      kind: SuggestionKind.task,
+      name: longItemName,
+      quantity: 12.5,
+      unit: 'embalagens',
+      everyDays: 14,
+      lastBoughtOn: DateTime(2026, 12, 1),
+    ),
+    ShoppingSuggestion(
+      kind: SuggestionKind.usual,
+      name: 'Leite',
+      quantity: 6,
+      unit: 'l',
+      everyDays: 7,
+      lastBoughtOn: DateTime(2026, 12, 19),
+    ),
+    ShoppingSuggestion(
+      kind: SuggestionKind.expense,
+      name: 'Café',
+      quantity: 1,
+      everyDays: 20,
+      lastBoughtOn: DateTime(2026, 12, 26),
+      shoppingItemId: 'i9',
+    ),
+  ]);
   home.decorAccess.access = const DecorAccess(
     premium: {'sofa_2', 'floor_stone', 'wall_slate'},
     unlocked: {'tool_board'},
   );
+  return home;
+}
+
+/// As pessoas carregam, para se chegar aos separadores, e o resto falha.
+AuditHousehold _tabFailing() {
+  final home = AuditHousehold();
+  final error = StateError('falha de teste');
+  home
+    ..maintenance.listError = error
+    ..fairness.listError = error;
   return home;
 }
 
@@ -167,6 +285,9 @@ AuditHousehold _outdatedServer() {
     ..listError = missingFunction
     ..writeError = missingFunction;
   home.decorAccess.listError = missingTable;
+  home.maintenance.listError = missingFunction;
+  home.fairness.listError = missingTable;
+  home.suggestions.listError = missingFunction;
   return home;
 }
 
@@ -210,7 +331,10 @@ AuditHousehold _failing() {
     ..goals.listError = error
     ..spaceAnimals.listError = error
     ..children.listError = error
-    ..editions.listError = error;
+    ..editions.listError = error
+    ..maintenance.listError = error
+    ..fairness.listError = error
+    ..suggestions.listError = error;
   return home;
 }
 
@@ -231,6 +355,19 @@ Future<void> _lastTab(WidgetTester tester) async {
   await tester.tap(find.byType(Tab).last);
   await tester.pumpAndSettle();
 }
+
+Future<void> Function(WidgetTester) _lumaTab(
+  String label, [
+  List<String> keys = const [],
+]) => (tester) async {
+  final tab = find.widgetWithText(Tab, label);
+  await tester.ensureVisible(tab);
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+  await _taps(keys)(tester);
+};
+
+final _rulesTab = _lumaTab('Regras');
 
 final _editKitchen = AppRoutes.customizeZone('z-k');
 
@@ -383,12 +520,40 @@ final auditScreens = <AuditScene>[
     route: AppRoutes.luma,
     home: _emptyHousehold,
   ),
-  const AuditScene('Luma, regras', route: AppRoutes.luma, open: _lastTab),
-  const AuditScene(
+  AuditScene('Luma, regras', route: AppRoutes.luma, open: _rulesTab),
+  AuditScene(
     'Luma, sem regras',
     route: AppRoutes.luma,
     home: _emptyHousehold,
-    open: _lastTab,
+    open: _rulesTab,
+  ),
+  for (final tab in ['Manutenção', 'Carga'])
+    for (final (state, home) in [
+      ('', _livelyHousehold),
+      (' sem nada', _fullHousehold),
+      (' num servidor por atualizar', _outdatedServer),
+      (' sem ligação', _tabFailing),
+    ])
+      AuditScene(
+        'Luma, $tab$state',
+        route: AppRoutes.luma,
+        home: home,
+        open: _lumaTab(tab),
+      ),
+  const AuditScene(
+    'Luma cheia para quem não é admin',
+    route: AppRoutes.luma,
+    home: _livelyMember,
+  ),
+  const AuditScene(
+    'Compras com sugestões',
+    route: AppRoutes.shopping,
+    home: _livelyHousehold,
+  ),
+  const AuditScene(
+    'Compras num servidor por atualizar',
+    route: AppRoutes.shopping,
+    home: _outdatedServer,
   ),
   const AuditScene(
     'Luma para quem não é admin',
@@ -775,10 +940,40 @@ final auditOverlays = <AuditScene>[
     open: _taps(['luma-reject-prop1']),
   ),
   AuditScene(
+    'Luma: trocar a pessoa',
+    route: AppRoutes.luma,
+    open: _taps(['luma-reassign-prop1-1']),
+  ),
+  for (final (name, keys) in [
+    ('aceitar', ['maintenance-accept-mp1']),
+    ('saltar', ['maintenance-skip-mp1']),
+    ('juntar com erros', ['maintenance-add', 'maintenance-save']),
+    ('mudar', ['maintenance-menu-m1', 'maintenance-edit-m1']),
+    ('apagar', ['maintenance-menu-m1', 'maintenance-remove-m1']),
+  ])
+    AuditScene(
+      'Manutenção: $name',
+      route: AppRoutes.luma,
+      home: _livelyHousehold,
+      open: _lumaTab('Manutenção', keys),
+    ),
+  AuditScene(
+    'Carga: mudar a disponibilidade',
+    route: AppRoutes.luma,
+    home: _livelyHousehold,
+    open: _lumaTab('Carga', ['availability-change']),
+  ),
+  AuditScene(
+    'Compras: não sugerir mais',
+    route: AppRoutes.shopping,
+    home: _livelyHousehold,
+    open: _taps(['suggest-mute-Leite']),
+  ),
+  AuditScene(
     'Luma: menu da regra',
     route: AppRoutes.luma,
     open: (tester) async {
-      await _lastTab(tester);
+      await _rulesTab(tester);
       await tapKey(tester, 'luma-rule-menu-r1');
     },
     followsTheme: false,
@@ -787,7 +982,7 @@ final auditOverlays = <AuditScene>[
     'Luma: eliminar regra',
     route: AppRoutes.luma,
     open: (tester) async {
-      await _lastTab(tester);
+      await _rulesTab(tester);
       await tapKey(tester, 'luma-rule-menu-r1');
       await tapKey(tester, 'luma-rule-delete-r1');
     },

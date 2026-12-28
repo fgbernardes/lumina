@@ -1,8 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:lumina/core/errors/friendly_error.dart';
 import 'package:lumina/core/i18n/gen/app_localizations_pt.dart';
 import 'package:lumina/data/repositories/children_repository.dart';
@@ -19,54 +15,14 @@ import 'package:lumina/domain/models/space_edition.dart';
 import 'package:lumina/domain/models/zone_decoration.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'fake_server.dart';
 import 'space_life_fakes.dart';
-
-/// Um servidor que responde [replies] por tabela ou função e anota os pedidos.
-class _Server {
-  _Server(this.replies);
-
-  /// Nulo: o servidor não conhece esse nome.
-  final Map<String, Object?> replies;
-  final asked = <http.Request>[];
-
-  late final client = SupabaseClient(
-    'http://localhost',
-    'chave',
-    httpClient: MockClient((request) async {
-      asked.add(request);
-      final name = request.url.pathSegments.last;
-      const json = {'content-type': 'application/json; charset=utf-8'};
-      if (!replies.containsKey(name)) {
-        return http.Response(
-          jsonEncode({
-            'code': request.url.path.contains('/rpc/')
-                ? 'PGRST202'
-                : 'PGRST205',
-            'message': 'schema cache',
-          }),
-          404,
-          headers: json,
-          request: request,
-        );
-      }
-      return http.Response(
-        jsonEncode(replies[name]),
-        200,
-        headers: json,
-        request: request,
-      );
-    }),
-  );
-
-  Object? get body => jsonDecode(asked.last.body);
-  Uri get url => asked.last.url;
-}
 
 void main() {
   final t = AppLocalizationsPtPt();
 
   group('um servidor por atualizar', () {
-    final server = _Server({}).client;
+    final server = FakeServer({}).client;
     for (final (name, ask) in <(String, Future<void> Function())>[
       ('objetivos', () => SupabaseGoalsRepository(server).forSpace('s1')),
       (
@@ -123,7 +79,7 @@ void main() {
 
   group('objetivos', () {
     test('junta o catálogo ao que o espaço escolheu', () async {
-      final server = _Server({
+      final server = FakeServer({
         'goal_catalog': [
           for (final (key, reward) in [
             ('light_week', 'plant_daisy'),
@@ -190,7 +146,7 @@ void main() {
     });
 
     test('escolher e pôr em pausa usam as funções do servidor', () async {
-      final server = _Server({
+      final server = FakeServer({
         'choose_space_goal': 'id',
         'pause_space_goal': null,
       });
@@ -232,7 +188,7 @@ void main() {
     });
 
     test('dar atenção e mudar de divisão são funções para todos', () async {
-      final server = _Server({
+      final server = FakeServer({
         'interact_with_animal': null,
         'move_animal': null,
       });
@@ -249,7 +205,7 @@ void main() {
     test('mudar um animal que já lá não está é um erro', () {
       expect(
         SupabaseSpaceAnimalsRepository(
-          _Server({'space_animals': <Object>[]}).client,
+          FakeServer({'space_animals': <Object>[]}).client,
         ).rename('a1', 'Bolota'),
         throwsA(isA<NoRowUpdatedException>()),
       );
@@ -258,7 +214,7 @@ void main() {
 
   group('crianças', () {
     test('só se envia o nome: nem email, nem idade', () async {
-      final server = _Server({'child_profiles': null});
+      final server = FakeServer({'child_profiles': null});
       await SupabaseChildrenRepository(server.client).add('s1', ' Zé ');
       expect(server.body, {'space_id': 's1', 'name': 'Zé'});
     });
@@ -290,14 +246,19 @@ void main() {
   group('edições', () {
     test('a pré-visualização é AVA, o nome e um número', () {
       const edition = SpaceEdition();
-      expect(previewEditionCode(edition, 'Maria'), 'AVAMARIA1');
-      expect(previewEditionCode(edition, ' João  Conceição '), isNot(isNull));
-      expect(
-        previewEditionCode(edition, 'João Conceição'),
-        'AVAJOAOCONCEICAO1',
-      );
-      expect(previewEditionCode(edition, "D'Ávila-Sá"), 'AVADAVILASA1');
-      expect(previewEditionCode(edition, ' - '), isNull);
+      for (final (name, code) in [
+        ('Maria', 'AVAmaria1'),
+        // Só o primeiro nome, como no servidor.
+        (' João  Conceição ', 'AVAjoao1'),
+        ("D'Ávila-Sá", 'AVAdavilasa1'),
+        ('Zé2 Silva', 'AVAze1'),
+        ('Олена', 'AVAconvite1'),
+        ('a' * 30, 'AVA${'a' * 20}1'),
+        (' - ', null),
+        ('123', null),
+      ]) {
+        expect(previewEditionCode(edition, name), code, reason: name);
+      }
     });
 
     test('um código aceita-se escrito de qualquer maneira', () {
@@ -308,21 +269,46 @@ void main() {
       }
     });
 
-    test('lê uma linha, uma lista ou nada', () {
-      expect(editionFromReply(null), isNull);
-      expect(editionFromReply(<Object>[]), isNull);
-      expect(editionFromReply({'name': null, 'code_prefix': null}), isNull);
-      final edition = editionFromReply([
-        {'name': 'Lumina AVA', 'code_prefix': 'AVA'},
-      ])!;
-      expect((edition.name, edition.codePrefix), ('Lumina AVA', 'AVA'));
-      expect(textFromReply('AVAANA1', 'code'), 'AVAANA1');
-      expect(textFromReply({'code': 'AVAANA1'}, 'code'), 'AVAANA1');
-      expect(textFromReply('', 'code'), isNull);
+    test(
+      'a edição de um espaço vem das tabelas, só se estiver ativa',
+      () async {
+        final server = FakeServer({
+          'edition_spaces': [
+            {
+              'special_editions': {
+                'name': 'Lumina AVA',
+                'invite_prefix': 'AVA',
+                'active': true,
+              },
+            },
+          ],
+        });
+        final edition = await SupabaseEditionsRepository(server.client)
+            .forSpace('s1');
+        expect((edition!.name, edition.codePrefix), ('Lumina AVA', 'AVA'));
+        expect(server.asked.single.method, 'GET');
+        expect(server.url.queryParameters, {
+          'select': 'special_editions!inner(name,invite_prefix,active)',
+          'space_id': 'eq.s1',
+          'special_editions.active': 'eq.true',
+          'limit': '1',
+        });
+        expect(editionFromRow(null), isNull);
+      },
+    );
+
+    test('resgatar devolve a chave da edição', () async {
+      final server = FakeServer({'accept_edition_invite': 'lumina_ava'});
+      expect(
+        await SupabaseEditionsRepository(server.client).redeem(' avamaria1 '),
+        'lumina_ava',
+      );
+      expect(server.url.path, endsWith('/rpc/accept_edition_invite'));
+      expect(server.body, {'p_code': 'AVAMARIA1'});
     });
 
     test('convida com o nome e o email limpos', () async {
-      final server = _Server({EditionRpc.invite: 'AVAANA2'});
+      final server = FakeServer({EditionRpc.invite: 'AVAANA2'});
       expect(
         await SupabaseEditionsRepository(server.client)
             .invite('s1', name: ' Ana ', email: ' Ana@Exemplo.pt '),
@@ -337,7 +323,7 @@ void main() {
   });
 
   test('o catálogo diz o que é premium e o que se ganhou', () async {
-    final server = _Server({
+    final server = FakeServer({
       'decor_catalog': [
         {'key': 'sofa_2'},
       ],
@@ -351,6 +337,52 @@ void main() {
     expect(access.offers(DecorItem.toolBoard), isTrue);
     expect(access.offers(DecorItem.daisy), isFalse);
     expect(DecorAccess.none.offers(DecorItem.sofa), isTrue);
+  });
+
+  group('quem pode usar um artigo premium', () {
+    final replies = <String, Object?>{
+      'decor_catalog': [
+        {'key': 'sofa_2'},
+        {'key': 'tv_stand'},
+      ],
+      'space_unlocks': [
+        {'item_key': 'tv_stand'},
+      ],
+    };
+
+    test('num servidor sem a 0053, o catálogo funciona na mesma', () async {
+      final access = await SupabaseDecorAccessRepository(
+        FakeServer(replies).client,
+      ).forSpace('s1');
+      expect(access.premium, {'sofa_2', 'tv_stand'});
+      expect(access.editionAccess, isFalse);
+      expect(access.personUnlocked, isEmpty);
+      expect(access.canUse('sofa_2'), isFalse);
+      expect(access.canUse('tv_stand'), isTrue);
+      expect(access.canUse('armchair'), isTrue);
+    });
+
+    for (final guest in [true, false]) {
+      test('com convite: $guest', () async {
+        final server = FakeServer({
+          ...replies,
+          'has_edition_access': guest,
+          'person_unlocks': [
+            {'item_key': 'hat_crown'},
+          ],
+        });
+        final access = await SupabaseDecorAccessRepository(server.client)
+            .forSpace('s1');
+        expect(access.editionAccess, guest);
+        expect(access.canUse('sofa_2'), guest);
+        // O símbolo fica sempre (ADR-066).
+        expect(access.premium, contains('sofa_2'));
+        expect(access.canWear('hat_crown'), isTrue);
+        expect(access.canWear('outra'), guest);
+        // Uma recompensa ganha-se, também com convite.
+        expect(access.offers(DecorItem.daisy), isFalse);
+      });
+    }
   });
 
   test('os objetivos de teste são os da migração', () {

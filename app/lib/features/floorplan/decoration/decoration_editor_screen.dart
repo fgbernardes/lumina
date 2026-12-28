@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/feedback/lumina_feedback.dart';
 import '../../../core/i18n/formatters.dart';
@@ -105,7 +106,7 @@ class DecorationEditorScreen extends ConsumerWidget {
   );
 }
 
-enum _Problem { failed, conflict }
+enum _Problem { failed, conflict, locked }
 
 class _DecorationEditor extends ConsumerStatefulWidget {
   const _DecorationEditor({
@@ -229,6 +230,8 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
           _saving = false;
           _problem = isDecorationConflict(e)
               ? _Problem.conflict
+              : _refusedPremium(e)
+              ? _Problem.locked
               : _Problem.failed;
         });
       }
@@ -668,12 +671,14 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
           text: switch (problem) {
             _Problem.failed => t.decorSaveError,
             _Problem.conflict => t.decorConflict,
+            _Problem.locked => t.decorPremiumLocked,
           },
           icon: Icons.error_outline,
           error: true,
           action: switch (problem) {
             _Problem.failed => ('decor-retry', t.decorRetry, _save),
             _Problem.conflict => ('decor-reload', t.decorReload, _reload),
+            _Problem.locked => ('decor-retry', t.decorRetry, _save),
           },
         ),
       if (text != null)
@@ -759,15 +764,27 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
 
   DecorPremium get _premium => DecorPremium(
     keys: _access.premium,
-    // O nome vem do servidor, se o disser. Fora de uma edição não há nenhum.
-    editionName: switch (ref
-        .watch(editionForSpaceProvider(widget.spaceId))
-        .value) {
-      null => null,
-      final edition =>
-        edition.name ?? AppLocalizations.of(context).editionShortName,
-    },
+    // Quem oferece os artigos é o convite da pessoa e não o espaço: valem em
+    // qualquer casa, e quem vive na de uma edição sem convite não os tem.
+    editionName: _access.editionAccess
+        ? ref.watch(editionForSpaceProvider(widget.spaceId)).value?.name ??
+              AppLocalizations.of(context).editionShortName
+        : null,
   );
+
+  /// Verdade se o servidor recusou uma peça premium por desbloquear (0053).
+  bool _refusedPremium(Object error) {
+    if (error is! PostgrestException || error.code != '23514') return false;
+    final draft = _draft.current;
+    return [
+      ?draft.floorKey,
+      ?draft.wallColorKey,
+      for (final object in draft.objects) ...[
+        object.catalogKey,
+        if (object.pebbles) 'pebbles_white',
+      ],
+    ].any((key) => !_access.canUse(key));
+  }
 
   SpaceKind? get _spaceKind => ref
       .watch(mySpacesProvider)

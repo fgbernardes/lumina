@@ -14,6 +14,9 @@ abstract class LumaStore {
     required DateTime start,
     required DateTime end,
   });
+
+  /// Troca a pessoa de uma tarefa proposta, antes de aprovar (0051).
+  Future<void> reassign(String itemId, String userId);
   Future<int> approve(String proposalId);
   Future<void> reject(String proposalId);
   Future<List<TaskRule>> listRules(String spaceId);
@@ -77,6 +80,10 @@ class SupabaseLumaStore implements LumaStore {
     required DateTime start,
     required DateTime end,
   }) => _rpc.propose(spaceId, start, end);
+
+  @override
+  Future<void> reassign(String itemId, String userId) =>
+      _rpc.reassign(itemId, userId);
 
   @override
   Future<int> approve(String proposalId) => _rpc.approve(proposalId);
@@ -217,16 +224,27 @@ class LumaRepository {
   LumaRepository(this._rpc);
   final RpcClient _rpc;
 
-  /// Gera uma proposta de distribuição e devolve o id.
-  Future<String> propose(String spaceId, DateTime start, DateTime end) async =>
-      await _rpc.rpc(
-        'luma_propose',
-        params: {
-          'p_space': spaceId,
-          'p_start': formatIsoDate(start),
-          'p_end': formatIsoDate(end),
-        },
-      ) as String;
+  /// Gera uma proposta e devolve o id. Reparte pela carga e pela
+  /// disponibilidade de cada pessoa (0051) ou, num servidor que ainda não o
+  /// saiba fazer, pela rotação de sempre.
+  Future<String> propose(String spaceId, DateTime start, DateTime end) async {
+    final params = {
+      'p_space': spaceId,
+      'p_start': formatIsoDate(start),
+      'p_end': formatIsoDate(end),
+    };
+    try {
+      return await _rpc.rpc('luma_propose_fair', params: params) as String;
+    } catch (e) {
+      if (!isFeatureMissing(e)) rethrow;
+      return await _rpc.rpc('luma_propose', params: params) as String;
+    }
+  }
+
+  Future<void> reassign(String itemId, String userId) => _rpc.rpc(
+    'luma_reassign_item',
+    params: {'p_item': itemId, 'p_user': userId},
+  );
 
   /// Aprova e devolve o número de tarefas criadas.
   Future<int> approve(String proposalId) async => ((await _rpc.rpc(

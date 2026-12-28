@@ -38,7 +38,8 @@ const freshGoals = [
   SpaceGoal(key: 'full_pantry', target: 15, rewardKey: 'fruit_basket'),
 ];
 
-mixin _Fails {
+/// Leituras e escritas que se podem fazer falhar ou esperar.
+mixin Fails {
   Object? listError;
   Object? writeError;
   Completer<void>? gate;
@@ -53,7 +54,7 @@ mixin _Fails {
   }
 }
 
-class FakeGoals with _Fails implements GoalsRepository {
+class FakeGoals with Fails implements GoalsRepository {
   FakeGoals({this.enabled = true, List<SpaceGoal>? goals})
     : goals = [...goals ?? freshGoals];
 
@@ -89,7 +90,7 @@ class FakeGoals with _Fails implements GoalsRepository {
       _set(goalKey, paused: true);
 }
 
-class FakeSpaceAnimals with _Fails implements SpaceAnimalsRepository {
+class FakeSpaceAnimals with Fails implements SpaceAnimalsRepository {
   FakeSpaceAnimals([List<SpaceAnimal>? animals, DateTime Function()? now])
     : animals = [...?animals],
       now = now ?? DateTime.now;
@@ -165,7 +166,7 @@ class FakeSpaceAnimals with _Fails implements SpaceAnimalsRepository {
       _change(id, zone: (id: zoneId));
 }
 
-class FakeChildren with _Fails implements ChildrenRepository {
+class FakeChildren with Fails implements ChildrenRepository {
   FakeChildren([List<ChildProfile>? children]) : children = [...?children];
 
   final List<ChildProfile> children;
@@ -265,12 +266,11 @@ class FakeChildren with _Fails implements ChildrenRepository {
       children.firstWhere((c) => c.tasks.any((t) => t.id == taskId));
 }
 
-class FakeEditions with _Fails implements EditionsRepository {
+class FakeEditions with Fails implements EditionsRepository {
   FakeEditions({this.edition});
 
   SpaceEdition? edition;
-  String code = 'AVAMARIA7';
-  String? redeemedSpace;
+  String code = 'AVAmaria7';
   final invited = <(String, String)>[];
   final redeemed = <String>[];
 
@@ -292,14 +292,14 @@ class FakeEditions with _Fails implements EditionsRepository {
   }
 
   @override
-  Future<String?> redeem(String code) async {
+  Future<String> redeem(String code) async {
     writing();
     redeemed.add(code);
-    return redeemedSpace;
+    return 'lumina_ava';
   }
 }
 
-class FakeDecorAccess with _Fails implements DecorAccessRepository {
+class FakeDecorAccess with Fails implements DecorAccessRepository {
   FakeDecorAccess([this.access = DecorAccess.none]);
 
   DecorAccess access;

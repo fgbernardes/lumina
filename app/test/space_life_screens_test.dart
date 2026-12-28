@@ -357,14 +357,14 @@ void main() {
       expect(home.editions.invited, isEmpty);
       await tester.enterText(_key('edition-name'), 'Maria');
       await tester.pump();
-      expect(find.text('AVAMARIA1'), findsOneWidget);
+      expect(find.text('AVAmaria1'), findsOneWidget);
       await tester.enterText(_key('edition-email'), 'maria');
       await tapKey(tester, 'edition-submit');
       expect(find.text(_t.authEmailInvalid), findsOneWidget);
       await tester.enterText(_key('edition-email'), 'maria@exemplo.pt');
       await tapKey(tester, 'edition-submit');
       expect(home.editions.invited, [('Maria', 'maria@exemplo.pt')]);
-      expect(find.text('AVAMARIA7'), findsOneWidget);
+      expect(find.text('AVAmaria7'), findsOneWidget);
       await tapKey(tester, 'edition-again');
       expect(find.text(_t.editionInvitePreviewEmpty), findsOneWidget);
     });
@@ -387,10 +387,8 @@ void main() {
   });
 
   group('resgatar', () {
-    testWidgets('dos espaços ao código, e daí ao espaço da edição', (
-      tester,
-    ) async {
-      final home = AuditHousehold()..editions.redeemedSpace = 's2';
+    testWidgets('dos espaços ao código, e daí de volta à casa', (tester) async {
+      final home = AuditHousehold();
       await openLumina(tester, home, route: AppRoutes.spaces);
       await tapKey(tester, 'space-redeem');
       await tapKey(tester, 'redeem-submit');
@@ -400,7 +398,8 @@ void main() {
       expect(_key('redeem-done'), findsOneWidget);
       expect(find.text(_t.editionIncluded), findsOneWidget);
       await tapKey(tester, 'redeem-go');
-      expect(await home.store.read('u1'), 's2');
+      // O convite não muda de casa nem junta ninguém a um espaço.
+      expect(await home.store.read('u1'), 's1');
     });
 
     testWidgets('um código recusado não rebenta e deixa corrigir', (
@@ -418,18 +417,22 @@ void main() {
   group('artigos premium e recompensas no catálogo', () {
     testWidgets('o símbolo aparece, com e sem edição', (tester) async {
       final handle = tester.ensureSemantics();
-      for (final (edition, label, hint) in [
-        (null, 'Artigo premium', _t.editionElsewhere),
+      for (final (guest, label, hint) in [
+        // Quem vive na casa de uma edição, sem convite, não tem o acesso.
+        (false, 'Artigo premium', _t.editionElsewhere),
+        // Quem o aceitou tem-no em qualquer casa.
         (
-          const SpaceEdition(),
+          true,
           'Artigo premium, incluído na edição Lumina AVA',
           _t.editionIncluded,
         ),
       ]) {
-        final home = AuditHousehold()..editions.edition = edition;
-        home.decorAccess.access = const DecorAccess(
-          premium: {'sofa_2', 'floor_stone', 'wall_slate'},
-          unlocked: {'sofa_2', 'tool_board'},
+        final home = AuditHousehold();
+        if (!guest) home.editions.edition = const SpaceEdition();
+        home.decorAccess.access = DecorAccess(
+          editionAccess: guest,
+          premium: const {'sofa_2', 'floor_stone', 'wall_slate'},
+          unlocked: const {'sofa_2', 'tool_board'},
         );
         await openLumina(
           tester,

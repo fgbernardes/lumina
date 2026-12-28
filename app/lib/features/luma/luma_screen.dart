@@ -20,9 +20,13 @@ import '../../shared/widgets/lumina_item_card.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/lumina_shell.dart';
+import '../space_life/space_page.dart';
+import 'fairness_section.dart';
 import 'luma_rule_form.dart';
+import 'maintenance_section.dart';
 
-/// Propostas e regras da Luma. Só um admin pede, aprova e gere regras.
+/// Propostas, regras, manutenção e carga. Só um admin pede, aprova e gere
+/// regras. As outras pessoas veem a sua carga e o que há para manter.
 class LumaScreen extends ConsumerWidget {
   const LumaScreen({super.key});
 
@@ -66,18 +70,39 @@ class LumaScreen extends ConsumerWidget {
           (m) => m.userId == myId && m.role == SpaceRole.admin,
         );
         if (!isAdmin) {
+          // As duas partes seguem na mesma lista: a que sai do ecrã não se
+          // volta a pedir, para a página não saltar.
+          ref
+            ..listen(fairnessForSpaceProvider(spaceId), (_, _) {})
+            ..listen(maintenanceForSpaceProvider(spaceId), (_, _) {});
           return LuminaScaffold(
             title: t.navLuma,
             currentRoute: AppRoutes.luma,
-            body: LuminaEmptyState(
-              key: const Key('luma-admin-only'),
-              showMascot: true,
-              title: t.lumaAdminOnly,
+            body: _RefreshableList(
+              spaceId: spaceId,
+              children: [
+                LuminaLumaBanner(
+                  key: const Key('luma-admin-only'),
+                  message: t.lumaAdminOnly,
+                ),
+                FairnessSection(
+                  spaceId: spaceId,
+                  members: members,
+                  isAdmin: false,
+                  // A manutenção, logo a seguir, já o diz.
+                  hideWhenMissing: true,
+                ),
+                MaintenanceSection(
+                  spaceId: spaceId,
+                  members: members,
+                  isAdmin: false,
+                ),
+              ],
             ),
           );
         }
         return DefaultTabController(
-          length: 2,
+          length: 4,
           child: LuminaScaffold(
             title: t.navLuma,
             currentRoute: AppRoutes.luma,
@@ -94,11 +119,38 @@ class LumaScreen extends ConsumerWidget {
                 ),
               ),
             ],
-            bottom: LuminaTabBar(labels: [t.lumaTabProposals, t.lumaTabRules]),
+            bottom: LuminaTabBar(
+              labels: [
+                t.lumaTabProposals,
+                t.lumaTabRules,
+                t.lumaTabMaintenance,
+                t.lumaTabFairness,
+              ],
+            ),
             body: TabBarView(
               children: [
                 _ProposalsTab(spaceId: spaceId, members: members),
                 _RulesTab(spaceId: spaceId, members: members),
+                _RefreshableList(
+                  spaceId: spaceId,
+                  children: [
+                    MaintenanceSection(
+                      spaceId: spaceId,
+                      members: members,
+                      isAdmin: true,
+                    ),
+                  ],
+                ),
+                _RefreshableList(
+                  spaceId: spaceId,
+                  children: [
+                    FairnessSection(
+                      spaceId: spaceId,
+                      members: members,
+                      isAdmin: true,
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -106,6 +158,29 @@ class LumaScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Uma página da Luma que se puxa para atualizar. O que falhar diz-se em cada
+/// parte.
+class _RefreshableList extends ConsumerWidget {
+  const _RefreshableList({required this.spaceId, required this.children});
+
+  final String spaceId;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => RefreshIndicator(
+    onRefresh: () async {
+      ref
+        ..invalidate(maintenanceForSpaceProvider(spaceId))
+        ..invalidate(fairnessForSpaceProvider(spaceId));
+    },
+    child: LuminaPageList(
+      physics: const AlwaysScrollableScrollPhysics(),
+      top: 12,
+      children: children,
+    ),
+  );
 }
 
 class _ProposalsTab extends ConsumerStatefulWidget {
@@ -245,7 +320,31 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
     }
   }
 
+  Future<void> _reassign(LumaProposalItem item) async {
+    final t = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final userId = await openDialog<String>(
+      context,
+      builder: (_) => _ReassignDialog(item: item, members: widget.members),
+    );
+    if (userId == null || userId == item.assigneeId || !mounted || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    await runSpaceAction(
+      context,
+      action: () => container.read(lumaStoreProvider).reassign(item.id, userId),
+      refresh: () =>
+          container.invalidate(lumaProposalsForSpaceProvider(widget.spaceId)),
+      fallback: t.lumaReassignError,
+      done: t.lumaReassigned,
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
   String _nameOf(String? userId) {
+    // Ninguém disponível, ou alguém que apagou a conta.
+    if (userId == null) return AppLocalizations.of(context).lumaNobody;
     for (final m in widget.members) {
       if (m.userId == userId) return m.displayName;
     }
@@ -344,6 +443,7 @@ class _ProposalsTabState extends ConsumerState<_ProposalsTab> {
                           _review(proposal: proposal, approve: true),
                       onReject: () =>
                           _review(proposal: proposal, approve: false),
+                      onReassign: _reassign,
                     ),
                 ],
               ),
@@ -410,6 +510,7 @@ class _ProposalCard extends StatelessWidget {
     required this.nameOf,
     required this.onApprove,
     required this.onReject,
+    required this.onReassign,
   });
 
   final LumaProposal proposal;
@@ -417,6 +518,7 @@ class _ProposalCard extends StatelessWidget {
   final String Function(String? userId) nameOf;
   final VoidCallback onApprove;
   final VoidCallback onReject;
+  final ValueChanged<LumaProposalItem> onReassign;
 
   @override
   Widget build(BuildContext context) {
@@ -489,6 +591,14 @@ class _ProposalCard extends StatelessWidget {
                     assigneeName: nameOf(item.assigneeId),
                   ),
                 ),
+                trailing: !proposal.isPending
+                    ? null
+                    : IconButton(
+                        key: Key('luma-reassign-${item.id}'),
+                        tooltip: t.lumaReassignFor(item.ruleTitle ?? ''),
+                        icon: const Icon(Icons.swap_horiz_rounded),
+                        onPressed: busy ? null : () => onReassign(item),
+                      ),
               ),
           if (proposal.isPending)
             OverflowBar(
@@ -511,6 +621,48 @@ class _ProposalCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Escolhe outra pessoa para uma tarefa proposta. Devolve o id dela.
+class _ReassignDialog extends StatefulWidget {
+  const _ReassignDialog({required this.item, required this.members});
+
+  final LumaProposalItem item;
+  final List<SpaceMember> members;
+
+  @override
+  State<_ReassignDialog> createState() => _ReassignDialogState();
+}
+
+class _ReassignDialogState extends State<_ReassignDialog> {
+  // Quem já saiu do espaço não se pode voltar a escolher.
+  late String? _userId = widget.members
+      .where((m) => m.userId == widget.item.assigneeId)
+      .firstOrNull
+      ?.userId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return LuminaFormDialog(
+      title: t.lumaReassign,
+      icon: Icons.swap_horiz_rounded,
+      submitLabel: t.lumaRuleSave,
+      submitKey: const Key('luma-reassign-save'),
+      onSubmit: _userId == null ? null : () => closeDialog(context, _userId),
+      children: [
+        if (widget.item.ruleTitle case final title?) Text(title),
+        luminaDropdown<String>(
+          context,
+          key: const Key('luma-reassign-who'),
+          label: t.lumaReassignWho,
+          value: _userId,
+          options: [for (final m in widget.members) (m.userId, m.displayName)],
+          onChanged: (id) => setState(() => _userId = id),
+        ),
+      ],
     );
   }
 }

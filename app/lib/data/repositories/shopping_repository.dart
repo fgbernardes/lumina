@@ -13,7 +13,12 @@ abstract class ShoppingRepository {
     String spaceId, {
     int historyLimit = SupabaseShoppingRepository.defaultListLimit,
   });
-  Future<ShoppingItem> create({required String spaceId, required String name});
+  Future<ShoppingItem> create({
+    required String spaceId,
+    required String name,
+    num quantity = 1,
+    String? unit,
+  });
   Future<void> markBought(String itemId);
   Future<void> updateQuantity(String itemId, {required num quantity});
   Future<void> cancelItem(String itemId);
@@ -75,6 +80,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   Future<ShoppingItem> create({
     required String spaceId,
     required String name,
+    num quantity = 1,
+    String? unit,
   }) async {
     final row = await _client
         .from('shopping_items')
@@ -82,6 +89,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
           createShoppingPayload(
             spaceId: spaceId,
             name: name,
+            quantity: quantity,
+            unit: unit,
             addedBy: _client.auth.currentUser?.id,
           ),
         )
@@ -184,12 +193,21 @@ int _rank(ShoppingStatus status) => switch (status) {
   ShoppingStatus.cancelled => 2,
 };
 
-/// Insert directo. Não manda `status` (o default da tabela é `needed`).
+/// Insert directo. Não manda `status` (o default da tabela é `needed`) nem a
+/// quantidade de sempre, que é 1.
 Map<String, dynamic> createShoppingPayload({
   required String spaceId,
   required String name,
   String? addedBy,
-}) => {'space_id': spaceId, 'name': name.trim(), 'added_by': ?addedBy};
+  num quantity = 1,
+  String? unit,
+}) => {
+  'space_id': spaceId,
+  'name': name.trim(),
+  if (quantity != 1) 'quantity': quantity,
+  'unit': ?unit,
+  'added_by': ?addedBy,
+};
 
 Map<String, dynamic> markBoughtPayload() => {'status': 'bought'};
 

@@ -13,10 +13,13 @@ import '../../domain/models/space_edition.dart';
 import '../../domain/models/space_goal.dart';
 import '../../domain/models/space.dart';
 import '../../domain/models/shopping_item.dart';
+import '../../domain/models/shopping_suggestion.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/floorplan.dart';
+import '../../domain/models/fairness.dart';
 import '../../domain/models/luma.dart';
+import '../../domain/models/maintenance.dart';
 import '../../domain/models/points_event.dart';
 import '../../domain/models/settlement.dart';
 import '../../domain/models/space_invite.dart';
@@ -33,6 +36,7 @@ import 'dashboard_repository.dart';
 import 'decor_access_repository.dart';
 import 'editions_repository.dart';
 import 'expenses_repository.dart';
+import 'fairness_repository.dart';
 import 'floorplan_repository.dart';
 import 'goals_repository.dart';
 import 'list_limits.dart';
@@ -40,10 +44,12 @@ import 'space_animals_repository.dart';
 import 'space_invites_repository.dart';
 import 'space_members_repository.dart';
 import 'luma_repository.dart';
+import 'maintenance_repository.dart';
 import 'my_spaces_repository.dart';
 import 'points_repository.dart';
 import 'privacy_repository.dart';
 import 'shopping_repository.dart';
+import 'shopping_suggestions_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
 import 'zone_decoration_repository.dart';
@@ -445,6 +451,53 @@ final lumaRulesForSpaceProvider = FutureProvider.autoDispose
     .family<List<TaskRule>, String>((ref, spaceId) {
       final repository = ref.watch(lumaStoreProvider);
       return ref.withDeadline(() => repository.listRules(spaceId));
+    }, retry: (_, _) => null);
+
+final maintenanceRepositoryProvider = Provider<MaintenanceRepository>(
+  (ref) => SupabaseMaintenanceRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// Manutenção do espaço e os avisos à espera. Sem retry automático.
+final maintenanceForSpaceProvider = FutureProvider.autoDispose
+    .family<MaintenanceBoard, String>((ref, spaceId) {
+      ref.watch(currentUserIdProvider);
+      final repository = ref.watch(maintenanceRepositoryProvider);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
+    }, retry: (_, _) => null);
+
+/// Modelos de manutenção, iguais em todos os espaços.
+final maintenanceCatalogProvider =
+    FutureProvider.autoDispose<List<MaintenanceTemplate>>((ref) {
+      final repository = ref.watch(maintenanceRepositoryProvider);
+      return ref.withDeadline(repository.catalog);
+    }, retry: (_, _) => null);
+
+final fairnessRepositoryProvider = Provider<FairnessRepository>(
+  (ref) => SupabaseFairnessRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// A minha disponibilidade e a carga que posso ver. Ligadas ao utilizador
+/// atual, para nunca passarem de uma conta para a seguinte.
+final fairnessForSpaceProvider = FutureProvider.autoDispose
+    .family<Fairness, String>((ref, spaceId) {
+      if (ref.watch(currentUserIdProvider) == null) return const Fairness();
+      final repository = ref.watch(fairnessRepositoryProvider);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
+    }, retry: (_, _) => null);
+
+final shoppingSuggestionsRepositoryProvider =
+    Provider<ShoppingSuggestionsRepository>(
+      (ref) => SupabaseShoppingSuggestionsRepository(
+        ref.watch(supabaseClientProvider),
+      ),
+    );
+
+/// Compras sugeridas. Dependem da lista: uma compra ou um artigo novo mudam-nas.
+final shoppingSuggestionsForSpaceProvider = FutureProvider.autoDispose
+    .family<List<ShoppingSuggestion>, String>((ref, spaceId) async {
+      final repository = ref.watch(shoppingSuggestionsRepositoryProvider);
+      await ref.watch(shoppingForSpaceProvider(spaceId).future);
+      return ref.withDeadline(() => repository.forSpace(spaceId));
     }, retry: (_, _) => null);
 
 final pointsRepositoryProvider = Provider<PointsRepository>(
