@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_invites_repository.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 
 /// Aceita um convite a partir do deep link `/invite/<código>`.
 /// Sem sessão, pede para entrar e regressa aqui a seguir.
@@ -25,6 +28,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
   String get _token => widget.token.trim();
 
   Future<void> _accept() async {
+    if (_busy) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
     if (!isInviteTokenValid(_token)) {
@@ -64,58 +68,62 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final t = AppLocalizations.of(context);
     final loggedIn = ref.watch(currentUserIdProvider) != null;
     return Scaffold(
-      appBar: AppBar(title: Text(t.inviteTitle)),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              loggedIn ? t.inviteReady : t.inviteNeedAuth,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            if (_token.isNotEmpty)
-              SelectionArea(
-                child: Text(
-                  _token,
-                  key: const Key('invite-token'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
+      appBar: AppBar(title: LuminaFitText(t.inviteTitle, oneLine: true)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: LuminaPageList(
+            top: 24,
+            children: [
               Text(
-                _error!,
-                key: const Key('invite-error'),
+                loggedIn ? t.inviteReady : t.inviteNeedAuth,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-            ],
-            const SizedBox(height: 24),
-            if (loggedIn) ...[
-              FilledButton(
-                key: const Key('invite-accept'),
-                onPressed: _busy ? null : _accept,
-                child: Text(t.inviteAccept),
-              ),
+              const SizedBox(height: 16),
+              if (_token.isNotEmpty)
+                SelectionArea(
+                  child: Text(
+                    _token,
+                    key: const Key('invite-token'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                OutlinedButton(
-                  key: const Key('invite-go-spaces'),
-                  onPressed: () =>
-                      GoRouter.maybeOf(context)?.go(AppRoutes.spaces),
-                  child: Text(t.inviteGoSpaces),
+                LuminaErrorText(
+                  _error!,
+                  key: const Key('invite-error'),
+                  textAlign: TextAlign.center,
                 ),
               ],
-            ] else
-              FilledButton(
-                key: const Key('invite-login'),
-                onPressed: _goAuth,
-                child: Text(t.inviteEnter),
-              ),
-          ],
+              const SizedBox(height: 24),
+              if (loggedIn) ...[
+                FilledButton(
+                  key: const Key('invite-accept'),
+                  onPressed: _busy ? null : _accept,
+                  child: LuminaBusyLabel(
+                    busy: _busy,
+                    child: Text(t.inviteAccept),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    key: const Key('invite-go-spaces'),
+                    onPressed: () =>
+                        GoRouter.maybeOf(context)?.go(AppRoutes.spaces),
+                    child: Text(t.inviteGoSpaces),
+                  ),
+                ],
+              ] else
+                FilledButton(
+                  key: const Key('invite-login'),
+                  onPressed: _goAuth,
+                  child: Text(t.inviteEnter),
+                ),
+            ],
+          ),
         ),
       ),
     );

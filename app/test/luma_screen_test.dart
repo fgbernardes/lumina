@@ -383,6 +383,10 @@ void main() {
       expect(find.text('Regar plantas'), findsWidgets);
 
       // Apagar regra com confirmação
+      await tester.ensureVisible(find.byKey(const Key('luma-rule-menu-r1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('luma-rule-menu-r1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('luma-rule-delete-r1')));
       await tester.pumpAndSettle();
       expect(

@@ -13,6 +13,7 @@ import '../../data/repositories/providers.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/points_event.dart';
 import '../../shared/widgets/lumina_back_button.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 
 String pointsReasonLabel(AppLocalizations t, PointsReason reason) =>
     switch (reason) {
@@ -35,7 +36,7 @@ class PointsScreen extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(
           leading: const LuminaBackButton(),
-          title: Text(t.pointsTitle),
+          title: LuminaFitText(t.pointsTitle, oneLine: true),
         ),
         body: Padding(
           padding: const EdgeInsets.all(LuminaSpacing.lg),
@@ -53,25 +54,38 @@ class PointsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const LuminaBackButton(),
-        title: Text(t.pointsTitle),
+        title: LuminaFitText(t.pointsTitle, oneLine: true),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(myPointsEventsProvider(spaceId));
           ref.invalidate(myDashboardProvider(spaceId));
-          await ref.read(myPointsEventsProvider(spaceId).future);
+          try {
+            await ref.read(myPointsEventsProvider(spaceId).future);
+          } catch (e) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  friendlyErrorMessage(t, e, fallback: t.pointsLoadError),
+                ),
+              ),
+            );
+          }
         },
         child: events.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const LuminaLoading(),
           error: (e, _) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(LuminaSpacing.lg),
             children: [
-              const SizedBox(height: 64),
-              LuminaEmptyState(
-                title: friendlyErrorMessage(t, e, fallback: t.pointsLoadError),
-                actionLabel: t.retry,
-                onAction: () => ref.invalidate(myPointsEventsProvider(spaceId)),
+              LuminaLoadError(
+                message: friendlyErrorMessage(
+                  t,
+                  e,
+                  fallback: t.pointsLoadError,
+                ),
+                onRetry: () => ref.invalidate(myPointsEventsProvider(spaceId)),
               ),
             ],
           ),
@@ -87,34 +101,40 @@ class PointsScreen extends ConsumerWidget {
                 (items.length < PointsRepository.defaultListLimit
                     ? computedTotal
                     : null);
-            return ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              itemCount: items.isEmpty ? 2 : items.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: LuminaStatTile(
-                      tileKey: const Key('points-total'),
-                      icon: Icons.star_rounded,
-                      label: t.pointsTotal,
-                      value: total == null ? '–' : '$total',
-                      tone: LuminaBadgeTone.warning,
-                    ),
-                  );
-                }
-                if (items.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: LuminaEmptyState(
-                      key: const Key('points-empty'),
-                      title: t.pointsEmpty,
-                    ),
-                  );
-                }
-                return _PointsEventTile(event: items[index - 1]);
-              },
+            return LayoutBuilder(
+              builder: (context, constraints) => ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: luminaPagePadding(context, constraints.maxWidth),
+                itemCount: items.isEmpty ? 2 : items.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: LuminaStatTile(
+                        tileKey: const Key('points-total'),
+                        icon: Icons.star_rounded,
+                        label: t.pointsTotal,
+                        value: total != null
+                            ? '$total'
+                            : dash.isLoading
+                            ? t.loadingLabel
+                            : t.pointsTotalUnavailable,
+                        tone: LuminaBadgeTone.warning,
+                      ),
+                    );
+                  }
+                  if (items.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: LuminaEmptyState(
+                        key: const Key('points-empty'),
+                        title: t.pointsEmpty,
+                      ),
+                    );
+                  }
+                  return _PointsEventTile(event: items[index - 1]);
+                },
+              ),
             );
           },
         ),
@@ -139,17 +159,29 @@ class _PointsEventTile extends StatelessWidget {
       if (event.note != null && event.note!.trim().isNotEmpty)
         event.note!.trim(),
     ];
+    final details = Text(subtitleParts.join(' · '));
+    final badge = LuminaStatusBadge(
+      label: '$sign${event.points}',
+      icon: event.points >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
+      tone: tone,
+    );
+    // Com letra grande num ecrã estreito, ao lado do valor a data partia-se.
+    final sideBySide =
+        MediaQuery.sizeOf(context).width >=
+        MediaQuery.textScalerOf(context).scale(16) * 12;
     return Card(
       key: Key('points-event-${event.id}'),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(pointsReasonLabel(t, event.reason)),
-        subtitle: Text(subtitleParts.join(' · ')),
-        trailing: LuminaStatusBadge(
-          label: '$sign${event.points}',
-          icon: event.points >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
-          tone: tone,
-        ),
+        subtitle: sideBySide
+            ? details
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: LuminaSpacing.xs,
+                children: [details, badge],
+              ),
+        trailing: sideBySide ? badge : null,
       ),
     );
   }

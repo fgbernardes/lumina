@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/friendly_error.dart';
 import '../../core/i18n/gen/app_localizations.dart';
+import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/space_members_repository.dart';
 import '../../data/repositories/tasks_repository.dart';
@@ -10,6 +12,8 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task.dart';
 import '../../domain/models/task_supply.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 import '../expenses/expenses_screen.dart';
 import 'task_placement.dart';
 
@@ -17,21 +21,6 @@ import 'task_placement.dart';
 class TaskDetailScreen extends ConsumerWidget {
   const TaskDetailScreen({super.key, required this.task});
   final Task task;
-
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final created = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _CreateSupplyDialog(task: task),
-    );
-    if (created == true) {
-      container.invalidate(suppliesForTaskProvider(task.id));
-      container.invalidate(shoppingForSpaceProvider(task.spaceId));
-      container.invalidate(myDashboardProvider(task.spaceId));
-      container.invalidate(spaceDashboardProvider(task.spaceId));
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,7 +41,7 @@ class TaskDetailScreen extends ConsumerWidget {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(shown.title),
+        title: LuminaFitText(t.tasksDetailTitle, oneLine: true),
         actions: [
           if (shown.status != TaskStatus.cancelled)
             IconButton(
@@ -77,18 +66,18 @@ class TaskDetailScreen extends ConsumerWidget {
           if (canDelete) _DeleteTaskButton(task: shown),
         ],
       ),
-      floatingActionButton: canEdit
-          ? FloatingActionButton.extended(
-              key: const Key('supply-create'),
-              onPressed: () => _add(context, ref),
-              icon: const Icon(Icons.add),
-              label: Text(t.tasksSupplyAdd),
-            )
-          : null,
-      body: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 112),
+      body: LuminaPageList(
+        top: LuminaSpacing.sm,
         children: [
+          Semantics(
+            header: true,
+            child: Text(
+              shown.title,
+              key: const Key('task-detail-title'),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          const SizedBox(height: LuminaSpacing.md),
           _TaskDetails(task: shown, canEdit: canEdit, isAdmin: isAdmin),
           _TaskCpeSection(task: shown),
           if (canEdit) _OpenActions(task: shown),
@@ -122,6 +111,10 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
   late final TextEditingController _pointsCtrl;
   String? _pointsError;
 
+  /// O que os campos mostram: muda logo com a escolha e volta ao que está
+  /// guardado se a gravação falhar.
+  late Task _shown = widget.task;
+
   @override
   void initState() {
     super.initState();
@@ -131,6 +124,7 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
   @override
   void didUpdateWidget(covariant _TaskDetails oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.task, widget.task)) _shown = widget.task;
     if (oldWidget.task.points != widget.task.points) {
       _pointsCtrl.text = '${widget.task.points}';
     }
@@ -165,7 +159,17 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
   }) async {
     final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _shown = _shown.copyWith(
+        zoneId: zoneId,
+        clearZone: updateZone && zoneId == null,
+        dueAt: dueAt == null ? null : taskDueOn(dueAt),
+        clearDue: updateDue && dueAt == null,
+        assigneeId: assigneeId,
+        clearAssignee: updateAssignee && assigneeId == null,
+      );
+    });
     final t = AppLocalizations.of(context);
     try {
       await container
@@ -186,6 +190,7 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
       container.invalidate(spaceDashboardProvider(widget.task.spaceId));
     } catch (e) {
       if (mounted) {
+        setState(() => _shown = widget.task);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -207,92 +212,90 @@ class _TaskDetailsState extends ConsumerState<_TaskDetails> {
     final members =
         ref.watch(spaceMembersForSpaceProvider(widget.task.spaceId)).value ??
         const <SpaceMember>[];
-    final currentAssignee = widget.task.assigneeId;
-    final assigneeInList =
-        currentAssignee != null &&
-        members.any((m) => m.userId == currentAssignee);
-    String assigneeLabel = t.tasksNoAssignee;
-    if (currentAssignee != null) {
-      final match = members
-          .where((m) => m.userId == currentAssignee)
-          .firstOrNull;
-      assigneeLabel = match != null
-          ? memberDisplayName(match, t.dashUnknownMember)
-          : t.dashUnknownMember;
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TaskPlacementFields(
-            zones: zones,
-            zoneId: widget.task.zoneId,
-            dueAt: widget.task.dueAt,
-            readOnly: !widget.canEdit || _busy,
-            onZoneId: (v) => _save(zoneId: v, updateZone: true),
-            onDueAt: (v) => _save(dueAt: v, updateDue: true),
+    final currentAssignee = _shown.assigneeId;
+    final assignee = members
+        .where((m) => m.userId == currentAssignee)
+        .firstOrNull;
+    final fullEdit = widget.isAdmin && widget.canEdit;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: LuminaSpacing.md,
+      children: [
+        TaskPlacementFields(
+          zones: zones,
+          zoneId: _shown.zoneId,
+          dueAt: _shown.dueAt,
+          readOnly: !widget.canEdit,
+          busy: _busy,
+          onZoneId: (v) => _save(zoneId: v, updateZone: true),
+          onDueAt: (v) => _save(dueAt: v, updateDue: true),
+        ),
+        if (fullEdit && members.isNotEmpty)
+          luminaDropdown<String?>(
+            context,
+            key: const Key('task-assignee'),
+            label: t.tasksAssignee,
+            value: assignee?.userId,
+            options: [
+              (null, t.tasksNoAssignee),
+              for (final m in members)
+                (m.userId, memberDisplayName(m, t.dashUnknownMember)),
+            ],
+            onChanged: _busy
+                ? null
+                : (v) => _save(assigneeId: v, updateAssignee: true),
+          )
+        else if (currentAssignee != null)
+          ListTile(
+            key: const Key('task-assignee-readonly'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.tasksAssignee),
+            subtitle: Text(
+              assignee == null
+                  ? t.dashUnknownMember
+                  : memberDisplayName(assignee, t.dashUnknownMember),
+            ),
           ),
-          if (widget.isAdmin && widget.canEdit && members.isNotEmpty)
-            DropdownButtonFormField<String?>(
-              key: const Key('task-assignee'),
-              // ignore: deprecated_member_use
-              value: assigneeInList ? currentAssignee : null,
-              decoration: InputDecoration(labelText: t.tasksAssignee),
-              items: [
-                DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text(t.tasksNoAssignee),
+        if (fullEdit)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final field = TextField(
+                key: const Key('task-points-input'),
+                controller: _pointsCtrl,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: t.tasksPointsLabel,
+                  errorText: _pointsError,
                 ),
-                for (final m in members)
-                  DropdownMenuItem<String?>(
-                    value: m.userId,
-                    child: Text(memberDisplayName(m, t.dashUnknownMember)),
-                  ),
-              ],
-              onChanged: _busy
-                  ? null
-                  : (v) => _save(assigneeId: v, updateAssignee: true),
-            )
-          else if (currentAssignee != null)
-            ListTile(
-              key: const Key('task-assignee-readonly'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(t.tasksAssignee),
-              subtitle: Text(assigneeLabel),
-            ),
-          if (widget.isAdmin && widget.canEdit) ...[
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('task-points-input'),
-                    controller: _pointsCtrl,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: t.tasksPointsLabel,
-                      errorText: _pointsError,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.tonal(
-                    key: const Key('task-points-save'),
-                    onPressed: _busy ? null : _savePoints,
-                    child: Text(t.tasksPointsSave),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
+              );
+              final save = FilledButton.tonal(
+                key: const Key('task-points-save'),
+                onPressed: _busy ? null : _savePoints,
+                child: Text(t.tasksPointsSave),
+              );
+              // Lado a lado só quando a etiqueta do campo se lê inteira.
+              final roomy =
+                  constraints.maxWidth >=
+                  MediaQuery.textScalerOf(context).scale(24) * 16;
+              if (!roomy) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: LuminaSpacing.sm,
+                  children: [field, save],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: LuminaSpacing.sm,
+                children: [
+                  Expanded(child: field),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: save),
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -308,6 +311,22 @@ class _SupplyList extends ConsumerStatefulWidget {
 
 class _SupplyListState extends ConsumerState<_SupplyList> {
   final _busy = <String>{};
+
+  Future<void> _add() async {
+    final task = widget.task;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final created = await openDialog<bool>(
+      context,
+      barrierDismissible: false,
+      builder: (_) => _CreateSupplyDialog(task: task),
+    );
+    if (created == true) {
+      container.invalidate(suppliesForTaskProvider(task.id));
+      container.invalidate(shoppingForSpaceProvider(task.spaceId));
+      container.invalidate(myDashboardProvider(task.spaceId));
+      container.invalidate(spaceDashboardProvider(task.spaceId));
+    }
+  }
 
   Future<void> _toggle(TaskSupply supply, bool value) async {
     final container = ProviderScope.containerOf(context, listen: false);
@@ -342,39 +361,42 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
     final t = AppLocalizations.of(context);
     final p = suppliesForTaskProvider(widget.task.id);
     final value = ref.watch(p);
-    return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(t.tasksSupplyLoadError, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => ref.invalidate(p),
-                child: Text(t.retry),
-              ),
-            ],
-          ),
-        ),
-      ),
-      data: (supplies) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-              child: Text(
-                t.tasksSupplies,
-                key: const Key('task-supplies-header'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: LuminaSpacing.md),
+        LuminaSplitRow(
+          start: Semantics(
+            header: true,
+            child: Text(
+              t.tasksSupplies,
+              key: const Key('task-supplies-header'),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
+          ),
+          // Junto da lista e não a flutuar: um botão por cima do conteúdo
+          // tapava «Cancelar tarefa» nos telemóveis estreitos.
+          end: widget.canEdit
+              ? FilledButton.tonalIcon(
+                  key: const Key('supply-create'),
+                  onPressed: _add,
+                  icon: const Icon(Icons.add),
+                  label: Text(t.tasksSupplyAdd),
+                )
+              : const SizedBox.shrink(),
+        ),
+        ...value.when(
+          loading: () => const [LuminaLoading()],
+          error: (_, _) => [
+            LuminaInlineError(
+              message: t.tasksSupplyLoadError,
+              onRetry: () => ref.invalidate(p),
+            ),
+          ],
+          data: (supplies) => [
             if (supplies.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(LuminaSpacing.md),
                 child: Text(
                   t.tasksNoSupplies,
                   key: const Key('task-supplies-empty'),
@@ -384,6 +406,7 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
             for (final supply in supplies)
               SwitchListTile(
                 key: Key('supply-tile-${supply.id}'),
+                contentPadding: EdgeInsets.zero,
                 title: Text(supply.name),
                 subtitle: Text(t.tasksSupplyMissing),
                 value: supply.isMissing,
@@ -392,8 +415,8 @@ class _SupplyListState extends ConsumerState<_SupplyList> {
                     : (v) => _toggle(supply, v),
               ),
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -421,8 +444,9 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -436,7 +460,7 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
             name: _name.text,
             isMissing: _missing,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -450,56 +474,31 @@ class _CreateSupplyDialogState extends ConsumerState<_CreateSupplyDialog> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return PopScope(
-      canPop: !_busy,
-      child: AlertDialog(
-        title: Text(t.tasksSupplyAddTitle),
-        content: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                key: const Key('supply-name'),
-                controller: _name,
-                autofocus: true,
-                decoration: InputDecoration(labelText: t.tasksSupplyName),
-                validator: (v) => isSupplyNameValid(v ?? '')
-                    ? null
-                    : t.tasksSupplyNameInvalid,
-              ),
-              SwitchListTile(
-                key: const Key('supply-missing-new'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(t.tasksSupplyMissing),
-                value: _missing,
-                onChanged: _busy ? null : (v) => setState(() => _missing = v),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+    return LuminaFormDialog(
+      title: t.tasksSupplyAddTitle,
+      formKey: _form,
+      busy: _busy,
+      error: _error,
+      submitKey: const Key('supply-create-submit'),
+      submitLabel: t.create,
+      onSubmit: _submit,
+      children: [
+        TextFormField(
+          key: const Key('supply-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: t.tasksSupplyName),
+          validator: (v) =>
+              isSupplyNameValid(v ?? '') ? null : t.tasksSupplyNameInvalid,
         ),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('supply-create-submit'),
-            onPressed: _busy ? null : _submit,
-            child: Text(t.create),
-          ),
-        ],
-      ),
+        SwitchListTile(
+          key: const Key('supply-missing-new'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.tasksSupplyMissing),
+          value: _missing,
+          onChanged: _busy ? null : (v) => setState(() => _missing = v),
+        ),
+      ],
     );
   }
 }
@@ -558,7 +557,7 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
       isAdmin: widget.isAdmin,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(top: LuminaSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -570,9 +569,9 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
           if (!task.isVerified)
             Text(t.tasksVerifyHint, key: const Key('task-verify-hint')),
           if (verify)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.sm),
+              child: FilledButton(
                 key: const Key('task-verify'),
                 onPressed: _busy
                     ? null
@@ -587,9 +586,9 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
             ),
           if (reopen) ...[
             Text(t.tasksReopenHint, key: const Key('task-reopen-hint')),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.sm),
+              child: OutlinedButton(
                 key: const Key('task-reopen'),
                 onPressed: _busy
                     ? null
@@ -621,25 +620,14 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
   Future<void> _confirmCancel() async {
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.tasksCancelConfirmTitle),
-        content: Text(t.tasksCancelConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('task-cancel-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.tasksCancelConfirm),
-          ),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: t.tasksCancelConfirmTitle,
+      body: t.tasksCancelConfirmBody,
+      confirmKey: const Key('task-cancel-confirm'),
+      confirmLabel: t.tasksCancelConfirm,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await container.read(tasksRepositoryProvider).cancelTask(widget.task.id);
@@ -691,10 +679,10 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
     final t = AppLocalizations.of(context);
     final inProgress = widget.task.status == TaskStatus.inProgress;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: const EdgeInsets.only(top: LuminaSpacing.sm),
       child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+        spacing: LuminaSpacing.sm,
+        runSpacing: LuminaSpacing.sm,
         children: [
           if (!inProgress)
             FilledButton.tonalIcon(
@@ -785,15 +773,15 @@ class _CancelledActionsState extends ConsumerState<_CancelledActions> {
       isAdmin: widget.isAdmin,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(top: LuminaSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(t.tasksCancelledNotice, key: const Key('task-cancelled-notice')),
           if (reopen)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.sm),
+              child: OutlinedButton(
                 key: const Key('task-reopen-cancelled'),
                 onPressed: _busy ? null : _reopen,
                 child: Text(t.tasksReopen),
@@ -860,7 +848,7 @@ class _TaskCpeSection extends ConsumerWidget {
 
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.md),
       child: Column(
         key: const Key('task-cpe-section'),
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -901,31 +889,18 @@ class _DeleteTaskButtonState extends ConsumerState<_DeleteTaskButton> {
 
   Future<void> _confirmDelete() async {
     final container = ProviderScope.containerOf(context, listen: false);
-    if (_busy) return;
     final t = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.tasksDeleteConfirmTitle),
-        content: Text(
-          widget.task.isVerified && widget.task.points > 0
-              ? '${t.tasksDeleteConfirmBody}\n\n${t.tasksDeleteConfirmPointsStay}'
-              : t.tasksDeleteConfirmBody,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.cancel),
-          ),
-          FilledButton(
-            key: const Key('task-delete-confirm'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.tasksDeleteConfirm),
-          ),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: t.tasksDeleteConfirmTitle,
+      body: widget.task.isVerified && widget.task.points > 0
+          ? '${t.tasksDeleteConfirmBody}\n\n${t.tasksDeleteConfirmPointsStay}'
+          : t.tasksDeleteConfirmBody,
+      confirmKey: const Key('task-delete-confirm'),
+      confirmLabel: t.tasksDeleteConfirm,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await container.read(tasksRepositoryProvider).deleteTask(widget.task.id);

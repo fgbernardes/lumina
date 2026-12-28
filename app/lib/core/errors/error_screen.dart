@@ -22,7 +22,8 @@ class LuminaErrorScreen extends StatelessWidget {
     return Material(
       color: theme.colorScheme.surface,
       child: Center(
-        child: Padding(
+        // Desloca-se quando o erro aparece num espaço baixo ou com letra grande.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(LuminaSpacing.lg),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),

@@ -141,7 +141,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('expenses-amount')), '10,00');
     await tester.tap(find.byKey(const Key('expenses-split')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Valores exactos').last);
+    await tester.tap(find.text('Valores exatos').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('expenses-exact-u1')));
     await tester.enterText(find.byKey(const Key('expenses-exact-u1')), '6,00');
@@ -372,12 +372,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('expenses-delete-e1')), findsOneWidget);
-      expect(find.byKey(const Key('expenses-delete-e2')), findsNothing);
-      expect(find.byKey(const Key('settlements-delete-st1')), findsNothing);
+      expect(find.byKey(const Key('expenses-menu-e1')), findsOneWidget);
+      expect(find.byKey(const Key('expenses-menu-e2')), findsNothing);
+      expect(find.byKey(const Key('settlements-menu-st1')), findsNothing);
+      // Apagar só aparece dentro do menu, nunca solto na lista.
+      expect(find.byKey(const Key('expenses-delete-e1')), findsNothing);
 
+      await tester.tap(find.byKey(const Key('expenses-menu-e1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('expenses-delete-e1')));
       await tester.pumpAndSettle();
+      expect(storeMember.calls, isNot(contains('deleteExpense:e1')));
       await tester.tap(find.byKey(const Key('expenses-delete-confirm')));
       await tester.pumpAndSettle();
       expect(storeMember.calls, contains('deleteExpense:e1'));
@@ -409,10 +414,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('settlements-delete-st1')), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const Key('settlements-delete-st1')),
-      );
+      expect(find.byKey(const Key('settlements-menu-st1')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('settlements-menu-st1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settlements-menu-st1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settlements-delete-st1')));
       await tester.pumpAndSettle();

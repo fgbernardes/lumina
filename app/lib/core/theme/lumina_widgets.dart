@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../i18n/gen/app_localizations.dart';
@@ -152,10 +154,13 @@ class LuminaCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: onTap == null
             ? content
-            : InkWell(
-                borderRadius: BorderRadius.circular(LuminaRadius.lg),
-                onTap: onTap,
-                child: content,
+            : Semantics(
+                button: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(LuminaRadius.lg),
+                  onTap: onTap,
+                  child: content,
+                ),
               ),
       ),
     );
@@ -223,9 +228,8 @@ class LuminaStatusBadge extends StatelessWidget {
           Icon(icon, size: compact ? 14 : 15, color: fg),
           SizedBox(width: compact ? 4 : 5),
           Flexible(
-            child: Text(
+            child: _WholeLabel(
               label,
-              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w700,
@@ -237,6 +241,138 @@ class LuminaStatusBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Filtro em vigor numa lista, com o botão para o tirar. Faz as vezes do
+/// `Chip` do Flutter, que corta um nome comprido em vez de o passar à linha de
+/// baixo.
+class LuminaActiveFilter extends StatelessWidget {
+  const LuminaActiveFilter({
+    super.key,
+    required this.label,
+    required this.onClear,
+    this.clearKey,
+  });
+
+  final String label;
+  final VoidCallback onClear;
+  final Key? clearKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.chipTheme.backgroundColor,
+              borderRadius: BorderRadius.circular(LuminaRadius.lg),
+              border: Border.all(color: scheme.outline),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                Icon(
+                  Icons.filter_alt_outlined,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                Flexible(child: Text(label, style: theme.chipTheme.labelStyle)),
+              ],
+            ),
+          ),
+          TextButton(
+            key: clearKey,
+            onPressed: onClear,
+            child: Text(AppLocalizations.of(context).filterClear),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Largura de [text] numa linha, já com a letra do tamanho que a pessoa
+/// escolheu no telemóvel.
+double luminaTextWidth(
+  BuildContext context,
+  String text,
+  TextStyle? style,
+  TextScaler scaler,
+) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+  final width = painter.width.ceilToDouble();
+  painter.dispose();
+  return width;
+}
+
+/// Texto que, com a letra do sistema aumentada, encolhe o que for preciso para
+/// não se partir uma palavra nem um valor em euros. Com [oneLine] encolhe até
+/// caber numa linha. Nunca fica mais pequeno do que o tamanho normal.
+class LuminaFitText extends StatelessWidget {
+  const LuminaFitText(this.text, {super.key, this.style, this.oneLine = false});
+
+  final String text;
+  final TextStyle? style;
+  final bool oneLine;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final full = DefaultTextStyle.of(context).style.merge(style);
+      final size = full.fontSize ?? 14;
+      final pieces = oneLine ? [text] : text.split(' ');
+      var scaler = MediaQuery.textScalerOf(context);
+      var scale = scaler.scale(size) / size;
+      while (scale > 1) {
+        final widest = pieces
+            .map((piece) => luminaTextWidth(context, piece, full, scaler))
+            .reduce(math.max);
+        if (widest <= box.maxWidth) break;
+        // O espaço entre letras não encolhe com elas: daí a folga e a repetição.
+        scale = math.max(1, scale * box.maxWidth / widest - 0.01);
+        scaler = scaler.clamp(maxScaleFactor: scale);
+      }
+      return Text(
+        text,
+        style: style,
+        maxLines: oneLine ? 1 : null,
+        overflow: oneLine ? TextOverflow.ellipsis : null,
+        textScaler: scaler,
+      );
+    },
+  );
+}
+
+/// Texto de uma etiqueta, sempre por inteiro. Com espaços, passa à linha de
+/// baixo; uma palavra só ou um valor em euros não se parte nem acaba em
+/// reticências: encolhe o que for preciso.
+class _WholeLabel extends StatelessWidget {
+  const _WholeLabel(this.label, {this.style});
+
+  final String label;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => label.contains(' ')
+      ? Text(label, style: style)
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, style: style),
+        );
 }
 
 /// Cabecalho de seccao com sublinhado turquesa opcional.
@@ -266,7 +402,10 @@ class LuminaSectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: theme.textTheme.titleMedium),
+                Semantics(
+                  header: true,
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
                 if (showAccent) ...[
                   const SizedBox(height: 4),
                   Container(
@@ -363,34 +502,67 @@ class LuminaStatTile extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                value,
-                maxLines: 1,
-                textAlign: TextAlign.right,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontFamily: LuminaTokens.fontDisplay,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
+            child: LuminaSplitRow(
+              start: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              end: _BigValue(value),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Número grande numa só linha. Só encolhe se nem sozinho couber na largura.
+class _BigValue extends StatelessWidget {
+  const _BigValue(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        value,
+        maxLines: 1,
+        style: theme.textTheme.headlineSmall?.copyWith(
+          fontFamily: LuminaTokens.fontDisplay,
+          fontWeight: FontWeight.w700,
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+/// Um elemento à esquerda e outro à direita. Quando não cabem lado a lado, o
+/// segundo passa para a linha de baixo com a largura toda, em vez de encolher
+/// até não se ler ou de esmagar o texto do primeiro.
+class LuminaSplitRow extends StatelessWidget {
+  const LuminaSplitRow({super.key, required this.start, required this.end});
+
+  final Widget start;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: LuminaSpacing.sm,
+      runSpacing: LuminaSpacing.xs,
+      children: [start, end],
+    ),
+  );
 }
 
 /// Ficha ou medalha calorosa de pontos em Ambar (#FFB86B) com texto
@@ -421,12 +593,12 @@ class LuminaPointsBadge extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFCA8A), LuminaTokens.ambar],
+          colors: [LuminaTokens.ambarBrilho, LuminaTokens.ambar],
         ),
         borderRadius: BorderRadius.circular(LuminaRadius.pill),
         border: Border.all(
           color: isDark
-              ? const Color(0xFFFFD8A8)
+              ? LuminaTokens.ambarMargem
               : LuminaTokens.azulPetroleo.withValues(alpha: 0.22),
           width: 1,
         ),
@@ -434,7 +606,7 @@ class LuminaPointsBadge extends StatelessWidget {
             ? const []
             : const [
                 BoxShadow(
-                  color: Color(0x26FFB86B),
+                  color: LuminaTokens.ambarSombra,
                   blurRadius: 6,
                   offset: Offset(0, 2),
                 ),
@@ -449,13 +621,15 @@ class LuminaPointsBadge extends StatelessWidget {
             color: LuminaTokens.azulPetroleo,
           ),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontFamily: LuminaTokens.fontDisplay,
-              color: LuminaTokens.azulPetroleo,
-              fontWeight: FontWeight.w800,
-              fontSize: compact ? 13 : 14,
+          Flexible(
+            child: _WholeLabel(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontFamily: LuminaTokens.fontDisplay,
+                color: LuminaTokens.azulPetroleo,
+                fontWeight: FontWeight.w800,
+                fontSize: compact ? 13 : 14,
+              ),
             ),
           ),
         ],
@@ -524,43 +698,23 @@ class LuminaCompactStatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(LuminaRadius.sm),
-                ),
-                child: Icon(icon, color: iconFg, size: 19),
+          LuminaSplitRow(
+            start: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(LuminaRadius.sm),
               ),
-              const Spacer(),
-              if (rewardStyle)
-                LuminaPointsBadge(label: value, compact: true)
-              else
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontFamily: LuminaTokens.fontDisplay,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+              child: Icon(icon, color: iconFg, size: 19),
+            ),
+            end: rewardStyle
+                ? LuminaPointsBadge(label: value, compact: true)
+                : _BigValue(value),
           ),
           const SizedBox(height: 10),
           Text(
             label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -656,6 +810,72 @@ class LuminaProgressBar extends StatelessWidget {
   }
 }
 
+/// Roda de espera com nome para o leitor de ecrã.
+class LuminaLoading extends StatelessWidget {
+  const LuminaLoading({super.key, this.padding = LuminaSpacing.lg});
+
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: EdgeInsets.all(padding),
+      child: CircularProgressIndicator(
+        semanticsLabel: AppLocalizations.of(context).loadingLabel,
+      ),
+    ),
+  );
+}
+
+/// Falhou só uma parte do ecrã: a mensagem com o botão ao lado, ou por baixo
+/// quando não cabem os dois.
+class LuminaInlineError extends StatelessWidget {
+  const LuminaInlineError({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: LuminaSpacing.sm),
+    child: LuminaSplitRow(
+      start: Text(message),
+      end: TextButton(
+        onPressed: onRetry,
+        child: Text(AppLocalizations.of(context).retry),
+      ),
+    ),
+  );
+}
+
+/// Não deu para carregar: diz o que falhou e deixa tentar outra vez. Num ecrã
+/// baixo ou com letra grande desloca-se, em vez de cortar o botão.
+class LuminaLoadError extends StatelessWidget {
+  const LuminaLoadError({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(LuminaSpacing.lg),
+    child: LuminaEmptyState(
+      icon: Icons.cloud_off_rounded,
+      title: message,
+      actionLabel: AppLocalizations.of(context).retry,
+      onAction: onRetry,
+    ),
+  );
+}
+
 /// Estado vazio acolhedor da Lumina, com suporte a mascote Estrela estatica.
 class LuminaEmptyState extends StatelessWidget {
   const LuminaEmptyState({
@@ -670,6 +890,7 @@ class LuminaEmptyState extends StatelessWidget {
     this.actionKey,
     this.onAction,
     this.secondaryActionLabel,
+    this.secondaryActionKey,
     this.onSecondaryAction,
   });
 
@@ -681,8 +902,11 @@ class LuminaEmptyState extends StatelessWidget {
   final String? actionLabel;
   final IconData? actionIcon;
   final Key? actionKey;
+
+  /// Nulo deixa o botão à vista, mas desativado.
   final VoidCallback? onAction;
   final String? secondaryActionLabel;
+  final Key? secondaryActionKey;
   final VoidCallback? onSecondaryAction;
 
   @override
@@ -743,7 +967,7 @@ class LuminaEmptyState extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                 ],
-                if (actionLabel != null && onAction != null) ...[
+                if (actionLabel != null) ...[
                   const SizedBox(height: 18),
                   actionIcon != null
                       ? FilledButton.icon(
@@ -758,10 +982,10 @@ class LuminaEmptyState extends StatelessWidget {
                           child: Text(actionLabel!),
                         ),
                 ],
-                if (secondaryActionLabel != null &&
-                    onSecondaryAction != null) ...[
+                if (secondaryActionLabel != null) ...[
                   const SizedBox(height: 10),
                   OutlinedButton(
+                    key: secondaryActionKey,
                     onPressed: onSecondaryAction,
                     child: Text(secondaryActionLabel!),
                   ),
@@ -799,7 +1023,7 @@ class LuminaLumaBanner extends StatelessWidget {
           : LuminaTokens.mentaSuave,
       borderColor: isDark
           ? LuminaTokens.escuroBordaSuave
-          : const Color(0xFFB7EDE2),
+          : LuminaTokens.mentaMargem,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [

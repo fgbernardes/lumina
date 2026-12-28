@@ -125,6 +125,31 @@ class LuminaTheme {
     final primaryBtnSide = isDark
         ? const BorderSide(color: LuminaTokens.marfim, width: 1.5)
         : BorderSide.none;
+    // Um botão desativado não leva o contorno vivo: parecia pronto a usar.
+    final primaryBtnSides = WidgetStateProperty.resolveWith<BorderSide?>(
+      (states) => states.contains(WidgetState.disabled)
+          ? BorderSide(color: borderColor)
+          : primaryBtnSide,
+    );
+
+    // Janelas por cima do ecrã (diálogos, calendário, menus e folhas): fundo do
+    // cartão, para o texto manter 4,5:1, e contorno forte, para se ver onde
+    // acabam também no modo escuro.
+    final overlaySide = BorderSide(color: fieldBorderColor, width: 1.2);
+    final overlayShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(LuminaRadius.lg),
+      side: overlaySide,
+    );
+    final menuStyle = MenuStyle(
+      backgroundColor: WidgetStatePropertyAll(cardBg),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LuminaRadius.md),
+          side: overlaySide,
+        ),
+      ),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -134,6 +159,10 @@ class LuminaTheme {
       scaffoldBackgroundColor: scaffoldBg,
       textTheme: textTheme,
       visualDensity: VisualDensity.standard,
+      // Na Web em computador o Flutter encolhe os alvos para 40 dp.
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      // Uma lista pendente desativada continua a ser informação para ler.
+      disabledColor: scheme.onSurfaceVariant,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
@@ -161,13 +190,12 @@ class LuminaTheme {
           disabledBackgroundColor: disabledBg,
           disabledForegroundColor: disabledFg,
           minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
-          side: primaryBtnSide,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(LuminaRadius.button),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(side: primaryBtnSides),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -177,25 +205,33 @@ class LuminaTheme {
           disabledForegroundColor: disabledFg,
           minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
           elevation: 0,
-          side: primaryBtnSide,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(LuminaRadius.button),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(side: primaryBtnSides),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.onSurface,
-          minimumSize: const Size(LuminaTokens.touchMin, LuminaTokens.touchMin),
-          side: BorderSide(color: fieldBorderColor, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(LuminaRadius.button),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          textStyle: textTheme.labelLarge,
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: scheme.onSurface,
+              minimumSize: const Size(
+                LuminaTokens.touchMin,
+                LuminaTokens.touchMin,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(LuminaRadius.button),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              textStyle: textTheme.labelLarge,
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? BorderSide(color: borderColor, width: 1.5)
+                    : BorderSide(color: fieldBorderColor, width: 1.5),
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -231,7 +267,7 @@ class LuminaTheme {
             return scheme.onSurface;
           }),
           side: WidgetStatePropertyAll(
-            BorderSide(color: fieldBorderColor, width: 1.2),
+            BorderSide(color: fieldBorderColor, width: 1.5),
           ),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -239,6 +275,85 @@ class LuminaTheme {
             ),
           ),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        barrierColor: scheme.scrim,
+        shape: overlayShape,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: LuminaSpacing.md,
+          vertical: LuminaSpacing.lg,
+        ),
+        iconColor: scheme.primary,
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyMedium,
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardBg,
+        modalBackgroundColor: cardBg,
+        modalBarrierColor: scheme.scrim,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: fieldBorderColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(LuminaRadius.lg),
+          ),
+          side: overlaySide,
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        shape: overlayShape,
+        headerForegroundColor: scheme.onSurface,
+        headerHeadlineStyle: textTheme.headlineSmall,
+        headerHelpStyle: textTheme.labelMedium,
+        weekdayStyle: textTheme.labelMedium,
+        dayStyle: textTheme.bodyMedium,
+        yearStyle: textTheme.bodyMedium,
+        subHeaderForegroundColor: scheme.onSurface,
+        // Com 16 lia-se «dezembro de 20...» num ecrã de 320 dp.
+        toggleButtonTextStyle: textTheme.titleSmall?.copyWith(fontSize: 15),
+        dividerColor: borderColor,
+        todayBorder: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+      menuTheme: MenuThemeData(style: menuStyle),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: textTheme.bodyMedium,
+        menuStyle: menuStyle,
+      ),
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return borderColor;
+          return states.contains(WidgetState.selected)
+              ? scheme.primary
+              : fieldBorderColor;
+        }),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return borderColor;
+          return states.contains(WidgetState.selected)
+              ? scheme.primary
+              : fieldBorderColor;
+        }),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: scheme.inverseSurface,
+          borderRadius: BorderRadius.circular(LuminaRadius.sm),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        textStyle: textTheme.labelMedium?.copyWith(
+          color: scheme.onInverseSurface,
+        ),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(fieldBorderColor),
+        radius: const Radius.circular(LuminaRadius.pill),
       ),
       popupMenuTheme: PopupMenuThemeData(
         position: PopupMenuPosition.under,
@@ -250,10 +365,7 @@ class LuminaTheme {
             : const Color(0x33263D42),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.md),
-          side: BorderSide(
-            color: isDark ? LuminaTokens.escuroBorda : LuminaTokens.bordaSuave,
-            width: 1.2,
-          ),
+          side: overlaySide,
         ),
         textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
       ),
@@ -288,13 +400,23 @@ class LuminaTheme {
           horizontal: 16,
           vertical: 14,
         ),
+        // Num telemóvel estreito a explicação do erro não cabe numa linha.
+        errorMaxLines: 8,
+        helperMaxLines: 8,
+        helperStyle: textTheme.bodySmall,
+        counterStyle: textTheme.bodySmall,
+        errorStyle: textTheme.bodySmall?.copyWith(color: scheme.error),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.field),
-          borderSide: BorderSide(color: fieldBorderColor),
+          borderSide: BorderSide(color: fieldBorderColor, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.field),
-          borderSide: BorderSide(color: fieldBorderColor),
+          borderSide: BorderSide(color: fieldBorderColor, width: 1.5),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LuminaRadius.field),
+          borderSide: BorderSide(color: borderColor, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.field),
@@ -337,7 +459,8 @@ class LuminaTheme {
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        side: BorderSide(color: borderColor),
+        side: overlaySide,
+        deleteIconColor: scheme.onSurface,
         backgroundColor: isDark
             ? LuminaTokens.escuroSuperficieSuave
             : LuminaTokens.superficieSuave,
@@ -351,7 +474,9 @@ class LuminaTheme {
         unselectedLabelColor: scheme.onSurfaceVariant,
         indicatorColor: scheme.primary,
         indicatorSize: TabBarIndicatorSize.label,
-        labelStyle: textTheme.labelLarge,
+        // Linha baixa: com a letra a 200% o nome ainda cabe na altura da barra.
+        labelStyle: textTheme.labelLarge?.copyWith(height: 1.2),
+        unselectedLabelStyle: textTheme.labelLarge?.copyWith(height: 1.2),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: isDark
@@ -413,8 +538,11 @@ class LuminaTheme {
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: LuminaTokens.marfim,
         ),
+        actionTextColor: LuminaTokens.turquesa,
+        closeIconColor: LuminaTokens.marfim,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LuminaRadius.md),
+          side: isDark ? overlaySide : BorderSide.none,
         ),
       ),
     );
@@ -484,7 +612,7 @@ class LuminaTheme {
     outline: LuminaTokens.escuroBorda,
     outlineVariant: LuminaTokens.escuroBordaSuave,
     shadow: Colors.black,
-    scrim: Colors.black87,
+    scrim: Colors.black54,
     inverseSurface: LuminaTokens.marfim,
     onInverseSurface: LuminaTokens.azulPetroleo,
     inversePrimary: LuminaTokens.verdeProfundo,

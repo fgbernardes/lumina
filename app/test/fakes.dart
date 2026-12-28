@@ -13,6 +13,7 @@ import 'package:lumina/data/repositories/dashboard_repository.dart';
 import 'package:lumina/data/repositories/expenses_repository.dart';
 import 'package:lumina/data/repositories/my_spaces_repository.dart';
 import 'package:lumina/data/repositories/points_repository.dart';
+import 'package:lumina/data/repositories/privacy_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/shopping_repository.dart';
 import 'package:lumina/data/repositories/space_invites_repository.dart';
@@ -49,6 +50,9 @@ class FakeAuth implements AuthRepository {
   AuthFailure? failWith;
   SignUpOutcome signUpOutcome = SignUpOutcome.signedIn;
   final calls = <String>[];
+
+  /// Enquanto existir, entrar, registar e pedir o email ficam em curso.
+  Completer<void>? writeGate;
   final _ctrl = StreamController<void>.broadcast();
 
   @override
@@ -74,6 +78,7 @@ class FakeAuth implements AuthRepository {
     String? from,
   }) async {
     calls.add('signInWithProvider:${provider.name}:$from');
+    if (writeGate != null) await writeGate!.future;
     if (failWith != null) throw AuthError(failWith!);
   }
 
@@ -93,6 +98,7 @@ class FakeAuth implements AuthRepository {
   @override
   Future<void> signIn({required String email, required String password}) async {
     calls.add('signIn:$email');
+    if (writeGate != null) await writeGate!.future;
     if (failWith != null) throw AuthError(failWith!);
     signedIn = true;
     _ctrl.add(null);
@@ -106,6 +112,7 @@ class FakeAuth implements AuthRepository {
     String? from,
   }) async {
     calls.add('signUp:$email:$displayName${from == null ? '' : ':$from'}');
+    if (writeGate != null) await writeGate!.future;
     if (failWith != null) throw AuthError(failWith!);
     if (signUpOutcome == SignUpOutcome.signedIn) {
       signedIn = true;
@@ -127,12 +134,14 @@ class FakeAuth implements AuthRepository {
   @override
   Future<void> resetPassword({required String email}) async {
     calls.add('resetPassword:$email');
+    if (writeGate != null) await writeGate!.future;
     if (failWith != null) throw AuthError(failWith!);
   }
 
   @override
   Future<void> updatePassword({required String password}) async {
     calls.add('updatePassword');
+    if (writeGate != null) await writeGate!.future;
     if (failWith != null) throw AuthError(failWith!);
     passwordRecovery = false;
     _ctrl.add(null);
@@ -147,6 +156,7 @@ class FakeAuth implements AuthRepository {
   @override
   Future<void> signOut() async {
     calls.add('signOut');
+    if (writeGate != null) await writeGate!.future;
     signedIn = false;
     _ctrl.add(null);
   }
@@ -159,7 +169,11 @@ class FakeSpaces implements MySpacesRepository {
   Object? createError;
   Object? updateError;
   Completer<void>? gate;
+
+  /// Enquanto existir, criar, mudar o nome e eliminar ficam em curso.
+  Completer<void>? writeGate;
   int listCalls = 0;
+  final createCalls = <String>[];
 
   @override
   Future<List<SpaceSummary>> listMine() async {
@@ -171,6 +185,8 @@ class FakeSpaces implements MySpacesRepository {
 
   @override
   Future<String> create({required String name, required SpaceKind kind}) async {
+    createCalls.add(name);
+    if (writeGate != null) await writeGate!.future;
     if (createError != null) throw createError!;
     final id = 's${spaces.length + 1}';
     spaces.add(
@@ -186,6 +202,7 @@ class FakeSpaces implements MySpacesRepository {
   @override
   Future<void> rename({required String spaceId, required String name}) async {
     renameCalls.add((spaceId: spaceId, name: name.trim()));
+    if (writeGate != null) await writeGate!.future;
     if (updateError != null) throw updateError!;
     spaces = [
       for (final s in spaces)
@@ -205,6 +222,7 @@ class FakeSpaces implements MySpacesRepository {
   @override
   Future<void> delete({required String spaceId}) async {
     deleteCalls.add(spaceId);
+    if (writeGate != null) await writeGate!.future;
     if (deleteError != null) throw deleteError!;
     spaces = spaces.where((s) => s.id != spaceId).toList();
   }
@@ -303,7 +321,14 @@ class FakeTasks implements TasksRepository {
   Object? verifyError;
   Object? reopenError;
   Completer<void>? gate;
+
+  /// Enquanto existir, as ações sobre tarefas e materiais ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
+
+  Future<void> _write() async {
+    if (writeGate != null) await writeGate!.future;
+  }
 
   @override
   Future<List<Task>> listForSpace(String spaceId) async {
@@ -327,6 +352,7 @@ class FakeTasks implements TasksRepository {
     if (dueAt != null) calls.add('create-due');
     if (assigneeId != null) calls.add('create-assignee:$assigneeId');
     if (points != null) calls.add('create-points:$points');
+    await _write();
     if (createError != null) throw createError!;
     final task = Task(
       id: 't${tasks.length + 1}',
@@ -374,6 +400,7 @@ class FakeTasks implements TasksRepository {
     if (updatePoints && points != null) {
       calls.add('update-points:$taskId:$points');
     }
+    await _write();
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
       zoneId: nextZone,
@@ -389,6 +416,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> startTask(String taskId) async {
     calls.add('start:$taskId');
+    await _write();
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(status: TaskStatus.inProgress);
@@ -397,6 +425,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> markDone(String taskId) async {
     calls.add('done:$taskId');
+    await _write();
     if (completeError != null) throw completeError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
@@ -410,6 +439,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> verifyTask(String taskId) async {
     calls.add('verify:$taskId');
+    await _write();
     if (verifyError != null) throw verifyError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
@@ -419,6 +449,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> deleteTask(String taskId) async {
     calls.add('delete:$taskId');
+    await _write();
     if (deleteError != null) throw deleteError!;
     tasks.removeWhere((t) => t.id == taskId);
     supplies.removeWhere((s) => s.taskId == taskId);
@@ -427,6 +458,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> cancelTask(String taskId) async {
     calls.add('cancel:$taskId');
+    await _write();
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
     tasks[i] = tasks[i].copyWith(
@@ -440,6 +472,7 @@ class FakeTasks implements TasksRepository {
   @override
   Future<void> reopen(String taskId) async {
     calls.add('reopen:$taskId');
+    await _write();
     if (reopenError != null) throw reopenError!;
     final i = tasks.indexWhere((t) => t.id == taskId);
     if (i < 0) return;
@@ -479,6 +512,7 @@ class FakeTasks implements TasksRepository {
     bool isMissing = true,
   }) async {
     calls.add('addSupply:$taskId:${name.trim()}:$isMissing');
+    await _write();
     if (addSupplyError != null) throw addSupplyError!;
     final supply = TaskSupply(
       id: 'm${supplies.length + 1}',
@@ -498,6 +532,7 @@ class FakeTasks implements TasksRepository {
     required bool isMissing,
   }) async {
     calls.add('setMissing:$supplyId:$isMissing');
+    await _write();
     if (setMissingError != null) throw setMissingError!;
     final i = supplies.indexWhere((s) => s.id == supplyId);
     if (i < 0) return;
@@ -513,7 +548,14 @@ class FakeShopping implements ShoppingRepository {
   Object? buyError;
   Completer<void>? gate;
   Completer<void>? createGate;
+
+  /// Enquanto existir, comprar, editar, cancelar e apagar ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
+
+  Future<void> _write() async {
+    if (writeGate != null) await writeGate!.future;
+  }
 
   @override
   Future<List<ShoppingItem>> listForSpace(String spaceId) async {
@@ -545,6 +587,7 @@ class FakeShopping implements ShoppingRepository {
   @override
   Future<void> updateQuantity(String itemId, {required num quantity}) async {
     calls.add('qty:$itemId:$quantity');
+    await _write();
     final i = items.indexWhere((x) => x.id == itemId);
     if (i < 0) return;
     items[i] = items[i].copyWith(quantity: quantity);
@@ -553,6 +596,7 @@ class FakeShopping implements ShoppingRepository {
   @override
   Future<void> cancelItem(String itemId) async {
     calls.add('cancel:$itemId');
+    await _write();
     final i = items.indexWhere((x) => x.id == itemId);
     if (i < 0) return;
     items[i] = items[i].copyWith(
@@ -564,12 +608,14 @@ class FakeShopping implements ShoppingRepository {
   @override
   Future<void> deleteItem(String itemId) async {
     calls.add('delete:$itemId');
+    await _write();
     items.removeWhere((x) => x.id == itemId);
   }
 
   @override
   Future<void> markBought(String itemId) async {
     calls.add('bought:$itemId');
+    await _write();
     if (buyError != null) throw buyError!;
     final i = items.indexWhere((it) => it.id == itemId);
     if (i < 0) return;
@@ -600,8 +646,16 @@ class FakeExpenseStore implements ExpenseStore {
   Object? settleListError;
   Object? settlePeopleError;
   Object? settleCreateError;
+  Object? deleteError;
   Completer<void>? gate;
+
+  /// Enquanto existir, criar, acertar e eliminar ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
+
+  Future<void> _write() async {
+    if (writeGate != null) await writeGate!.future;
+  }
 
   @override
   Future<List<Expense>> listForSpace(String spaceId) async {
@@ -624,6 +678,7 @@ class FakeExpenseStore implements ExpenseStore {
     String? taskId,
   }) async {
     calls.add('create:${title.trim()}:$amountCents:${split.name}');
+    await _write();
     if (createError != null) throw createError!;
     final id = 'e${items.length + 1}';
     items.add(
@@ -648,6 +703,8 @@ class FakeExpenseStore implements ExpenseStore {
   @override
   Future<void> deleteExpense(String expenseId) async {
     calls.add('deleteExpense:$expenseId');
+    await _write();
+    if (deleteError != null) throw deleteError!;
     items.removeWhere((e) => e.id == expenseId);
     balance = 0;
   }
@@ -655,6 +712,8 @@ class FakeExpenseStore implements ExpenseStore {
   @override
   Future<void> deleteSettlement(String settlementId) async {
     calls.add('deleteSettlement:$settlementId');
+    await _write();
+    if (deleteError != null) throw deleteError!;
     settlements.removeWhere((s) => s.id == settlementId);
     balance = 0;
   }
@@ -693,6 +752,7 @@ class FakeExpenseStore implements ExpenseStore {
     required int amountCents,
   }) async {
     calls.add('settle:$fromUser:$toUser:$amountCents');
+    await _write();
     if (settleCreateError != null) throw settleCreateError!;
     final s = Settlement(
       id: 'st${settlements.length + 1}',
@@ -715,7 +775,14 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   List<SpaceMember> members;
   Object? listError;
   Completer<void>? gate;
+
+  /// Enquanto existir, as mudanças aos membros ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
+
+  Future<void> _write() async {
+    if (writeGate != null) await writeGate!.future;
+  }
 
   Object? visibilityError;
 
@@ -771,6 +838,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   @override
   Future<void> leaveSpace(String spaceId) async {
     leaveCalls.add(spaceId);
+    await _write();
     if (leaveError != null) throw leaveError!;
     members = members.where((m) => m.userId != 'u1').toList();
   }
@@ -778,6 +846,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   @override
   Future<void> setRole(String spaceId, String userId, SpaceRole role) async {
     roleCalls.add((spaceId: spaceId, userId: userId, role: role));
+    await _write();
     if (roleError != null) throw roleError!;
     members = [
       for (final m in members)
@@ -788,6 +857,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
   @override
   Future<void> removeMember(String spaceId, String userId) async {
     removeCalls.add((spaceId: spaceId, userId: userId));
+    await _write();
     if (removeError != null) throw removeError!;
     members = members.where((m) => m.userId != userId).toList();
   }
@@ -801,6 +871,7 @@ class FakeSpaceMembers implements SpaceMembersRepository {
     required String newOwnerUserId,
   }) async {
     transferCalls.add((spaceId: spaceId, newOwnerUserId: newOwnerUserId));
+    await _write();
     if (transferError != null) throw transferError!;
     members = [
       for (final m in members)
@@ -824,6 +895,9 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
   Object? revokeError;
   Object? acceptError;
   Completer<void>? createGate;
+
+  /// Enquanto existir, anular e aceitar convites ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
   final revokedTokens = <String>{};
   int _seq = 0;
@@ -864,6 +938,7 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
     required String inviteId,
   }) async {
     calls.add('revoke:$spaceId:$inviteId');
+    if (writeGate != null) await writeGate!.future;
     if (revokeError != null) throw revokeError!;
     for (final i in pending) {
       if (i.id == inviteId && i.spaceId == spaceId) {
@@ -879,6 +954,7 @@ class FakeSpaceInvites implements SpaceInvitesRepository {
   Future<String> accept(String token) async {
     final normalized = normalizeInviteToken(token);
     calls.add('accept:$normalized');
+    if (writeGate != null) await writeGate!.future;
     if (acceptError != null) throw acceptError!;
     if (revokedTokens.contains(normalized)) {
       throw StateError('Convite inválido');
@@ -1094,8 +1170,15 @@ class FakeLumaStore implements LumaStore {
   Object? rejectError;
   Object? saveRuleError;
   Completer<void>? gate;
+
+  /// Enquanto existir, propor, rever e gravar regras ficam em curso.
+  Completer<void>? writeGate;
   final calls = <String>[];
   int _ids = 0;
+
+  Future<void> _write() async {
+    if (writeGate != null) await writeGate!.future;
+  }
 
   String _next(String prefix) {
     _ids += 1;
@@ -1120,6 +1203,7 @@ class FakeLumaStore implements LumaStore {
     required DateTime end,
   }) async {
     calls.add('propose:$spaceId:${formatIsoDate(start)}:${formatIsoDate(end)}');
+    await _write();
     if (proposeError != null) throw proposeError!;
     if (!isProposalPeriodValid(start, end)) {
       throw StateError('period');
@@ -1161,6 +1245,7 @@ class FakeLumaStore implements LumaStore {
   @override
   Future<int> approve(String proposalId) async {
     calls.add('approve:$proposalId');
+    await _write();
     if (approveError != null) throw approveError!;
     final current = proposals.where((p) => p.id == proposalId).firstOrNull;
     if (current == null || !current.isPending) {
@@ -1179,6 +1264,7 @@ class FakeLumaStore implements LumaStore {
   @override
   Future<void> reject(String proposalId) async {
     calls.add('reject:$proposalId');
+    await _write();
     if (rejectError != null) throw rejectError!;
     final current = proposals.where((p) => p.id == proposalId).firstOrNull;
     if (current == null || !current.isPending) {
@@ -1218,6 +1304,7 @@ class FakeLumaStore implements LumaStore {
     bool active = true,
   }) async {
     calls.add('create-rule:${title.trim()}');
+    await _write();
     if (saveRuleError != null) throw saveRuleError!;
     final issue = taskRuleIssue(
       title: title,
@@ -1267,6 +1354,7 @@ class FakeLumaStore implements LumaStore {
     required bool active,
   }) async {
     calls.add('update-rule:$ruleId');
+    await _write();
     if (saveRuleError != null) throw saveRuleError!;
     final issue = taskRuleIssue(
       title: title,
@@ -1314,6 +1402,7 @@ class FakeLumaStore implements LumaStore {
   @override
   Future<void> deleteRule(String ruleId) async {
     calls.add('deleteRule:$ruleId');
+    await _write();
     if (deleteRuleError != null) throw deleteRuleError!;
     rules = rules.where((r) => r.id != ruleId).toList();
   }
@@ -1324,6 +1413,9 @@ class FakePoints implements PointsRepository {
   List<PointsEvent> events;
   Object? listError;
   Object? adjustError;
+
+  /// Enquanto existir, o acerto de pontos fica em curso.
+  Completer<void>? writeGate;
   final adjustCalls =
       <({String spaceId, String userId, int points, String note})>[];
 
@@ -1349,6 +1441,7 @@ class FakePoints implements PointsRepository {
       points: points,
       note: note,
     ));
+    if (writeGate != null) await writeGate!.future;
     if (adjustError != null) throw adjustError!;
     events.insert(
       0,
@@ -1370,6 +1463,7 @@ class FakeAccount implements AccountRepository {
   String displayName;
   Object? loadError;
   Object? saveError;
+  Completer<void>? saveGate;
   final saveCalls = <String>[];
 
   @override
@@ -1381,6 +1475,7 @@ class FakeAccount implements AccountRepository {
   @override
   Future<void> updateDisplayName(String name) async {
     saveCalls.add(name.trim());
+    if (saveGate != null) await saveGate!.future;
     if (saveError != null) throw saveError!;
     displayName = name.trim();
   }
@@ -1394,6 +1489,24 @@ class FakeAccount implements AccountRepository {
     deleteCalls++;
     if (deleteGate != null) await deleteGate!.future;
     if (deleteError != null) throw deleteError!;
+  }
+}
+
+class FakePrivacy implements PrivacyRepository {
+  Object? error;
+  Completer<void>? gate;
+  int calls = 0;
+  Map<String, dynamic> data = {
+    'user_id': 'u1',
+    'profile': {'display_name': 'Ana Silva', 'locale': 'pt-PT'},
+  };
+
+  @override
+  Future<Map<String, dynamic>> exportMyData() async {
+    calls++;
+    if (gate != null) await gate!.future;
+    if (error != null) throw error!;
+    return data;
   }
 }
 
@@ -1412,6 +1525,7 @@ Widget scoped(
   LumaStore? luma,
   PointsRepository? points,
   AccountRepository? account,
+  PrivacyRepository? privacy,
   DateTime Function()? clock,
   Stream<Uri>? deepLinks,
 }) => ProviderScope(
@@ -1437,6 +1551,7 @@ Widget scoped(
     lumaStoreProvider.overrideWithValue(luma ?? FakeLumaStore()),
     pointsRepositoryProvider.overrideWithValue(points ?? FakePoints()),
     accountRepositoryProvider.overrideWithValue(account ?? FakeAccount()),
+    privacyRepositoryProvider.overrideWithValue(privacy ?? FakePrivacy()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (deepLinks != null) deepLinksProvider.overrideWithValue(deepLinks),
   ],

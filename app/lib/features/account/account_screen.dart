@@ -11,6 +11,8 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/providers.dart';
 import '../../shared/widgets/lumina_back_button.dart';
+import '../../shared/widgets/lumina_dialogs.dart';
+import '../../shared/widgets/lumina_page_list.dart';
 
 /// Ecrã «A minha conta»: email (leitura), nome editável (1..60),
 /// terminar sessão e eliminar a conta (R-25).
@@ -24,8 +26,11 @@ class AccountScreen extends ConsumerStatefulWidget {
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  bool _initialized = false;
+
+  /// Nome gravado na conta. Nulo enquanto o perfil não chega.
+  String? _savedName;
   bool _busy = false;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -34,18 +39,26 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     super.dispose();
   }
 
+  /// Só há o que guardar quando o nome escrito é outro e não está vazio.
+  bool get _canSave {
+    final typed = _name.text.trim();
+    return !_busy && typed.isNotEmpty && typed != _savedName;
+  }
+
   Future<void> _save() async {
+    if (!_canSave) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
+    final name = _name.text.trim();
     setState(() {
       _busy = true;
+      _saving = true;
       _error = null;
     });
     try {
-      await container
-          .read(accountRepositoryProvider)
-          .updateDisplayName(_name.text.trim());
+      await container.read(accountRepositoryProvider).updateDisplayName(name);
+      _savedName = name;
       container.invalidate(myDisplayNameProvider);
       final spaceId = container.read(currentSpaceProvider);
       if (spaceId != null) {
@@ -64,11 +77,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _saving = false;
+        });
+      }
     }
   }
 
   Future<void> _signOut() async {
+    if (_busy) return;
     final t = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
@@ -91,8 +110,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      final deleted = await showDialog<bool>(
-        context: context,
+      final deleted = await openDialog<bool>(
+        context,
         barrierDismissible: false,
         builder: (_) => const _DeleteAccountDialog(),
       );
@@ -117,10 +136,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const LuminaBackButton(),
-        title: Text(t.navAccount),
+        title: LuminaFitText(t.navAccount, oneLine: true),
       ),
       body: profile.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LuminaLoading(),
         error: (e, _) => Padding(
           padding: const EdgeInsets.all(LuminaSpacing.lg),
           child: LuminaEmptyState(
@@ -130,12 +149,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
         ),
         data: (displayName) {
-          if (!_initialized) {
-            _name.text = displayName;
-            _initialized = true;
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          if (_savedName == null) _name.text = _savedName = displayName;
+          return LuminaPageList(
             children: [
               LuminaCard(
                 child: Form(
@@ -162,6 +177,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         key: const Key('account-name'),
                         controller: _name,
                         maxLength: kMaxDisplayNameLength,
+                        autofillHints: const [AutofillHints.name],
+                        // Com o botão desativado, é o campo que explica porquê.
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        onFieldSubmitted: (_) => _save(),
                         decoration: InputDecoration(
                           labelText: t.accountName,
                           floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -176,18 +195,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 8),
-                        Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
+                        LuminaErrorText(_error!),
                       ],
                       const SizedBox(height: 12),
-                      FilledButton(
-                        key: const Key('account-save'),
-                        onPressed: _busy ? null : _save,
-                        child: Text(t.accountSave),
+                      ListenableBuilder(
+                        listenable: _name,
+                        builder: (_, _) => FilledButton(
+                          key: const Key('account-save'),
+                          onPressed: _canSave ? _save : null,
+                          child: LuminaBusyLabel(
+                            busy: _saving,
+                            child: Text(t.accountSave),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -214,10 +234,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               const SizedBox(height: 24),
               OutlinedButton.icon(
                 key: const Key('account-delete'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                  side: BorderSide(color: Theme.of(context).colorScheme.error),
-                ),
+                style: luminaDestructiveOutlineStyle(context),
                 onPressed: _busy ? null : _deleteAccount,
                 icon: const Icon(Icons.delete_forever_outlined),
                 label: Text(t.accountDelete),
@@ -253,7 +270,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
     });
     try {
       await ref.read(accountRepositoryProvider).deleteAccount();
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) closeDialog(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -293,39 +310,26 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
             Text(t.accountDeleteSpaces),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  _error!,
-                  key: const Key('account-delete-error'),
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
+              LuminaErrorText(_error!, key: const Key('account-delete-error')),
             ],
           ],
         ),
         actions: [
           TextButton(
             key: const Key('account-delete-cancel'),
-            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            autofocus: true,
+            onPressed: _busy ? null : () => closeDialog(context, false),
             child: Text(t.cancel),
           ),
           FilledButton(
             key: const Key('account-delete-confirm'),
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-              foregroundColor: scheme.onError,
-            ),
+            style: luminaDestructiveStyle(context),
             onPressed: _busy ? null : _delete,
-            child: _busy
-                ? SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: t.accountDeleteBusy,
-                    ),
-                  )
-                : Text(t.accountDeleteConfirm),
+            child: LuminaBusyLabel(
+              busy: _busy,
+              busyLabel: t.accountDeleteBusy,
+              child: Text(t.accountDeleteConfirm),
+            ),
           ),
         ],
       ),
@@ -411,7 +415,6 @@ class _AppearanceOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -425,11 +428,7 @@ class _AppearanceOption extends StatelessWidget {
             borderRadius: BorderRadius.circular(LuminaRadius.sm),
             side: selected
                 ? BorderSide(color: scheme.primary, width: 2)
-                : BorderSide(
-                    color: isDark
-                        ? LuminaTokens.escuroBordaSuave
-                        : LuminaTokens.bordaSuave,
-                  ),
+                : BorderSide(color: scheme.outline),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
