@@ -148,6 +148,8 @@ insert into decor_catalog (key, kind, category, width, height, color_parts, extr
   ('piano',       'object', 'living', 2, 1, '{body}', '{}',              50,   true,  60),
   ('plant_cedro', 'object', 'plants', 1, 1, '{pot}',  '{pebbles_white}', null, false, 61);
 insert into decor_catalog (key, kind) values ('floor_mosaico', 'floor');
+-- Desde a 0053, uma peça premium nova tem de estar desbloqueada
+insert into space_unlocks (space_id, item_key) values ('00000000-0000-0000-0000-00000046000a', 'piano');
 select pg_temp.sou(1);
 select lives_ok($$ select pg_temp.grava(jsonb_build_array(
     pg_temp.obj(1, 'chair', '{"colors": {"seat": "color_amber"}}'),

@@ -153,6 +153,9 @@ select is((select string_agg(policyname, ', ' order by policyname) from pg_polic
               and tablename not in ('decor_catalog', 'feature_flags')  -- novas na 0046
               and tablename not in ('goal_catalog', 'space_goals', 'space_goal_steps', 'space_unlocks',
                                      'space_animals', 'child_profiles', 'child_tasks')  -- novas da 0047 à 0049
+              and tablename not in ('maintenance_catalog', 'maintenance_items', 'maintenance_proposals', 'member_availability',
+                                     'shopping_mutes', 'avatar_premium_items', 'person_unlocks', 'special_editions',
+                                     'edition_spaces', 'edition_guests', 'edition_invites')  -- novas da 0050 à 0053
               and (tablename, policyname) not in (select tabela, politica from antes)),
   'spaces_delete, spaces_update, supplies_select', 'só ficam por comparar as três políticas que a 0045 não muda');
 
@@ -179,7 +182,7 @@ select is((select string_agg(policyname, ', ' order by policyname) from pg_polic
   null, 'nenhuma política chama uma função por cada linha');
 select is((select count(*)::int from pg_policies
             where schemaname = 'public' and with_check ~ '(is_member|is_admin)\('
-              and tablename not in ('space_animals', 'child_profiles')), 19,  -- novas na 0048 e na 0049
+              and tablename not in ('space_animals', 'child_profiles', 'maintenance_items', 'shopping_mutes')), 19,  -- novas da 0048 à 0052
   'as regras do que se grava (with check) ficaram como estavam');
 select pg_temp.sou(2);
 select set_eq($$ select my_space_ids() $$, $$ select pg_temp.casa(n) from unnest(array[1, 2]) n $$, 'my_space_ids: os espaços da pessoa');

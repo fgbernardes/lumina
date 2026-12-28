@@ -1,4 +1,4 @@
--- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0049).
+-- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0053).
 -- Cada restrição CHECK é posta à prova no valor que ainda passa e no primeiro
 -- que já não passa, e cada chave única com um repetido. Corre como dono das
 -- tabelas: o que segura aqui é a base de dados, mesmo que uma RPC se engane.
@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(205);
+select plan(231);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -52,9 +52,19 @@ insert into zones (id, floorplan_id, space_id, name, x, y, width, height) values
 insert into child_profiles (id, space_id, name) values
   ('00000000-0000-0000-0000-000000005171', '00000000-0000-0000-0000-000000005101', 'Rita');
 
+insert into maintenance_items (id, space_id, title, every_count) values
+  ('00000000-0000-0000-0000-000000005181', '00000000-0000-0000-0000-000000005101', 'Caldeira', 12);
+
 -- Modelos de comando: %s leva o valor a experimentar
 create temp table modelos (alvo text primary key, comando text) on commit drop;
 insert into modelos values
+  ('manutenção',        $$insert into maintenance_items (space_id, title, points, every_count, every_unit, notice_days) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('manutenção.aviso',  $$insert into maintenance_proposals (item_id, due_on, status) values ('00000000-0000-0000-0000-000000005181', '2026-12-01', 'pending'), ('00000000-0000-0000-0000-000000005181', '2026-12-01', %s)$$),
+  ('disponibilidade',   $$insert into member_availability (space_id, user_id, level, away_from, away_until) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', %s)$$),
+  ('silenciar',         $$insert into shopping_mutes (space_id, name) values ('00000000-0000-0000-0000-000000005101', %s)$$),
+  ('avatar.premium',    $$insert into avatar_premium_items (key, price_cents) values ('avatar-coroa-01', %s)$$),
+  ('edição',            $$insert into special_editions (key, name, invite_prefix) values ('outra', 'Outra', %s)$$),
+  ('edição.convite',    $$insert into edition_invites (edition_key, space_id, code, guest_name, email) values ('lumina_ava', '00000000-0000-0000-0000-000000005101', 'AVAana1', 'Ana', 'ana@test.pt'), ('lumina_ava', '00000000-0000-0000-0000-000000005101', %s)$$),
   ('peça.recompensa',   $$insert into decor_catalog (key, kind, category, width, height, is_reward, is_premium, price_cents) values ('piano', 'object', 'living', 1, 1, true, %s)$$),
   ('meta.catálogo',     $$insert into goal_catalog (key, metric, target, reward_key) values (%s)$$),
   ('meta.espaço',       $$insert into space_goals (space_id, goal_key, target, progress, completed_at) values ('00000000-0000-0000-0000-000000005101', %s)$$),
@@ -321,6 +331,35 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('criança.tarefa', $$'Pôr a mesa', 'perdida', now(), null$$, 'child_tasks_status_check', 'tarefa de criança: estado que não existe'),
   ('criança.tarefa', $$'Pôr a mesa', 'done', null, null$$,     'child_tasks_dates_check',  'tarefa de criança: feita sem data'),
   ('criança.tarefa', $$'Pôr a mesa', 'done', now(), now()$$,   'child_tasks_dates_check',  'tarefa de criança: confirmada sem o dizer'),
+  -- Manutenção (0050)
+  ('manutenção', $$repeat('a', 120), 0, 1, 'day', 0$$,     'aceite', 'manutenção: tudo no mínimo e título no limite'),
+  ('manutenção', $$'Portão', 100, 365, 'month', 90$$,      'aceite', 'manutenção: tudo no máximo'),
+  ('manutenção', $$repeat('a', 121), 0, 1, 'day', 0$$,     'maintenance_items_title_check',       'manutenção: título comprido demais'),
+  ('manutenção', $$' ', 0, 1, 'day', 0$$,                  'maintenance_items_title_check',       'manutenção: título só com espaços'),
+  ('manutenção', $$'Portão', 101, 1, 'day', 0$$,           'maintenance_items_points_check',      'manutenção: 101 pontos'),
+  ('manutenção', $$'Portão', 10, 0, 'day', 0$$,            'maintenance_items_every_count_check', 'manutenção: de 0 em 0 dias'),
+  ('manutenção', $$'Portão', 10, 366, 'day', 0$$,          'maintenance_items_every_count_check', 'manutenção: intervalo grande demais'),
+  ('manutenção', $$'Portão', 10, 1, 'day', 91$$,           'maintenance_items_notice_days_check', 'manutenção: aviso com 91 dias'),
+  ('manutenção', $$'Portão', 10, 1, 'year', 0$$,           'maintenance_items_every_unit_check',  'manutenção: uma unidade que não existe'),
+  ('manutenção.aviso', $$'rejected'$$, 'aceite',                            'manutenção: uma proposta à espera e outra já revista'),
+  ('manutenção.aviso', $$'pending'$$,  'maintenance_proposals_one_pending', 'manutenção: duas propostas à espera'),
+  -- Disponibilidade e compras sugeridas (0051, 0052)
+  ('disponibilidade', $$'half', null, null$$,                 'aceite',                          'disponibilidade: metade, sem ausência'),
+  ('disponibilidade', $$'all', '2026-12-10', '2026-12-10'$$,  'aceite',                          'disponibilidade: ausente um dia'),
+  ('disponibilidade', $$'nunca', null, null$$,                'member_availability_level_check', 'disponibilidade: um nível que não existe'),
+  ('disponibilidade', $$'all', '2026-12-10', null$$,          'member_availability_away_check',  'disponibilidade: ausência sem fim'),
+  ('disponibilidade', $$'all', '2026-12-10', '2026-12-09'$$,  'member_availability_away_check',  'disponibilidade: ausência que acaba antes de começar'),
+  ('silenciar', $$repeat('a', 80)$$, 'aceite',                    'compras: nome no limite'),
+  ('silenciar', $$repeat('a', 81)$$, 'shopping_mutes_name_check', 'compras: nome comprido demais'),
+  -- Desbloqueios e edições (0053)
+  ('avatar.premium', 'null', 'aceite',                                 'peça de avatar: ainda sem preço'),
+  ('avatar.premium', '0',    'avatar_premium_items_price_cents_check', 'peça de avatar: a zero'),
+  ('edição', $$'XPTO'$$, 'aceite',                               'edição: prefixo com maiúsculas'),
+  ('edição', $$'AV4'$$,  'special_editions_invite_prefix_check', 'edição: prefixo com um número'),
+  ('edição.convite', $$'AVArui2', 'Rui', 'rui@test.pt'$$, 'aceite',                          'convite de edição: dois diferentes'),
+  ('edição.convite', $$'avaANA1', 'Rui', 'rui@test.pt'$$, 'edition_invites_code',             'convite de edição: o mesmo código com outras maiúsculas'),
+  ('edição.convite', $$'AVArui2', ' ', 'rui@test.pt'$$,   'edition_invites_guest_name_check', 'convite de edição: sem nome'),
+  ('edição.convite', $$'AVArui2', 'Rui', 'rui'$$,         'edition_invites_email_check',      'convite de edição: email inválido'),
   -- Pedidos numerados (0044)
   ('despesa.pedido', 'null::uuid',                                      'aceite',                  'despesa: dois pedidos sem número, como na app 1.0'),
   ('despesa.pedido', $$'00000000-0000-0000-0000-0000000051e1'::uuid$$,  'expenses_request_idx',    'despesa: dois pedidos com o mesmo número'),
