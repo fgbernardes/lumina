@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
+import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
 import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
 import 'package:lumina/features/avatar_editor/avatar_editor.dart';
 import 'package:lumina/features/avatar_editor/avatar_editor_preview.dart';
@@ -26,6 +29,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('pt', 'PT'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         theme: theme,
         home: MediaQuery(
           data: MediaQueryData(
@@ -42,6 +53,12 @@ void main() {
       ),
     );
     await tester.pump();
+  }
+
+  AvatarEditorStrings strings(WidgetTester tester) {
+    return AvatarEditorStrings.of(
+      tester.element(find.byType(LuminaAvatarEditor)),
+    );
   }
 
   void expectNoOverflow(WidgetTester tester) {
@@ -167,19 +184,19 @@ void main() {
 
     await tester.tap(find.byKey(AvatarEditorKeys.save));
     await tester.pump();
-    expect(find.text(AvatarEditorStrings.saving), findsOneWidget);
-    expect(find.text(AvatarEditorStrings.saved), findsNothing);
+    expect(find.text(strings(tester).saving), findsOneWidget);
+    expect(find.text(strings(tester).saved), findsNothing);
     await tester.pump(const Duration(milliseconds: 80));
-    expect(find.text(AvatarEditorStrings.saveFailed), findsOneWidget);
-    expect(find.text(AvatarEditorStrings.retry), findsOneWidget);
+    expect(find.text(strings(tester).saveFailed), findsOneWidget);
+    expect(find.text(strings(tester).retry), findsOneWidget);
     expect(calls, 1);
 
     fail = false;
     await tester.tap(find.byKey(AvatarEditorKeys.retry));
     await tester.pump();
-    expect(find.text(AvatarEditorStrings.saved), findsNothing);
+    expect(find.text(strings(tester).saved), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text(AvatarEditorStrings.saved), findsOneWidget);
+    expect(find.text(strings(tester).saved), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -200,7 +217,7 @@ void main() {
     await tester.pump();
     expect(calls, 1);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text(AvatarEditorStrings.saved), findsOneWidget);
+    expect(find.text(strings(tester).saved), findsOneWidget);
     expect(calls, 1);
   });
 
@@ -214,12 +231,12 @@ void main() {
       theme: LuminaTheme.light(),
       onCancel: () => cancelled += 1,
     );
-    expect(find.text(AvatarEditorStrings.noChanges), findsOneWidget);
-    expect(find.text(AvatarEditorStrings.nothingToUndo), findsOneWidget);
+    expect(find.text(strings(tester).noChanges), findsOneWidget);
+    expect(find.text(strings(tester).nothingToUndo), findsOneWidget);
 
     await tester.tap(find.byKey(AvatarEditorKeys.back));
     await tester.pumpAndSettle();
-    expect(find.text(AvatarEditorStrings.leaveTitle), findsNothing);
+    expect(find.text(strings(tester).leaveTitle), findsNothing);
     expect(cancelled, 1);
 
     await pumpEditor(
@@ -246,19 +263,168 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(AvatarEditorKeys.back));
     await tester.pumpAndSettle();
-    expect(find.text(AvatarEditorStrings.leaveTitle), findsOneWidget);
-    expect(find.text(AvatarEditorStrings.keepEditing), findsOneWidget);
-    expect(find.text(AvatarEditorStrings.leave), findsOneWidget);
+    expect(find.text(strings(tester).leaveTitle), findsOneWidget);
+    expect(find.text(strings(tester).keepEditing), findsOneWidget);
+    expect(find.text(strings(tester).leave), findsOneWidget);
 
-    await tester.tap(find.text(AvatarEditorStrings.keepEditing));
+    await tester.tap(find.text(strings(tester).keepEditing));
     await tester.pumpAndSettle();
-    expect(find.text(AvatarEditorStrings.leaveTitle), findsNothing);
+    expect(find.text(strings(tester).leaveTitle), findsNothing);
     expect(cancelled, 1);
 
     await tester.tap(find.byKey(AvatarEditorKeys.back));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(AvatarEditorStrings.leave));
+    await tester.tap(find.text(strings(tester).leave));
     await tester.pumpAndSettle();
     expect(cancelled, 2);
+  });
+
+  testWidgets('o voltar do sistema pede confirmação quando há alterações', (
+    tester,
+  ) async {
+    var cancelled = 0;
+    await pumpEditor(
+      tester,
+      size: const Size(360, 800),
+      theme: LuminaTheme.light(),
+      onCancel: () => cancelled += 1,
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(strings(tester).leaveTitle), findsNothing);
+    expect(cancelled, 1);
+
+    await pumpEditor(
+      tester,
+      size: const Size(360, 800),
+      theme: LuminaTheme.light(),
+      onCancel: () => cancelled += 1,
+    );
+    final body =
+        (tester
+                    .widget<AvatarEditorProvisionalPreview>(
+                      find.byType(AvatarEditorProvisionalPreview),
+                    )
+                    .recipe
+                as PersonAvatarRecipe)
+            .layers
+            .body;
+    final other = body == 'avatar-corpo-01'
+        ? 'avatar-corpo-02'
+        : 'avatar-corpo-01';
+    final card = find.byKey(AvatarEditorKeys.option(other));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(strings(tester).leaveTitle), findsOneWidget);
+    expect(cancelled, 1);
+
+    await tester.tap(find.text(strings(tester).keepEditing));
+    await tester.pumpAndSettle();
+    expect(find.text(strings(tester).leaveTitle), findsNothing);
+  });
+
+  testWidgets('uma initialRecipe nova atualiza o controlador', (tester) async {
+    final first = defaultPersonAvatar('ana').withHair('avatar-cabelo-01');
+    final second = defaultPersonAvatar('nuno').withHair('avatar-cabelo-05');
+    var recipe = first;
+    late StateSetter setRecipe;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'PT'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setRecipe = setState;
+            return LuminaAvatarEditor(
+              initialRecipe: recipe,
+              onSave: (_) async {},
+              onCancel: () {},
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final current =
+        (tester
+                    .widget<AvatarEditorProvisionalPreview>(
+                      find.byType(AvatarEditorProvisionalPreview),
+                    )
+                    .recipe
+                as PersonAvatarRecipe)
+            .layers
+            .body;
+    final other = current == 'avatar-corpo-03'
+        ? 'avatar-corpo-01'
+        : 'avatar-corpo-03';
+    final card = find.byKey(AvatarEditorKeys.option(other));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pump();
+    expect(find.text(strings(tester).undo), findsWidgets);
+
+    setRecipe(() => recipe = second);
+    await tester.pump();
+
+    final shown =
+        tester
+                .widget<AvatarEditorProvisionalPreview>(
+                  find.byType(AvatarEditorProvisionalPreview),
+                )
+                .recipe
+            as PersonAvatarRecipe;
+    expect(shown.layers.hair, 'avatar-cabelo-05');
+    expect(shown.layers.body, second.layers.body);
+    expect(find.text(strings(tester).nothingToUndo), findsOneWidget);
+  });
+
+  testWidgets('o calçado deixa escolher e guardar a cor', (tester) async {
+    await pumpEditor(
+      tester,
+      size: const Size(800, 900),
+      theme: LuminaTheme.light(),
+    );
+    final shoesTab = find.byKey(AvatarEditorKeys.category('shoes'));
+    await tester.ensureVisible(shoesTab);
+    await tester.tap(shoesTab);
+    await tester.pump();
+    expect(find.text(strings(tester).shoesColor), findsOneWidget);
+
+    final before =
+        (tester
+                    .widget<AvatarEditorProvisionalPreview>(
+                      find.byType(AvatarEditorProvisionalPreview),
+                    )
+                    .recipe
+                as PersonAvatarRecipe)
+            .colors
+            .shoes;
+    final pick = before == 'roupa-coral' ? 'roupa-azul' : 'roupa-coral';
+    final swatch = find.byKey(AvatarEditorKeys.option('shoes-$pick'));
+    await tester.ensureVisible(swatch);
+    await tester.tap(swatch);
+    await tester.pump();
+    final after =
+        (tester
+                    .widget<AvatarEditorProvisionalPreview>(
+                      find.byType(AvatarEditorProvisionalPreview),
+                    )
+                    .recipe
+                as PersonAvatarRecipe)
+            .colors
+            .shoes;
+    expect(after, pick);
   });
 }

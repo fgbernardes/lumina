@@ -33,6 +33,17 @@ class AvatarEditorController extends ChangeNotifier {
   bool get isSaving => _saving;
   bool get isDirty => _recipe != _baseline || (isNew && !_saved);
 
+  /// Substitui a receita inicial quando o widget recebe outra.
+  void adoptInitial(AvatarRecipe next) {
+    _recipe = next;
+    _baseline = next;
+    _past.clear();
+    _saved = false;
+    if (phase != AvatarEditorSavePhase.saving) {
+      phase = AvatarEditorSavePhase.idle;
+    }
+  }
+
   void undo() {
     if (_past.isEmpty) return;
     _recipe = _past.removeLast();

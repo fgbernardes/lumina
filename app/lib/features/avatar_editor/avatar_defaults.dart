@@ -54,6 +54,7 @@ PersonAvatarRecipe defaultPersonAvatar(String? userId) {
       bottom: _pick(hash, 13, AvatarCatalog.clothesColors),
       outfit: null,
       outerwear: null,
+      shoes: _pick(hash, 15, AvatarCatalog.clothesColors),
     ),
   );
 }

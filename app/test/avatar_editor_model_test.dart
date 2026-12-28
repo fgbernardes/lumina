@@ -96,10 +96,19 @@ void main() {
     (json['layers'] as Map)['glasses'] = 'avatar-oculos-01';
     final decoded = decodeAvatarRecipe(json);
     final person = decoded.recipe as PersonAvatarRecipe;
-    expect(person.layers.hair, isNull);
+    expect(person.layers.hair, AvatarCatalog.hairs.first.id);
+    expect(person.colors.hair, 'cabelo-castanho');
     expect(person.layers.glasses, 'avatar-oculos-01');
     expect(person.colors.skin, 'pele-media-dourada');
-    expect(decoded.warnings, isNotEmpty);
+    expect(person.colors.shoes, 'roupa-turquesa');
+    expect(
+      decoded.warnings.map((warning) => warning.code),
+      contains('hair.unknown'),
+    );
+
+    final bald = decodeAvatarRecipe(_samplePerson().withHair(null).toJson());
+    expect((bald.recipe as PersonAvatarRecipe).layers.hair, isNull);
+    expect(bald.warnings, isEmpty);
   });
 
   test('a medalha só fica com coleira ou peitoral', () {
@@ -177,6 +186,35 @@ void main() {
       contains('shape.species'),
     );
   });
+
+  test('calçado, óculos, acessórios e coleira guardam a cor', () {
+    final person = _samplePerson()
+        .withGlasses('avatar-oculos-01')
+        .withClothesColor('glasses', 'roupa-azul')
+        .withHeadwear('avatar-cabeca-03')
+        .withClothesColor('headwear', 'roupa-ambar')
+        .withShoes('avatar-calcado-02')
+        .withClothesColor('shoes', 'roupa-coral')
+        .withAccessory('avatar-acessorio-01', selected: true)
+        .withClothesColor('avatar-acessorio-01', 'roupa-lavanda');
+    final again =
+        decodeAvatarRecipe(person.toJson()).recipe as PersonAvatarRecipe;
+    expect(again.colors.glasses, 'roupa-azul');
+    expect(again.colors.headwear, 'roupa-ambar');
+    expect(again.colors.shoes, 'roupa-coral');
+    expect(
+      again.colors.accessoryColors['avatar-acessorio-01'],
+      'roupa-lavanda',
+    );
+    expect(again.withGlasses(null).colors.glasses, isNull);
+
+    final animal = _sampleAnimal().withGearColor('collar', 'roupa-lavanda');
+    final animalAgain =
+        decodeAvatarRecipe(animal.toJson()).recipe as AnimalAvatarRecipe;
+    expect(animalAgain.colors.collar, 'roupa-lavanda');
+    expect(animalAgain.colors.medal, 'roupa-turquesa');
+    expect(animalAgain.withHarness(null).colors.harness, isNull);
+  });
 }
 
 PersonAvatarRecipe _samplePerson() {
@@ -210,6 +248,7 @@ PersonAvatarRecipe _samplePerson() {
       bottom: 'roupa-petroleo',
       outfit: null,
       outerwear: null,
+      shoes: 'roupa-turquesa',
     ),
   );
 }
@@ -229,6 +268,10 @@ AnimalAvatarRecipe _sampleAnimal() {
       animation: null,
     ),
     coat: AvatarCoat.bicolor('pelagem-preto'),
-    colors: const AnimalColors(eyes: 'iris-castanha'),
+    colors: const AnimalColors(
+      eyes: 'iris-castanha',
+      collar: 'roupa-turquesa',
+      medal: 'roupa-turquesa',
+    ),
   );
 }

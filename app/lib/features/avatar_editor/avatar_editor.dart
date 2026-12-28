@@ -32,56 +32,48 @@ class AvatarEditorKeys {
 }
 
 class _CategorySpec {
-  const _CategorySpec(this.id, this.label, this.icon);
+  const _CategorySpec(this.id, this.icon);
 
   final String id;
-  final String label;
   final IconData icon;
 }
 
 const _personCategories = [
-  _CategorySpec(
-    'body',
-    AvatarEditorStrings.catBody,
-    Icons.accessibility_new_rounded,
-  ),
-  _CategorySpec('face', AvatarEditorStrings.catFace, Icons.face_rounded),
-  _CategorySpec('skin', AvatarEditorStrings.catSkin, Icons.palette_rounded),
-  _CategorySpec(
-    'hair',
-    AvatarEditorStrings.catHair,
-    Icons.face_retouching_natural_rounded,
-  ),
-  _CategorySpec('beard', AvatarEditorStrings.catBeard, Icons.mood_rounded),
-  _CategorySpec(
-    'clothes',
-    AvatarEditorStrings.catClothes,
-    Icons.checkroom_rounded,
-  ),
-  _CategorySpec('shoes', AvatarEditorStrings.catShoes, Icons.hiking_rounded),
-  _CategorySpec(
-    'accessories',
-    AvatarEditorStrings.catAccessories,
-    Icons.diamond_rounded,
-  ),
-  _CategorySpec(
-    'mobility',
-    AvatarEditorStrings.catMobility,
-    Icons.accessible_rounded,
-  ),
+  _CategorySpec('body', Icons.accessibility_new_rounded),
+  _CategorySpec('face', Icons.face_rounded),
+  _CategorySpec('skin', Icons.palette_rounded),
+  _CategorySpec('hair', Icons.face_retouching_natural_rounded),
+  _CategorySpec('beard', Icons.mood_rounded),
+  _CategorySpec('clothes', Icons.checkroom_rounded),
+  _CategorySpec('shoes', Icons.hiking_rounded),
+  _CategorySpec('accessories', Icons.diamond_rounded),
+  _CategorySpec('mobility', Icons.accessible_rounded),
 ];
 
 const _animalCategories = [
-  _CategorySpec('species', AvatarEditorStrings.catSpecies, Icons.pets_rounded),
-  _CategorySpec('shape', AvatarEditorStrings.catShape, Icons.category_rounded),
-  _CategorySpec('coat', AvatarEditorStrings.catCoat, Icons.texture_rounded),
-  _CategorySpec('eyes', AvatarEditorStrings.catEyes, Icons.visibility_rounded),
-  _CategorySpec(
-    'accessories',
-    AvatarEditorStrings.catAccessories,
-    Icons.diamond_rounded,
-  ),
+  _CategorySpec('species', Icons.pets_rounded),
+  _CategorySpec('shape', Icons.category_rounded),
+  _CategorySpec('coat', Icons.texture_rounded),
+  _CategorySpec('eyes', Icons.visibility_rounded),
+  _CategorySpec('accessories', Icons.diamond_rounded),
 ];
+
+String _categoryLabel(AvatarEditorStrings strings, String id) => switch (id) {
+  'body' => strings.catBody,
+  'face' => strings.catFace,
+  'skin' => strings.catSkin,
+  'hair' => strings.catHair,
+  'beard' => strings.catBeard,
+  'clothes' => strings.catClothes,
+  'shoes' => strings.catShoes,
+  'accessories' => strings.catAccessories,
+  'mobility' => strings.catMobility,
+  'species' => strings.catSpecies,
+  'shape' => strings.catShape,
+  'coat' => strings.catCoat,
+  'eyes' => strings.catEyes,
+  _ => id,
+};
 
 /// Editor autónomo de avatares. Não está ligado a rotas nem a providers.
 class LuminaAvatarEditor extends StatefulWidget {
@@ -127,15 +119,29 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
   }
 
   @override
+  void didUpdateWidget(LuminaAvatarEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialRecipe == oldWidget.initialRecipe) return;
+    _controller.adoptInitial(widget.initialRecipe);
+    final allowed = _categories.map((category) => category.id);
+    if (!allowed.contains(_category)) {
+      _category = widget.initialRecipe is AnimalAvatarRecipe
+          ? 'species'
+          : 'body';
+    }
+  }
+
+  @override
   void dispose() {
     _controller.removeListener(_onController);
     _controller.dispose();
     super.dispose();
   }
 
+  AvatarEditorStrings get _s => AvatarEditorStrings.of(context);
+
   String get _title =>
-      widget.title ??
-      AvatarEditorStrings.titleFor(widget.initialRecipe, isNew: widget.isNew);
+      widget.title ?? _s.titleFor(widget.initialRecipe, isNew: widget.isNew);
 
   List<_CategorySpec> get _categories =>
       widget.initialRecipe is AnimalAvatarRecipe
@@ -160,14 +166,14 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
       builder: (dialogContext) {
         final scheme = Theme.of(dialogContext).colorScheme;
         return AlertDialog(
-          title: const Text(AvatarEditorStrings.leaveTitle),
-          content: const Text(AvatarEditorStrings.leaveBody),
+          title: Text(_s.leaveTitle),
+          content: Text(_s.leaveBody),
           actions: [
             TextButton(
               key: const ValueKey('avatar-editor-keep-editing'),
               autofocus: true,
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text(AvatarEditorStrings.keepEditing),
+              child: Text(_s.keepEditing),
             ),
             FilledButton(
               key: const ValueKey('avatar-editor-leave'),
@@ -177,7 +183,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
                 minimumSize: const Size(48, 48),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text(AvatarEditorStrings.leave),
+              child: Text(_s.leave),
             ),
           ],
         );
@@ -192,20 +198,27 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = _useWide(constraints, scale);
-            return Column(
-              children: [
-                _header(context),
-                Expanded(child: wide ? _wide(context) : _column(context)),
-                _actions(context),
-              ],
-            );
-          },
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _back();
+      },
+      child: Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = _useWide(constraints, scale);
+              return Column(
+                children: [
+                  _header(context),
+                  Expanded(child: wide ? _wide(context) : _column(context)),
+                  _actions(context),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -218,7 +231,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
         children: [
           IconButton(
             key: AvatarEditorKeys.back,
-            tooltip: AvatarEditorStrings.back,
+            tooltip: _s.back,
             onPressed: _back,
             icon: const Icon(Icons.arrow_back_rounded),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -307,14 +320,14 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
       children: [
         _viewButton(
           key: AvatarEditorKeys.viewPortrait,
-          label: AvatarEditorStrings.portrait,
+          label: _s.portrait,
           icon: Icons.portrait_rounded,
           selected: view == AvatarView.retrato,
           onPressed: () => _controller.setView(AvatarView.retrato),
         ),
         _viewButton(
           key: AvatarEditorKeys.viewFull,
-          label: AvatarEditorStrings.fullBody,
+          label: _s.fullBody,
           icon: Icons.accessibility_new_rounded,
           selected: view == AvatarView.corpoInteiro,
           onPressed: () => _controller.setView(AvatarView.corpoInteiro),
@@ -354,9 +367,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
 
   Widget _undoButton() {
     final enabled = _controller.canUndo;
-    final label = enabled
-        ? AvatarEditorStrings.undo
-        : AvatarEditorStrings.nothingToUndo;
+    final label = enabled ? _s.undo : _s.nothingToUndo;
     return Align(
       alignment: Alignment.centerLeft,
       child: Semantics(
@@ -367,7 +378,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
           key: AvatarEditorKeys.undo,
           onPressed: enabled ? _controller.undo : null,
           icon: const Icon(Icons.undo_rounded),
-          label: Text(enabled ? AvatarEditorStrings.undo : label),
+          label: Text(enabled ? _s.undo : label),
         ),
       ),
     );
@@ -386,7 +397,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
           Semantics(
             header: true,
             child: Text(
-              AvatarEditorStrings.categoriesLabel,
+              _s.categoriesLabel,
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
@@ -415,10 +426,11 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
   Widget _categoryButton(_CategorySpec category, {required bool horizontal}) {
     final selected = _category == category.id;
     final scheme = Theme.of(context).colorScheme;
+    final label = _categoryLabel(_s, category.id);
     return Semantics(
       button: true,
       selected: selected,
-      label: category.label,
+      label: label,
       child: OutlinedButton(
         key: AvatarEditorKeys.category(category.id),
         onPressed: () => setState(() => _category = category.id),
@@ -441,7 +453,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
                       size: 22,
                     ),
                     Text(
-                      category.label,
+                      label,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
@@ -452,7 +464,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
                   children: [
                     Icon(selected ? Icons.check_rounded : category.icon),
                     const SizedBox(width: 8),
-                    Flexible(child: Text(category.label, softWrap: true)),
+                    Flexible(child: Text(label, softWrap: true)),
                   ],
                 ),
         ),
@@ -472,10 +484,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
       key: AvatarEditorKeys.options,
       padding: const EdgeInsets.only(bottom: 8),
       children: [
-        Text(
-          AvatarEditorStrings.optionsLabel,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        Text(_s.optionsLabel, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         panel,
       ],
@@ -486,12 +495,8 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     final phase = _controller.phase;
     final saving = phase == AvatarEditorSavePhase.saving;
     final canSave = _controller.isDirty && !saving;
-    final saveLabel = saving
-        ? AvatarEditorStrings.saving
-        : AvatarEditorStrings.save;
-    final saveSemantics = !canSave && !saving
-        ? AvatarEditorStrings.noChanges
-        : saveLabel;
+    final saveLabel = saving ? _s.saving : _s.save;
+    final saveSemantics = !canSave && !saving ? _s.noChanges : saveLabel;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
@@ -504,10 +509,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
               final surprise = OutlinedButton(
                 key: AvatarEditorKeys.surprise,
                 onPressed: saving ? null : _controller.surprise,
-                child: const Text(
-                  AvatarEditorStrings.surprise,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(_s.surprise, textAlign: TextAlign.center),
               );
               final save = Semantics(
                 button: true,
@@ -535,24 +537,21 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
             },
           ),
           if (!_controller.isDirty && phase == AvatarEditorSavePhase.idle)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(AvatarEditorStrings.noChanges),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_s.noChanges),
             ),
           if (phase == AvatarEditorSavePhase.success)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: _StatusLine(
-                icon: Icons.check_rounded,
-                message: AvatarEditorStrings.saved,
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: _StatusLine(icon: Icons.check_rounded, message: _s.saved),
             ),
           if (phase == AvatarEditorSavePhase.error) ...[
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: _StatusLine(
                 icon: Icons.error_outline_rounded,
-                message: AvatarEditorStrings.saveFailed,
+                message: _s.saveFailed,
                 error: true,
               ),
             ),
@@ -560,7 +559,7 @@ class _LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
             OutlinedButton(
               key: AvatarEditorKeys.retry,
               onPressed: _save,
-              child: const Text(AvatarEditorStrings.retry),
+              child: Text(_s.retry),
             ),
           ],
         ],

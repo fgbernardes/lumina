@@ -32,7 +32,7 @@ class AvatarEditorProvisionalPreview extends StatelessWidget {
     final height = view == AvatarView.corpoInteiro ? size * 1.35 : size;
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: AvatarEditorStrings.previewLabel,
+      label: AvatarEditorStrings.of(context).previewLabel,
       image: true,
       child: SizedBox(
         width: size,
@@ -127,7 +127,12 @@ class _PreviewPainter extends CustomPainter {
         ),
         Paint()..color = legs,
       );
-      _shoes(canvas, size, person.layers.shoes);
+      _shoes(
+        canvas,
+        size,
+        person.layers.shoes,
+        AvatarPalette.clothesOf(person.colors.shoes),
+      );
     }
 
     if (person.layers.outerwear != null) {
@@ -143,9 +148,23 @@ class _PreviewPainter extends CustomPainter {
     canvas.drawCircle(Offset(w * 0.5, headCy), headR, Paint()..color = skin);
     _face(canvas, person, Offset(w * 0.5, headCy), headR);
     _hairFront(canvas, person.layers.hair, hair, headCy, headR, w);
-    _headwear(canvas, person.layers.headwear, headCy, headR, w);
+    _headwear(
+      canvas,
+      person.layers.headwear,
+      headCy,
+      headR,
+      w,
+      AvatarPalette.clothesOf(person.colors.headwear),
+    );
     _beard(canvas, person, Offset(w * 0.5, headCy), headR);
-    _glasses(canvas, person.layers.glasses, Offset(w * 0.5, headCy), headR);
+    _glasses(
+      canvas,
+      person.layers.glasses,
+      Offset(w * 0.5, headCy),
+      headR,
+      AvatarPalette.clothesOf(person.colors.glasses),
+    );
+    _extras(canvas, person, Offset(w * 0.5, headCy), headR, w);
 
     if (person.supports.contains('avatar-apoio-auditivo-01')) {
       _aid(canvas, Offset(w * 0.5 + headR, headCy), headR, true);
@@ -332,10 +351,16 @@ class _PreviewPainter extends CustomPainter {
     );
   }
 
-  void _glasses(Canvas canvas, String? id, Offset center, double radius) {
+  void _glasses(
+    Canvas canvas,
+    String? id,
+    Offset center,
+    double radius,
+    Color color,
+  ) {
     if (id == null) return;
     final paint = Paint()
-      ..color = const Color(0xFF263D42)
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(1.5, radius * 0.08);
     final y = center.dy - radius * 0.05;
@@ -381,10 +406,11 @@ class _PreviewPainter extends CustomPainter {
     double headCy,
     double headR,
     double width,
+    Color color,
   ) {
     if (id == null) return;
     final center = Offset(width * 0.5, headCy);
-    final paint = Paint()..color = const Color(0xFF00796B);
+    final paint = Paint()..color = color;
     if (id == 'avatar-cabeca-03') {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -433,12 +459,9 @@ class _PreviewPainter extends CustomPainter {
     }
   }
 
-  void _shoes(Canvas canvas, Size size, String? id) {
+  void _shoes(Canvas canvas, Size size, String? id, Color color) {
     if (id == null) return;
-    final paint = Paint()
-      ..color = id == 'avatar-calcado-03'
-          ? const Color(0xFFB9A5E8)
-          : const Color(0xFF263D42);
+    final paint = Paint()..color = color;
     for (final dx in [0.38, 0.62]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -534,7 +557,7 @@ class _PreviewPainter extends CustomPainter {
       canvas.drawOval(
         Rect.fromCenter(center: body, width: bodyW * 0.55, height: h * 0.12),
         Paint()
-          ..color = const Color(0xFF00796B)
+          ..color = AvatarPalette.clothesOf(animal.colors.harness)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4,
       );
@@ -549,7 +572,7 @@ class _PreviewPainter extends CustomPainter {
         math.pi - 0.4,
         false,
         Paint()
-          ..color = const Color(0xFFE07A5F)
+          ..color = AvatarPalette.clothesOf(animal.colors.collar)
           ..style = PaintingStyle.stroke
           ..strokeWidth = math.max(3, w * 0.03),
       );
@@ -558,8 +581,57 @@ class _PreviewPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(head.dx, head.dy + headR * 1.25),
         headR * 0.22,
-        Paint()..color = const Color(0xFFFFB86B),
+        Paint()..color = AvatarPalette.clothesOf(animal.colors.medal),
       );
+    }
+  }
+
+  void _extras(
+    Canvas canvas,
+    PersonAvatarRecipe person,
+    Offset head,
+    double radius,
+    double width,
+  ) {
+    for (final id in person.accessories) {
+      final paint = Paint()
+        ..color = AvatarPalette.clothesOf(person.colors.accessoryColors[id]);
+      if (id == 'avatar-acessorio-01') {
+        canvas.drawCircle(
+          Offset(head.dx - radius, head.dy),
+          radius * 0.08,
+          paint,
+        );
+        canvas.drawCircle(
+          Offset(head.dx + radius, head.dy),
+          radius * 0.08,
+          paint,
+        );
+      } else if (id == 'avatar-acessorio-03') {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset(head.dx, head.dy + radius * 1.15),
+              width: radius * 1.4,
+              height: radius * 0.28,
+            ),
+            const Radius.circular(8),
+          ),
+          paint,
+        );
+      } else if (id == 'avatar-acessorio-04') {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset(width * 0.72, head.dy + radius * 1.8),
+              width: radius * 0.7,
+              height: radius * 0.9,
+            ),
+            const Radius.circular(8),
+          ),
+          paint,
+        );
+      }
     }
   }
 

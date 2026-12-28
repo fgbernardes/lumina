@@ -1,15 +1,15 @@
 import 'avatar_catalog.dart';
 import 'avatar_recipe.dart';
 
-/// Aviso de leitura: a peça não entra e fica a escolha por defeito da camada.
+/// Aviso de leitura. A frase para a pessoa está no ARB, pelo código.
 class AvatarWarning {
-  const AvatarWarning(this.code, this.message);
+  const AvatarWarning(this.code, {this.detail});
 
   final String code;
-  final String message;
+  final String? detail;
 
   @override
-  String toString() => '$code: $message';
+  String toString() => detail == null ? code : '$code: $detail';
 }
 
 class AvatarJsonResult {
@@ -24,17 +24,10 @@ AvatarJsonResult decodeAvatarRecipe(Map<String, Object?> json) {
   final warnings = <AvatarWarning>[];
   final type = json['type'];
   if (type != AvatarKind.pessoa.wire && type != AvatarKind.animal.wire) {
-    warnings.add(
-      const AvatarWarning(
-        'type.unknown',
-        'Tipo desconhecido. Fica uma pessoa.',
-      ),
-    );
+    warnings.add(const AvatarWarning('type.unknown'));
   }
   if (json['schemaVersion'] != AvatarCatalog.schemaVersion) {
-    warnings.add(
-      const AvatarWarning('schema.version', 'Versão da receita ajustada.'),
-    );
+    warnings.add(const AvatarWarning('schema.version'));
   }
   if (type == AvatarKind.animal.wire) {
     return AvatarJsonResult(_decodeAnimal(json, warnings), warnings);
@@ -60,12 +53,7 @@ PersonAvatarRecipe _decodePerson(
   final age =
       AvatarAgeBand.tryParse(_string(json['ageBand'])) ?? AvatarAgeBand.adulto;
   if (_string(json['ageBand']) != age.wire) {
-    warnings.add(
-      const AvatarWarning(
-        'ageBand.unknown',
-        'Faixa visual desconhecida. Fica adulto.',
-      ),
-    );
+    warnings.add(const AvatarWarning('ageBand.unknown'));
   }
 
   final outfit = _optional(
@@ -101,23 +89,13 @@ PersonAvatarRecipe _decodePerson(
   );
 
   if (outfit != null && (top != null || bottom != null)) {
-    warnings.add(
-      const AvatarWarning(
-        'clothes.conflict',
-        'Havia conjunto e peças soltas. Fica o conjunto.',
-      ),
-    );
+    warnings.add(const AvatarWarning('clothes.conflict'));
     top = null;
     bottom = null;
     topColor = null;
     bottomColor = null;
   } else if (outfit == null && (top == null || bottom == null)) {
-    warnings.add(
-      const AvatarWarning(
-        'clothes.incomplete',
-        'Faltava roupa. Ficam camisola e calças.',
-      ),
-    );
+    warnings.add(const AvatarWarning('clothes.incomplete'));
     top ??= AvatarCatalog.defaultTopId;
     bottom ??= AvatarCatalog.defaultBottomId;
     topColor ??= AvatarCatalog.defaultClothesColor;
@@ -149,12 +127,7 @@ PersonAvatarRecipe _decodePerson(
   );
   if (supports.contains(AvatarCatalog.wheelchairId) &&
       pose != AvatarCatalog.poseSeated) {
-    warnings.add(
-      const AvatarWarning(
-        'pose.wheelchair',
-        'Com cadeira de rodas a pose fica sentada.',
-      ),
-    );
+    warnings.add(const AvatarWarning('pose.wheelchair'));
     pose = AvatarCatalog.poseSeated;
   }
 
@@ -164,7 +137,7 @@ PersonAvatarRecipe _decodePerson(
     'outerwear',
     warnings,
   );
-  final hair = _optional(layers['hair'], AvatarCatalog.hairs, 'hair', warnings);
+  final hair = _knownHair(layers['hair'], warnings);
   final beard = _optional(
     layers['beard'],
     AvatarCatalog.beards,
@@ -173,9 +146,41 @@ PersonAvatarRecipe _decodePerson(
   );
 
   if (layers['animation'] != null) {
-    warnings.add(
-      const AvatarWarning('animation.ignored', 'Não há animação nesta versão.'),
-    );
+    warnings.add(const AvatarWarning('animation.ignored'));
+  }
+
+  final glasses = _optional(
+    layers['glasses'],
+    AvatarCatalog.glasses,
+    'glasses',
+    warnings,
+  );
+  final headwear = _optional(
+    layers['headwear'],
+    AvatarCatalog.headwear,
+    'headwear',
+    warnings,
+  );
+  final shoes = _optional(
+    layers['shoes'],
+    AvatarCatalog.shoes,
+    'shoes',
+    warnings,
+  );
+  final accessories = _idList(
+    json['accessories'],
+    AvatarCatalog.idsOf(AvatarCatalog.accessories),
+    'accessories',
+    warnings,
+  );
+  var hairColor = _color(
+    colors['hair'],
+    AvatarCatalog.hairColors,
+    'colors.hair',
+    warnings,
+  );
+  if (hair != null) {
+    hairColor ??= AvatarCatalog.defaultHairColor;
   }
 
   return PersonAvatarRecipe(
@@ -218,23 +223,13 @@ PersonAvatarRecipe _decodePerson(
       ),
       hair: hair,
       beard: beard,
-      glasses: _optional(
-        layers['glasses'],
-        AvatarCatalog.glasses,
-        'glasses',
-        warnings,
-      ),
-      headwear: _optional(
-        layers['headwear'],
-        AvatarCatalog.headwear,
-        'headwear',
-        warnings,
-      ),
+      glasses: glasses,
+      headwear: headwear,
       top: top,
       bottom: bottom,
       outfit: outfit,
       outerwear: outerwear,
-      shoes: _optional(layers['shoes'], AvatarCatalog.shoes, 'shoes', warnings),
+      shoes: shoes,
       expression: _required(
         layers['expression'],
         AvatarCatalog.expressions,
@@ -254,12 +249,7 @@ PersonAvatarRecipe _decodePerson(
             warnings,
           ) ??
           AvatarCatalog.defaultSkin,
-      hair: _color(
-        colors['hair'],
-        AvatarCatalog.hairColors,
-        'colors.hair',
-        warnings,
-      ),
+      hair: hairColor,
       beard: beard == null
           ? null
           : (_color(
@@ -289,13 +279,31 @@ PersonAvatarRecipe _decodePerson(
                   warnings,
                 ) ??
                 AvatarCatalog.defaultClothesColor),
+      shoes: _wearColor(
+        colors['shoes'],
+        shoes != null,
+        'colors.shoes',
+        warnings,
+      ),
+      glasses: _wearColor(
+        colors['glasses'],
+        glasses != null,
+        'colors.glasses',
+        warnings,
+      ),
+      headwear: _wearColor(
+        colors['headwear'],
+        headwear != null,
+        'colors.headwear',
+        warnings,
+      ),
+      accessoryColors: _accessoryColors(
+        colors['accessories'],
+        accessories,
+        warnings,
+      ),
     ),
-    accessories: _idList(
-      json['accessories'],
-      AvatarCatalog.idsOf(AvatarCatalog.accessories),
-      'accessories',
-      warnings,
-    ),
+    accessories: accessories,
     supports: supports,
   );
 }
@@ -308,12 +316,7 @@ AnimalAvatarRecipe _decodeAnimal(
       ? AvatarCatalog.cat
       : AvatarCatalog.dog;
   if (json['species'] != species) {
-    warnings.add(
-      const AvatarWarning(
-        'species.unknown',
-        'Espécie desconhecida. Fica um cão.',
-      ),
-    );
+    warnings.add(const AvatarWarning('species.unknown'));
   }
   final layers = _map(json['layers']);
   final shapes = AvatarCatalog.shapesFor(species);
@@ -322,21 +325,11 @@ AnimalAvatarRecipe _decodeAnimal(
       ? shapeRaw!
       : shapes.first.id;
   if (shapeRaw != shape) {
-    warnings.add(
-      AvatarWarning(
-        'shape.species',
-        'A forma não é desta espécie. Fica ${shapes.first.id}.',
-      ),
-    );
+    warnings.add(AvatarWarning('shape.species', detail: shapes.first.id));
   }
   final base = AvatarCatalog.baseFor(species);
   if (_string(layers['base']) != base) {
-    warnings.add(
-      const AvatarWarning(
-        'base.species',
-        'A base não é desta espécie. Fica a base certa.',
-      ),
-    );
+    warnings.add(const AvatarWarning('base.species'));
   }
 
   var collar = _optional(
@@ -358,19 +351,12 @@ AnimalAvatarRecipe _decodeAnimal(
     warnings,
   );
   if (medal != null && collar == null && harness == null) {
-    warnings.add(
-      const AvatarWarning(
-        'medal.needsHolder',
-        'A medalha só fica com coleira ou peitoral.',
-      ),
-    );
+    warnings.add(const AvatarWarning('medal.needsHolder'));
     medal = null;
   }
 
   if (layers['animation'] != null) {
-    warnings.add(
-      const AvatarWarning('animation.ignored', 'Não há animação nesta versão.'),
-    );
+    warnings.add(const AvatarWarning('animation.ignored'));
   }
 
   final coat = _decodeCoat(_map(json['coat']), warnings);
@@ -418,6 +404,24 @@ AnimalAvatarRecipe _decodeAnimal(
             warnings,
           ) ??
           AvatarCatalog.defaultIris,
+      collar: _wearColor(
+        colors['collar'],
+        collar != null,
+        'colors.collar',
+        warnings,
+      ),
+      harness: _wearColor(
+        colors['harness'],
+        harness != null,
+        'colors.harness',
+        warnings,
+      ),
+      medal: _wearColor(
+        colors['medal'],
+        medal != null,
+        'colors.medal',
+        warnings,
+      ),
     ),
     accessories: _idList(
       json['accessories'],
@@ -445,9 +449,7 @@ AvatarCoat _decodeCoat(
         rawColors.length != 2 ||
         rawColors.first != AvatarCatalog.coatWhite ||
         !maskOk) {
-      warnings.add(
-        const AvatarWarning('coat.bicolor', 'Pelagem de duas cores ajustada.'),
-      );
+      warnings.add(const AvatarWarning('coat.bicolor'));
     }
     return coat;
   }
@@ -467,9 +469,7 @@ AvatarCoat _decodeCoat(
         json['maskId'] == AvatarCatalog.maskTricolor &&
         picked.length == 2;
     if (!same) {
-      warnings.add(
-        const AvatarWarning('coat.tricolor', 'Pelagem de três cores ajustada.'),
-      );
+      warnings.add(const AvatarWarning('coat.tricolor'));
     }
     return coat;
   }
@@ -481,9 +481,7 @@ AvatarCoat _decodeCoat(
       color == null ||
       rawColors.length != 1 ||
       json['maskId'] != null) {
-    warnings.add(
-      const AvatarWarning('coat.unicolor', 'Pelagem de uma cor ajustada.'),
-    );
+    warnings.add(const AvatarWarning('coat.unicolor'));
   }
   return AvatarCoat.unicolor(color ?? AvatarCatalog.defaultCoatColor);
 }
@@ -492,9 +490,7 @@ AvatarView _view(Object? raw, List<AvatarWarning> warnings) {
   final value = _string(raw);
   if (value == AvatarView.retrato.wire) return AvatarView.retrato;
   if (value == AvatarView.corpoInteiro.wire) return AvatarView.corpoInteiro;
-  warnings.add(
-    const AvatarWarning('view.unknown', 'Vista desconhecida. Fica o retrato.'),
-  );
+  warnings.add(const AvatarWarning('view.unknown'));
   return AvatarView.retrato;
 }
 
@@ -507,9 +503,7 @@ String _required(
 ) {
   final value = _string(raw);
   if (AvatarCatalog.hasId(allowed, value)) return value!;
-  warnings.add(
-    AvatarWarning(layer, 'Peça desconhecida. Fica a peça por defeito.'),
-  );
+  warnings.add(AvatarWarning(layer));
   return fallback;
 }
 
@@ -523,10 +517,54 @@ String? _optional(
   final value = _string(raw);
   if (value == null) return null;
   if (AvatarCatalog.hasId(allowed, value)) return value;
-  warnings.add(
-    AvatarWarning(layer, 'Peça desconhecida. Essa camada fica vazia.'),
-  );
+  warnings.add(AvatarWarning(layer));
   return null;
+}
+
+String? _knownHair(Object? raw, List<AvatarWarning> warnings) {
+  if (raw == null) return null;
+  final value = _string(raw);
+  if (value != null && AvatarCatalog.hasId(AvatarCatalog.hairs, value)) {
+    return value;
+  }
+  warnings.add(const AvatarWarning('hair.unknown'));
+  return AvatarCatalog.hairs.first.id;
+}
+
+String? _wearColor(
+  Object? raw,
+  bool present,
+  String layer,
+  List<AvatarWarning> warnings,
+) {
+  if (!present) return null;
+  return _color(raw, AvatarCatalog.clothesColors, layer, warnings) ??
+      AvatarCatalog.defaultClothesColor;
+}
+
+Map<String, String> _accessoryColors(
+  Object? raw,
+  List<String> accessories,
+  List<AvatarWarning> warnings,
+) {
+  final incoming = <String, String>{};
+  if (raw is Map) {
+    for (final entry in raw.entries) {
+      final id = entry.key.toString();
+      final value = _string(entry.value);
+      if (value != null && AvatarCatalog.clothesColors.contains(value)) {
+        incoming[id] = value;
+      } else if (accessories.contains(id)) {
+        warnings.add(const AvatarWarning('colors.accessories'));
+      }
+    }
+  } else if (raw != null) {
+    warnings.add(const AvatarWarning('colors.accessories'));
+  }
+  return {
+    for (final id in accessories)
+      id: incoming[id] ?? AvatarCatalog.defaultClothesColor,
+  };
 }
 
 String? _color(
@@ -538,9 +576,7 @@ String? _color(
   if (raw == null) return null;
   final value = _string(raw);
   if (value != null && allowed.contains(value)) return value;
-  warnings.add(
-    AvatarWarning(layer, 'Cor desconhecida. Fica a cor por defeito.'),
-  );
+  warnings.add(AvatarWarning(layer));
   return null;
 }
 
@@ -553,7 +589,7 @@ List<String> _idList(
   final next = <String>[];
   for (final item in _stringList(raw)) {
     if (!allowed.contains(item)) {
-      warnings.add(AvatarWarning(layer, 'Peça desconhecida. Não entra.'));
+      warnings.add(AvatarWarning(layer));
       continue;
     }
     if (next.contains(item)) continue;

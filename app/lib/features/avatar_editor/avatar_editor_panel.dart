@@ -9,7 +9,7 @@ import 'avatar_recipe.dart';
 
 /// Escolhas da categoria aberta.
 class AvatarEditorPanel extends StatelessWidget {
-  const AvatarEditorPanel({
+  AvatarEditorPanel({
     super.key,
     required this.controller,
     required this.category,
@@ -17,9 +17,11 @@ class AvatarEditorPanel extends StatelessWidget {
 
   final AvatarEditorController controller;
   final String category;
+  late AvatarEditorStrings s;
 
   @override
   Widget build(BuildContext context) {
+    s = AvatarEditorStrings.of(context);
     final recipe = controller.recipe;
     if (recipe is PersonAvatarRecipe) {
       return _person(context, recipe);
@@ -54,7 +56,7 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.silhouette,
+          title: s.silhouette,
           children: [
             for (final piece in AvatarCatalog.bodies)
               _piece(
@@ -66,12 +68,12 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.ageBand,
+          title: s.ageBand,
           children: [
             for (final band in AvatarAgeBand.values)
               _piece(
                 id: band.wire,
-                label: AvatarEditorStrings.piece(band.wire),
+                label: s.piece(band.wire),
                 selected: recipe.ageBand == band,
                 icon: Icons.cake_outlined,
                 onPressed: () => _personEdit((p) => p.withAgeBand(band)),
@@ -87,7 +89,7 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.face,
+          title: s.face,
           children: [
             for (final piece in AvatarCatalog.faces)
               _piece(
@@ -99,7 +101,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.eyes,
+          title: s.eyes,
           children: [
             for (final piece in AvatarCatalog.eyes)
               _piece(
@@ -111,7 +113,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.eyebrows,
+          title: s.eyebrows,
           children: [
             for (final piece in AvatarCatalog.eyebrows)
               _piece(
@@ -123,7 +125,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         _colorSection(
-          title: AvatarEditorStrings.iris,
+          title: s.iris,
           colors: AvatarCatalog.irisColors,
           selected: recipe.colors.eyes,
           swatch: AvatarPalette.irisOf,
@@ -138,18 +140,18 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _colorSection(
-          title: AvatarEditorStrings.skinTone,
+          title: s.skinTone,
           colors: AvatarCatalog.skinColors,
           selected: recipe.colors.skin,
           swatch: AvatarPalette.skinOf,
           onPick: (id) => _personEdit((p) => p.withSkin(id)),
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.skinMarks,
+          title: s.skinMarks,
           children: [
             _none(
               id: 'none-skin',
-              label: AvatarEditorStrings.noneF,
+              label: s.noneF,
               selected: recipe.layers.skinMarks == null,
               onPressed: () => _personEdit((p) => p.withSkinMarks(null)),
             ),
@@ -171,11 +173,11 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.hairStyle,
+          title: s.hairStyle,
           children: [
             _none(
               id: 'none-hair',
-              label: AvatarEditorStrings.noHair,
+              label: s.noHair,
               selected: recipe.layers.hair == null,
               onPressed: () => _personEdit((p) => p.withHair(null)),
             ),
@@ -189,7 +191,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         _colorSection(
-          title: AvatarEditorStrings.hairColor,
+          title: s.hairColor,
           colors: AvatarCatalog.hairColors,
           selected: recipe.colors.hair,
           swatch: AvatarPalette.hairOf,
@@ -204,11 +206,11 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.beardStyle,
+          title: s.beardStyle,
           children: [
             _none(
               id: 'none-beard',
-              label: AvatarEditorStrings.noneF,
+              label: s.noneF,
               selected: recipe.layers.beard == null,
               onPressed: () => _personEdit((p) => p.withBeard(null)),
             ),
@@ -223,7 +225,7 @@ class AvatarEditorPanel extends StatelessWidget {
         ),
         if (recipe.layers.beard != null)
           _colorSection(
-            title: AvatarEditorStrings.beardColor,
+            title: s.beardColor,
             colors: AvatarCatalog.hairColors,
             selected: recipe.colors.beard,
             swatch: AvatarPalette.hairOf,
@@ -238,7 +240,7 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.top,
+          title: s.top,
           children: [
             for (final piece in AvatarCatalog.tops)
               _piece(
@@ -250,7 +252,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.bottom,
+          title: s.bottom,
           children: [
             for (final piece in AvatarCatalog.bottoms)
               _piece(
@@ -262,7 +264,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.outfit,
+          title: s.outfit,
           children: [
             for (final piece in AvatarCatalog.outfits)
               _piece(
@@ -274,11 +276,11 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.outerwear,
+          title: s.outerwear,
           children: [
             _none(
               id: 'none-outerwear',
-              label: AvatarEditorStrings.noneM,
+              label: s.noneM,
               selected: recipe.layers.outerwear == null,
               onPressed: () => _personEdit((p) => p.withOuterwear(null)),
             ),
@@ -293,7 +295,7 @@ class AvatarEditorPanel extends StatelessWidget {
         ),
         if (recipe.layers.top != null)
           _colorSection(
-            title: AvatarEditorStrings.topColor,
+            title: s.topColor,
             colors: AvatarCatalog.clothesColors,
             selected: recipe.colors.top,
             swatch: AvatarPalette.clothesOf,
@@ -302,7 +304,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ),
         if (recipe.layers.bottom != null)
           _colorSection(
-            title: AvatarEditorStrings.bottomColor,
+            title: s.bottomColor,
             colors: AvatarCatalog.clothesColors,
             selected: recipe.colors.bottom,
             swatch: AvatarPalette.clothesOf,
@@ -312,7 +314,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ),
         if (recipe.layers.outfit != null)
           _colorSection(
-            title: AvatarEditorStrings.outfitColor,
+            title: s.outfitColor,
             colors: AvatarCatalog.clothesColors,
             selected: recipe.colors.outfit,
             swatch: AvatarPalette.clothesOf,
@@ -322,7 +324,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ),
         if (recipe.layers.outerwear != null)
           _colorSection(
-            title: AvatarEditorStrings.outerColor,
+            title: s.outerColor,
             colors: AvatarCatalog.clothesColors,
             selected: recipe.colors.outerwear,
             swatch: AvatarPalette.clothesOf,
@@ -335,12 +337,12 @@ class AvatarEditorPanel extends StatelessWidget {
   }
 
   Widget _shoes(PersonAvatarRecipe recipe) {
-    return AvatarEditorSection(
-      title: AvatarEditorStrings.shoes,
+    final section = AvatarEditorSection(
+      title: s.shoes,
       children: [
         _none(
           id: 'none-shoes',
-          label: AvatarEditorStrings.barefoot,
+          label: s.barefoot,
           selected: recipe.layers.shoes == null,
           onPressed: () => _personEdit((p) => p.withShoes(null)),
         ),
@@ -353,6 +355,21 @@ class AvatarEditorPanel extends StatelessWidget {
           ),
       ],
     );
+    if (recipe.layers.shoes == null) return section;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        section,
+        _colorSection(
+          title: s.shoesColor,
+          colors: AvatarCatalog.clothesColors,
+          selected: recipe.colors.shoes,
+          swatch: AvatarPalette.clothesOf,
+          prefix: 'shoes',
+          onPick: (id) => _personEdit((p) => p.withClothesColor('shoes', id)),
+        ),
+      ],
+    );
   }
 
   Widget _personAccessories(PersonAvatarRecipe recipe) {
@@ -360,11 +377,11 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.glasses,
+          title: s.glasses,
           children: [
             _none(
               id: 'none-glasses',
-              label: AvatarEditorStrings.noneM,
+              label: s.noneM,
               selected: recipe.layers.glasses == null,
               onPressed: () => _personEdit((p) => p.withGlasses(null)),
             ),
@@ -377,12 +394,22 @@ class AvatarEditorPanel extends StatelessWidget {
               ),
           ],
         ),
+        if (recipe.layers.glasses != null)
+          _colorSection(
+            title: s.glassesColor,
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.glasses,
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'glasses',
+            onPick: (id) =>
+                _personEdit((p) => p.withClothesColor('glasses', id)),
+          ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.headwear,
+          title: s.headwear,
           children: [
             _none(
               id: 'none-headwear',
-              label: AvatarEditorStrings.noneF,
+              label: s.noneF,
               selected: recipe.layers.headwear == null,
               onPressed: () => _personEdit((p) => p.withHeadwear(null)),
             ),
@@ -395,12 +422,22 @@ class AvatarEditorPanel extends StatelessWidget {
               ),
           ],
         ),
+        if (recipe.layers.headwear != null)
+          _colorSection(
+            title: s.headwearColor,
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.headwear,
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'headwear',
+            onPick: (id) =>
+                _personEdit((p) => p.withClothesColor('headwear', id)),
+          ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.extras,
+          title: s.extras,
           children: [
             _none(
               id: 'none-extras',
-              label: AvatarEditorStrings.noneM,
+              label: s.noneM,
               selected: recipe.accessories.isEmpty,
               onPressed: () => _personEdit((p) => p.withoutAccessories()),
             ),
@@ -418,6 +455,16 @@ class AvatarEditorPanel extends StatelessWidget {
               ),
           ],
         ),
+        for (final id in recipe.accessories)
+          _colorSection(
+            title: s.pieceColor(s.piece(id)),
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.accessoryColors[id],
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'extra-$id',
+            onPick: (colorId) =>
+                _personEdit((p) => p.withClothesColor(id, colorId)),
+          ),
       ],
     );
   }
@@ -428,14 +475,14 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.pose,
+          title: s.pose,
           children: [
             _piece(
               id: AvatarCatalog.poseStanding,
               selected: recipe.layers.pose == AvatarCatalog.poseStanding,
               icon: Icons.boy_rounded,
               enabled: !chair,
-              disabledReason: AvatarEditorStrings.standingNeeds,
+              disabledReason: s.standingNeeds,
               onPressed: () =>
                   _personEdit((p) => p.withPose(AvatarCatalog.poseStanding)),
             ),
@@ -449,11 +496,11 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.supports,
+          title: s.supports,
           children: [
             _none(
               id: 'none-supports',
-              label: AvatarEditorStrings.noneM,
+              label: s.noneM,
               selected: recipe.supports.isEmpty,
               onPressed: () => _personEdit((p) => p.withoutSupports()),
             ),
@@ -487,18 +534,18 @@ class AvatarEditorPanel extends StatelessWidget {
 
   Widget _species(AnimalAvatarRecipe recipe) {
     return AvatarEditorSection(
-      title: AvatarEditorStrings.species,
+      title: s.species,
       children: [
         _piece(
           id: AvatarCatalog.dog,
-          label: AvatarEditorStrings.dog,
+          label: s.dog,
           selected: recipe.species == AvatarCatalog.dog,
           icon: Icons.pets_rounded,
           onPressed: () => _animalEdit((a) => a.withSpecies(AvatarCatalog.dog)),
         ),
         _piece(
           id: AvatarCatalog.cat,
-          label: AvatarEditorStrings.cat,
+          label: s.cat,
           selected: recipe.species == AvatarCatalog.cat,
           icon: Icons.pets_rounded,
           onPressed: () => _animalEdit((a) => a.withSpecies(AvatarCatalog.cat)),
@@ -513,12 +560,12 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${AvatarEditorStrings.baseCaption}: ${AvatarEditorStrings.piece(base)}',
+          '${s.baseCaption}: ${s.piece(base)}',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         AvatarEditorSection(
-          title: AvatarEditorStrings.shape,
+          title: s.shape,
           children: [
             for (final piece in AvatarCatalog.shapesFor(recipe.species))
               _piece(
@@ -538,25 +585,25 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.coatKind,
+          title: s.coatKind,
           children: [
             _piece(
               id: 'coat-unicolor',
-              label: AvatarEditorStrings.coatUni,
+              label: s.coatUni,
               selected: recipe.coat.kind == 'unicolor',
               icon: Icons.circle_rounded,
               onPressed: () => _animalEdit((a) => a.withCoatKind('unicolor')),
             ),
             _piece(
               id: 'coat-bicolor',
-              label: AvatarEditorStrings.coatBi,
+              label: s.coatBi,
               selected: recipe.coat.kind == 'bicolor',
               icon: Icons.contrast_rounded,
               onPressed: () => _animalEdit((a) => a.withCoatKind('bicolor')),
             ),
             _piece(
               id: 'coat-tricolor',
-              label: AvatarEditorStrings.coatTri,
+              label: s.coatTri,
               selected: recipe.coat.kind == 'tricolor',
               icon: Icons.palette_rounded,
               onPressed: () => _animalEdit((a) => a.withCoatKind('tricolor')),
@@ -574,12 +621,12 @@ class AvatarEditorPanel extends StatelessWidget {
           ? recipe.coat.colors[1]
           : null;
       return AvatarEditorSection(
-        title: AvatarEditorStrings.coatColor,
+        title: s.coatColor,
         children: [
           for (final id in AvatarCatalog.bicolorSeconds)
             _piece(
               id: 'bicolor-$id',
-              label: AvatarEditorStrings.coatPair(id),
+              label: s.coatPair(id),
               selected: second == id,
               color: AvatarPalette.coatOf(id),
               onPressed: () =>
@@ -595,12 +642,12 @@ class AvatarEditorPanel extends StatelessWidget {
         ('pelagem-castanho', 'pelagem-bege'),
       ];
       return AvatarEditorSection(
-        title: AvatarEditorStrings.coatColor,
+        title: s.coatColor,
         children: [
           for (final pair in pairs)
             _piece(
               id: 'tricolor-${pair.$1}-${pair.$2}',
-              label: AvatarEditorStrings.coatTrio(pair.$1, pair.$2),
+              label: s.coatTrio(pair.$1, pair.$2),
               selected:
                   recipe.coat.colors.contains(pair.$1) &&
                   recipe.coat.colors.contains(pair.$2),
@@ -613,12 +660,12 @@ class AvatarEditorPanel extends StatelessWidget {
       );
     }
     return AvatarEditorSection(
-      title: AvatarEditorStrings.coatColor,
+      title: s.coatColor,
       children: [
         for (final id in AvatarCatalog.unicolorColors)
           _piece(
             id: id,
-            label: AvatarEditorStrings.piece(id),
+            label: s.piece(id),
             selected:
                 recipe.coat.colors.length == 1 &&
                 recipe.coat.colors.first == id,
@@ -635,7 +682,7 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.eyes,
+          title: s.eyes,
           children: [
             for (final piece in AvatarCatalog.animalEyes)
               _piece(
@@ -647,7 +694,7 @@ class AvatarEditorPanel extends StatelessWidget {
           ],
         ),
         _colorSection(
-          title: AvatarEditorStrings.iris,
+          title: s.iris,
           colors: AvatarCatalog.irisColors,
           selected: recipe.colors.eyes,
           swatch: AvatarPalette.irisOf,
@@ -665,11 +712,11 @@ class AvatarEditorPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AvatarEditorSection(
-          title: AvatarEditorStrings.collar,
+          title: s.collar,
           children: [
             _none(
               id: 'none-collar',
-              label: AvatarEditorStrings.noneF,
+              label: s.noneF,
               selected: recipe.layers.collar == null,
               onPressed: () => _animalEdit((a) => a.withCollar(null)),
             ),
@@ -682,12 +729,21 @@ class AvatarEditorPanel extends StatelessWidget {
               ),
           ],
         ),
+        if (recipe.layers.collar != null)
+          _colorSection(
+            title: s.collarColor,
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.collar,
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'collar',
+            onPick: (id) => _animalEdit((a) => a.withGearColor('collar', id)),
+          ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.harness,
+          title: s.harness,
           children: [
             _none(
               id: 'none-harness',
-              label: AvatarEditorStrings.noneM,
+              label: s.noneM,
               selected: recipe.layers.harness == null,
               onPressed: () => _animalEdit((a) => a.withHarness(null)),
             ),
@@ -700,12 +756,21 @@ class AvatarEditorPanel extends StatelessWidget {
               ),
           ],
         ),
+        if (recipe.layers.harness != null)
+          _colorSection(
+            title: s.harnessColor,
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.harness,
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'harness',
+            onPick: (id) => _animalEdit((a) => a.withGearColor('harness', id)),
+          ),
         AvatarEditorSection(
-          title: AvatarEditorStrings.medal,
+          title: s.medal,
           children: [
             _none(
               id: 'none-medal',
-              label: AvatarEditorStrings.noneF,
+              label: s.noneF,
               selected: recipe.layers.medal == null,
               onPressed: () => _animalEdit((a) => a.withMedal(null)),
             ),
@@ -715,11 +780,20 @@ class AvatarEditorPanel extends StatelessWidget {
                 selected: recipe.layers.medal == piece.id,
                 icon: Icons.military_tech_rounded,
                 enabled: canMedal,
-                disabledReason: AvatarEditorStrings.medalNeeds,
+                disabledReason: s.medalNeeds,
                 onPressed: () => _animalEdit((a) => a.withMedal(piece.id)),
               ),
           ],
         ),
+        if (recipe.layers.medal != null)
+          _colorSection(
+            title: s.medalColor,
+            colors: AvatarCatalog.clothesColors,
+            selected: recipe.colors.medal,
+            swatch: AvatarPalette.clothesOf,
+            prefix: 'medal',
+            onPick: (id) => _animalEdit((a) => a.withGearColor('medal', id)),
+          ),
       ],
     );
   }
@@ -738,7 +812,7 @@ class AvatarEditorPanel extends StatelessWidget {
         for (final id in colors)
           _piece(
             id: '$prefix-$id',
-            label: AvatarEditorStrings.piece(id),
+            label: s.piece(id),
             selected: selected == id,
             color: swatch(id),
             onPressed: () => onPick(id),
@@ -759,7 +833,7 @@ class AvatarEditorPanel extends StatelessWidget {
   }) {
     return AvatarChoiceCard(
       key: ValueKey('avatar-editor-option-$id'),
-      label: label ?? AvatarEditorStrings.piece(id),
+      label: label ?? s.piece(id),
       selected: selected,
       onPressed: onPressed,
       icon: icon,

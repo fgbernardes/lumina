@@ -233,6 +233,10 @@ class PersonColors {
     required this.bottom,
     required this.outfit,
     required this.outerwear,
+    this.shoes,
+    this.glasses,
+    this.headwear,
+    this.accessoryColors = const {},
   });
 
   final String skin;
@@ -243,6 +247,10 @@ class PersonColors {
   final String? bottom;
   final String? outfit;
   final String? outerwear;
+  final String? shoes;
+  final String? glasses;
+  final String? headwear;
+  final Map<String, String> accessoryColors;
 
   PersonColors copyWith({
     String? skin,
@@ -253,6 +261,10 @@ class PersonColors {
     Object? bottom = _keep,
     Object? outfit = _keep,
     Object? outerwear = _keep,
+    Object? shoes = _keep,
+    Object? glasses = _keep,
+    Object? headwear = _keep,
+    Map<String, String>? accessoryColors,
   }) {
     return PersonColors(
       skin: skin ?? this.skin,
@@ -265,6 +277,12 @@ class PersonColors {
       outerwear: identical(outerwear, _keep)
           ? this.outerwear
           : outerwear as String?,
+      shoes: identical(shoes, _keep) ? this.shoes : shoes as String?,
+      glasses: identical(glasses, _keep) ? this.glasses : glasses as String?,
+      headwear: identical(headwear, _keep)
+          ? this.headwear
+          : headwear as String?,
+      accessoryColors: accessoryColors ?? this.accessoryColors,
     );
   }
 
@@ -277,6 +295,10 @@ class PersonColors {
     'bottom': bottom,
     'outfit': outfit,
     'outerwear': outerwear,
+    'shoes': shoes,
+    'glasses': glasses,
+    'headwear': headwear,
+    'accessories': accessoryColors,
   };
 
   @override
@@ -289,11 +311,29 @@ class PersonColors {
       top == other.top &&
       bottom == other.bottom &&
       outfit == other.outfit &&
-      outerwear == other.outerwear;
+      outerwear == other.outerwear &&
+      shoes == other.shoes &&
+      glasses == other.glasses &&
+      headwear == other.headwear &&
+      mapEquals(accessoryColors, other.accessoryColors);
 
   @override
-  int get hashCode =>
-      Object.hash(skin, hair, beard, eyes, top, bottom, outfit, outerwear);
+  int get hashCode => Object.hash(
+    skin,
+    hair,
+    beard,
+    eyes,
+    top,
+    bottom,
+    outfit,
+    outerwear,
+    shoes,
+    glasses,
+    headwear,
+    Object.hashAll(
+      accessoryColors.keys.map((id) => Object.hash(id, accessoryColors[id])),
+    ),
+  );
 }
 
 class PersonAvatarRecipe extends AvatarRecipe {
@@ -420,14 +460,28 @@ class PersonAvatarRecipe extends AvatarRecipe {
     if (id != null && !AvatarCatalog.hasId(AvatarCatalog.glasses, id)) {
       return this;
     }
-    return copyWith(layers: layers.copyWith(glasses: id));
+    return copyWith(
+      layers: layers.copyWith(glasses: id),
+      colors: colors.copyWith(
+        glasses: id == null
+            ? null
+            : (colors.glasses ?? AvatarCatalog.defaultClothesColor),
+      ),
+    );
   }
 
   PersonAvatarRecipe withHeadwear(String? id) {
     if (id != null && !AvatarCatalog.hasId(AvatarCatalog.headwear, id)) {
       return this;
     }
-    return copyWith(layers: layers.copyWith(headwear: id));
+    return copyWith(
+      layers: layers.copyWith(headwear: id),
+      colors: colors.copyWith(
+        headwear: id == null
+            ? null
+            : (colors.headwear ?? AvatarCatalog.defaultClothesColor),
+      ),
+    );
   }
 
   /// Parte de cima. Se havia conjunto, passa a cima e baixo.
@@ -500,8 +554,23 @@ class PersonAvatarRecipe extends AvatarRecipe {
       case 'outerwear':
         if (layers.outerwear == null) return this;
         return copyWith(colors: colors.copyWith(outerwear: colorId));
+      case 'shoes':
+        if (layers.shoes == null) return this;
+        return copyWith(colors: colors.copyWith(shoes: colorId));
+      case 'glasses':
+        if (layers.glasses == null) return this;
+        return copyWith(colors: colors.copyWith(glasses: colorId));
+      case 'headwear':
+        if (layers.headwear == null) return this;
+        return copyWith(colors: colors.copyWith(headwear: colorId));
       default:
-        return this;
+        if (!accessories.contains(slot)) return this;
+        if (!AvatarCatalog.hasId(AvatarCatalog.accessories, slot)) return this;
+        return copyWith(
+          colors: colors.copyWith(
+            accessoryColors: {...colors.accessoryColors, slot: colorId},
+          ),
+        );
     }
   }
 
@@ -509,21 +578,37 @@ class PersonAvatarRecipe extends AvatarRecipe {
     if (id != null && !AvatarCatalog.hasId(AvatarCatalog.shoes, id)) {
       return this;
     }
-    return copyWith(layers: layers.copyWith(shoes: id));
+    return copyWith(
+      layers: layers.copyWith(shoes: id),
+      colors: colors.copyWith(
+        shoes: id == null
+            ? null
+            : (colors.shoes ?? AvatarCatalog.defaultClothesColor),
+      ),
+    );
   }
 
   PersonAvatarRecipe withAccessory(String id, {required bool selected}) {
     if (!AvatarCatalog.hasId(AvatarCatalog.accessories, id)) return this;
     final next = [...accessories];
+    final colorsForPieces = Map<String, String>.of(colors.accessoryColors);
     if (selected) {
       if (!next.contains(id)) next.add(id);
+      colorsForPieces.putIfAbsent(id, () => AvatarCatalog.defaultClothesColor);
     } else {
       next.remove(id);
+      colorsForPieces.remove(id);
     }
-    return copyWith(accessories: next);
+    return copyWith(
+      accessories: next,
+      colors: colors.copyWith(accessoryColors: colorsForPieces),
+    );
   }
 
-  PersonAvatarRecipe withoutAccessories() => copyWith(accessories: const []);
+  PersonAvatarRecipe withoutAccessories() => copyWith(
+    accessories: const [],
+    colors: colors.copyWith(accessoryColors: const {}),
+  );
 
   /// Liga ou desliga um apoio. A cadeira de rodas obriga a pose sentada.
   PersonAvatarRecipe withSupport(String id, {required bool selected}) {
@@ -735,20 +820,49 @@ class AnimalLayers {
 }
 
 class AnimalColors {
-  const AnimalColors({required this.eyes});
+  const AnimalColors({
+    required this.eyes,
+    this.collar,
+    this.harness,
+    this.medal,
+  });
 
   final String eyes;
+  final String? collar;
+  final String? harness;
+  final String? medal;
 
-  AnimalColors copyWith({String? eyes}) =>
-      AnimalColors(eyes: eyes ?? this.eyes);
+  AnimalColors copyWith({
+    String? eyes,
+    Object? collar = _keep,
+    Object? harness = _keep,
+    Object? medal = _keep,
+  }) {
+    return AnimalColors(
+      eyes: eyes ?? this.eyes,
+      collar: identical(collar, _keep) ? this.collar : collar as String?,
+      harness: identical(harness, _keep) ? this.harness : harness as String?,
+      medal: identical(medal, _keep) ? this.medal : medal as String?,
+    );
+  }
 
-  Map<String, Object?> toJson() => {'eyes': eyes};
+  Map<String, Object?> toJson() => {
+    'eyes': eyes,
+    'collar': collar,
+    'harness': harness,
+    'medal': medal,
+  };
 
   @override
-  bool operator ==(Object other) => other is AnimalColors && eyes == other.eyes;
+  bool operator ==(Object other) =>
+      other is AnimalColors &&
+      eyes == other.eyes &&
+      collar == other.collar &&
+      harness == other.harness &&
+      medal == other.medal;
 
   @override
-  int get hashCode => eyes.hashCode;
+  int get hashCode => Object.hash(eyes, collar, harness, medal);
 }
 
 class AnimalAvatarRecipe extends AvatarRecipe {
@@ -839,6 +953,14 @@ class AnimalAvatarRecipe extends AvatarRecipe {
     final medal = id == null && layers.harness == null ? null : layers.medal;
     return copyWith(
       layers: layers.copyWith(collar: id, medal: medal),
+      colors: colors.copyWith(
+        collar: id == null
+            ? null
+            : (colors.collar ?? AvatarCatalog.defaultClothesColor),
+        medal: medal == null
+            ? null
+            : (colors.medal ?? AvatarCatalog.defaultClothesColor),
+      ),
     );
   }
 
@@ -849,6 +971,14 @@ class AnimalAvatarRecipe extends AvatarRecipe {
     final medal = id == null && layers.collar == null ? null : layers.medal;
     return copyWith(
       layers: layers.copyWith(harness: id, medal: medal),
+      colors: colors.copyWith(
+        harness: id == null
+            ? null
+            : (colors.harness ?? AvatarCatalog.defaultClothesColor),
+        medal: medal == null
+            ? null
+            : (colors.medal ?? AvatarCatalog.defaultClothesColor),
+      ),
     );
   }
 
@@ -860,7 +990,31 @@ class AnimalAvatarRecipe extends AvatarRecipe {
     if (id != null && layers.collar == null && layers.harness == null) {
       return this;
     }
-    return copyWith(layers: layers.copyWith(medal: id));
+    return copyWith(
+      layers: layers.copyWith(medal: id),
+      colors: colors.copyWith(
+        medal: id == null
+            ? null
+            : (colors.medal ?? AvatarCatalog.defaultClothesColor),
+      ),
+    );
+  }
+
+  AnimalAvatarRecipe withGearColor(String slot, String colorId) {
+    if (!AvatarCatalog.clothesColors.contains(colorId)) return this;
+    switch (slot) {
+      case 'collar':
+        if (layers.collar == null) return this;
+        return copyWith(colors: colors.copyWith(collar: colorId));
+      case 'harness':
+        if (layers.harness == null) return this;
+        return copyWith(colors: colors.copyWith(harness: colorId));
+      case 'medal':
+        if (layers.medal == null) return this;
+        return copyWith(colors: colors.copyWith(medal: colorId));
+      default:
+        return this;
+    }
   }
 
   @override

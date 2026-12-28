@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumina/core/i18n/gen/app_localizations.dart';
 import 'package:lumina/core/theme/lumina_theme.dart';
 import 'package:lumina/features/avatar_editor/avatar_catalog.dart';
 import 'package:lumina/features/avatar_editor/avatar_defaults.dart';
@@ -18,6 +20,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('pt', 'PT'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         theme: LuminaTheme.light(),
         home: LuminaAvatarEditor(
           initialRecipe: defaultAnimalAvatar(
@@ -52,13 +62,16 @@ void main() {
     tester,
   ) async {
     await pumpAnimal(tester);
-    expect(find.text(AvatarEditorStrings.catSpecies), findsWidgets);
-    expect(find.text(AvatarEditorStrings.catShape), findsWidgets);
-    expect(find.text(AvatarEditorStrings.catCoat), findsWidgets);
-    expect(find.text(AvatarEditorStrings.catEyes), findsWidgets);
-    expect(find.text(AvatarEditorStrings.catAccessories), findsWidgets);
-    expect(find.text(AvatarEditorStrings.catBeard), findsNothing);
-    expect(find.text(AvatarEditorStrings.catClothes), findsNothing);
+    final strings = AvatarEditorStrings.of(
+      tester.element(find.byType(LuminaAvatarEditor)),
+    );
+    expect(find.text(strings.catSpecies), findsWidgets);
+    expect(find.text(strings.catShape), findsWidgets);
+    expect(find.text(strings.catCoat), findsWidgets);
+    expect(find.text(strings.catEyes), findsWidgets);
+    expect(find.text(strings.catAccessories), findsWidgets);
+    expect(find.text(strings.catBeard), findsNothing);
+    expect(find.text(strings.catClothes), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
