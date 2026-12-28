@@ -13,6 +13,7 @@ import '../../domain/models/settlement.dart';
 import '../../domain/models/space_invite.dart';
 import '../../domain/models/space_member.dart';
 import '../../domain/models/task_supply.dart';
+import '../../domain/models/zone_decoration.dart';
 import '../supabase_client.dart';
 import 'account_repository.dart';
 import 'auth_repository.dart';
@@ -29,6 +30,7 @@ import 'privacy_repository.dart';
 import 'shopping_repository.dart';
 import 'spaces_repository.dart';
 import 'tasks_repository.dart';
+import 'zone_decoration_repository.dart';
 
 /// Relógio injetável para prazos, filtros e testes sem depender da hora real (R-03).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -358,6 +360,21 @@ final zonesForSpaceProvider = FutureProvider.autoDispose
           ref.watch(floorplanRepositoryProvider).listZones(spaceId),
       retry: (_, _) => null,
     );
+
+final zoneDecorationRepositoryProvider = Provider<ZoneDecorationRepository>(
+  (ref) => SupabaseZoneDecorationRepository(
+    ref.watch(supabaseClientProvider),
+    ref.watch(rpcClientProvider),
+  ),
+);
+
+/// Decoração das divisões do espaço, por id da divisão. Ligada ao utilizador
+/// atual, para a de uma conta não passar para a seguinte. Sem retry automático.
+final zoneDecorationsForSpaceProvider = FutureProvider.autoDispose
+    .family<Map<String, ZoneDecoration>, String>((ref, spaceId) {
+      if (ref.watch(currentUserIdProvider) == null) return const {};
+      return ref.watch(zoneDecorationRepositoryProvider).listForSpace(spaceId);
+    }, retry: (_, _) => null);
 
 /// Modelos de planta visíveis (globais e do espaço, via RLS).
 final floorplanTemplatesProvider =

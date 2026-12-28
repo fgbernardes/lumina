@@ -9,6 +9,17 @@
 - **Merges:** Qualquer merge ou push para o `main`, deploy, fecho de PRs ou eliminação de ramos só acontece com autorização explícita do Filipe. Nenhum agente nem a rotina faz merge automático.
 - Rotina diária pausada (ADR-037). Fila de trabalho: [ROADMAP.md](ROADMAP.md).
 
+## Branch `feat/personalizacao-espacos` (personalização dos espaços, ADR-054)
+- **ADR-054 (decisão do Filipe, 27/12/2026):** o primeiro incremento da personalização dos espaços entra na 1.0. Substitui, só neste âmbito, a indicação de não antecipar a personalização e a nota do ROADMAP de que os objetos não teriam esquema novo. Avatares, animais, animação e planta isométrica continuam fora.
+- Branch a partir de `feat/prioridades-1-0` (PR #59) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0039_zone_decoration.sql`, testada só na base local e **por aplicar** no Lumina prod.
+- **Base de dados:** `zone_styles` e `zone_objects`, com listas fechadas de 8 chãos, 6 cores e 38 objetos, RLS como em `zones` (membros leem, admins escrevem), limites de 20 objetos por divisão e 200 por espaço, e a RPC `save_zone_decoration`, a única que a app usa para gravar.
+- **Conflito com `PT409`:** o pedido previa o código `40001` quando outra pessoa alterou a divisão. O PostgREST repete sem fim as RPCs que devolvem `40001`, por isso a função devolve `PT409` (HTTP 409). Nada é alterado, como pedido.
+- **Planta:** chão, paredes e objetos desenhados em código. Cada divisão pinta só o seu lado da parede. Sem decoração, a planta fica igual, comparada ponto por ponto a 320, 360 e 1280 px nos dois temas. Se a decoração não carregar, a planta abre na mesma, com aviso.
+- **Editor:** `/floorplan/personalizar/:zoneId`, só para admins, a partir do diálogo da divisão. Prévia, desfazer, refazer, guardar uma só vez, falha, conflito e confirmação ao sair (seta, menu lateral, navegador e botão do Android). Tudo se faz por botões de 48 dp; arrastar e o teclado são alternativas.
+- **Apagar uma divisão ou trocar de modelo** avisa que a decoração também se perde.
+- **Contraste:** sobre o chão escuro por defeito, o contorno de erro usa `#FF9B9F`, porque o `#A02038` pedido não chega a 3:1.
+- **Validação local (27/12/2026):** `dart format` e `flutter analyze` limpos, 1340 testes Flutter e 47 ficheiros pgTAP (1255 asserções) sem falhas, com o defeito da `verify_task` assinalado.
+
 ## Branch `feat/prioridades-1-0` (prioridades da 1.0 aprovadas a 27/12/2026)
 - Branch a partir de `feat/pre-1-0-hardening-a11y-e2e-tests` (PR #58) a 27/12/2026. Tem de entrar depois dele. Migração nova: `0038_invite_space_name.sql`, **por aplicar** no Lumina prod.
 - **Correções:** um link de email expirado ou já usado (`otp_expired`) mostra um aviso e diz como pedir outro; com sessão iniciada continua a ir para a app. Ao sair de um espaço, se o saldo não carregar, a confirmação avisa e deixa tentar de novo.

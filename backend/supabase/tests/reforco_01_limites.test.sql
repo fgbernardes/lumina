@@ -1,4 +1,4 @@
--- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0037).
+-- Reforço pré-1.0, parte 1: limites de validação das tabelas (0001 a 0039).
 -- Cada restrição CHECK é posta à prova no valor que ainda passa e no primeiro
 -- que já não passa, e cada chave única com um repetido. Corre como dono das
 -- tabelas: o que segura aqui é a base de dados, mesmo que uma RPC se engane.
@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(114);
+select plan(129);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -47,6 +47,8 @@ insert into expenses (id, space_id, title, amount_cents, paid_by) values
   ('00000000-0000-0000-0000-000000005151', '00000000-0000-0000-0000-000000005101', 'Luz', 1000, '00000000-0000-0000-0000-0000000051a1');
 insert into space_invites (space_id, token, invited_by) values
   ('00000000-0000-0000-0000-000000005101', 'codigo-51', '00000000-0000-0000-0000-0000000051a1');
+insert into zones (id, floorplan_id, space_id, name, x, y, width, height) values
+  ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', 0, 0, 3, 3);
 
 -- Modelos de comando: %s leva o valor a experimentar
 create temp table modelos (alvo text primary key, comando text) on commit drop;
@@ -68,6 +70,11 @@ insert into modelos values
   ('zona.cor',          $$insert into zones (floorplan_id, space_id, name, x, y, width, height, color) values ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', 0, 0, 1, 1, %s)$$),
   ('zona.medidas',      $$insert into zones (floorplan_id, space_id, name, x, y, width, height) values ('00000000-0000-0000-0000-000000005111', '00000000-0000-0000-0000-000000005101', 'Sala', %s)$$),
   ('modelo.medidas',    $$insert into floorplan_template_zones (template_id, name_key, kind, x, y, width, height) values ('00000000-0000-0000-0000-000000005112', 'zona.sala', 'living_room', %s)$$),
+  ('chão',              $$insert into zone_styles (zone_id, space_id, floor_key) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', %s)$$),
+  ('parede',            $$insert into zone_styles (zone_id, space_id, wall_color_key) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', %s)$$),
+  ('objeto.tipo',       $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', %s, 0, 0)$$),
+  ('objeto.posição',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', %s)$$),
+  ('objeto.rotação',    $$insert into zone_objects (zone_id, space_id, catalog_key, x, y, rotation) values ('00000000-0000-0000-0000-000000005161', '00000000-0000-0000-0000-000000005101', 'chair', 0, 0, %s)$$),
   ('tarefa.título',     $$insert into tasks (space_id, title) values ('00000000-0000-0000-0000-000000005101', %s)$$),
   ('tarefa.pontos',     $$insert into tasks (space_id, title, points) values ('00000000-0000-0000-0000-000000005101', 'Varrer', %s)$$),
   ('material.nome',     $$insert into task_supplies (task_id, space_id, name) values ('00000000-0000-0000-0000-000000005121', '00000000-0000-0000-0000-000000005101', %s)$$),
@@ -209,7 +216,22 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('acerto.valor', '0',         'settlements_amount_cents_check', 'acerto: 0 cêntimos'),
   ('acerto.valor', '100000001', 'settlements_amount_max',         'acerto: 100000001 cêntimos (V1)'),
   ('acerto.para', $$'00000000-0000-0000-0000-0000000051b1'$$, 'aceite',            'acerto: entre duas pessoas'),
-  ('acerto.para', $$'00000000-0000-0000-0000-0000000051a1'$$, 'settlements_check', 'acerto: de alguém para si próprio');
+  ('acerto.para', $$'00000000-0000-0000-0000-0000000051a1'$$, 'settlements_check', 'acerto: de alguém para si próprio'),
+  ('chão',   'null',             'aceite',                          'chão: o de sempre'),
+  ('chão',   $$'floor_grass'$$,  'aceite',                          'chão: um da lista'),
+  ('chão',   $$'floor_lava'$$,   'zone_styles_floor_key_check',     'chão: fora da lista'),
+  ('parede', 'null',             'aceite',                          'parede: a cor de sempre'),
+  ('parede', $$'wall_ink'$$,     'aceite',                          'parede: uma da lista'),
+  ('parede', $$'wall_pink'$$,    'zone_styles_wall_color_key_check', 'parede: fora da lista'),
+  ('objeto.tipo', $$'sofa_2'$$,  'aceite',                          'objeto: um do catálogo'),
+  ('objeto.tipo', $$'piano'$$,   'zone_objects_catalog_key_check',  'objeto: fora do catálogo'),
+  ('objeto.posição', '0, 1000',  'aceite',                          'objeto: nas duas pontas da divisão'),
+  ('objeto.posição', '1001, 0',  'zone_objects_x_check',            'objeto: para lá do lado direito'),
+  ('objeto.posição', '-1, 0',    'zone_objects_x_check',            'objeto: para lá do lado esquerdo'),
+  ('objeto.posição', '0, 1001',  'zone_objects_y_check',            'objeto: para lá do fundo'),
+  ('objeto.rotação', '270',      'aceite',                          'objeto: três quartos de volta'),
+  ('objeto.rotação', '360',      'zone_objects_rotation_check',     'objeto: uma volta inteira'),
+  ('objeto.rotação', '45',       'zone_objects_rotation_check',     'objeto: torto');
 
 select is(pg_temp.limite(replace(m.comando, '%s', l.valor)), l.esperado, l.descricao)
   from limites l join modelos m using (alvo) order by l.n;

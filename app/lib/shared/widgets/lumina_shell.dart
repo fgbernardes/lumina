@@ -275,9 +275,20 @@ class LuminaScaffold extends ConsumerWidget {
 /// letra grande não deixa, passam a deslocar-se para o lado em vez de cortarem
 /// os nomes.
 class LuminaTabBar extends StatelessWidget implements PreferredSizeWidget {
-  const LuminaTabBar({super.key, required this.labels});
+  const LuminaTabBar({
+    super.key,
+    required this.labels,
+    this.controller,
+    this.width,
+  });
 
   final List<String> labels;
+
+  /// Nulo usa o [DefaultTabController] do ecrã.
+  final TabController? controller;
+
+  /// Largura da barra. Nulo é a do ecrã inteiro.
+  final double? width;
 
   @override
   Size get preferredSize => const Size.fromHeight(kTextTabBarHeight);
@@ -287,12 +298,13 @@ class LuminaTabBar extends StatelessWidget implements PreferredSizeWidget {
     final style = Theme.of(context).tabBarTheme.labelStyle;
     final scaler = MediaQuery.textScalerOf(context);
     final room =
-        MediaQuery.sizeOf(context).width / labels.length -
+        (width ?? MediaQuery.sizeOf(context).width) / labels.length -
         kTabLabelPadding.horizontal;
     final fits = labels.every(
       (label) => luminaTextWidth(context, label, style, scaler) <= room,
     );
     return TabBar(
+      controller: controller,
       isScrollable: !fits,
       tabAlignment: fits ? null : TabAlignment.start,
       tabs: [for (final label in labels) Tab(text: label)],
