@@ -357,7 +357,7 @@ void main() {
       expect(home.editions.invited, isEmpty);
       await tester.enterText(_key('edition-name'), 'Maria');
       await tester.pump();
-      expect(find.text('AVAmaria1'), findsOneWidget);
+      expect(find.text('AVAmaria…'), findsOneWidget);
       await tester.enterText(_key('edition-email'), 'maria');
       await tapKey(tester, 'edition-submit');
       expect(find.text(_t.authEmailInvalid), findsOneWidget);

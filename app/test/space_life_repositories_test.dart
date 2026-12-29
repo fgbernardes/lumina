@@ -247,13 +247,13 @@ void main() {
     test('a pré-visualização é AVA, o nome e um número', () {
       const edition = SpaceEdition();
       for (final (name, code) in [
-        ('Maria', 'AVAmaria1'),
+        ('Maria', 'AVAmaria…'),
         // Só o primeiro nome, como no servidor.
-        (' João  Conceição ', 'AVAjoao1'),
-        ("D'Ávila-Sá", 'AVAdavilasa1'),
-        ('Zé2 Silva', 'AVAze1'),
-        ('Олена', 'AVAconvite1'),
-        ('a' * 30, 'AVA${'a' * 20}1'),
+        (' João  Conceição ', 'AVAjoao…'),
+        ("D'Ávila-Sá", 'AVAdavilasa…'),
+        ('Zé2 Silva', 'AVAze…'),
+        ('Олена', 'AVAconvite…'),
+        ('a' * 30, 'AVA${'a' * 20}…'),
         (' - ', null),
         ('123', null),
       ]) {

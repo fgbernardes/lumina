@@ -15,10 +15,9 @@ import '../../shared/widgets/lumina_back_button.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../../shared/widgets/premium_badge.dart';
+import 'edition_invite_fields.dart';
 import 'space_home_screen.dart' show EditionCard;
 import 'space_page.dart';
-
-const _maxNameLength = 40;
 
 /// «Gerar convite da Edição Especial»: para qualquer admin de um espaço da
 /// edição.
@@ -138,60 +137,19 @@ class _InviteFormState extends ConsumerState<_InviteForm> {
   }
 
   Widget _fields(AppLocalizations t) {
-    final text = Theme.of(context).textTheme;
-    final preview = previewEditionCode(widget.edition, _name.text);
     return Form(
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: LuminaSpacing.md,
         children: [
-          Semantics(
-            header: true,
-            child: Text(t.editionInviteTitle, style: text.titleMedium),
-          ),
-          Text(t.editionInviteHint),
-          TextFormField(
-            key: const Key('edition-name'),
-            controller: _name,
-            enabled: !_busy,
-            maxLength: _maxNameLength,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: t.editionInviteName),
-            onChanged: (_) => setState(() {}),
-            validator: (value) =>
-                (value ?? '').trim().length > _maxNameLength ||
-                    previewEditionCode(widget.edition, value ?? '') == null
-                ? t.editionInviteNameInvalid
-                : null,
-          ),
-          TextFormField(
-            key: const Key('edition-email'),
-            controller: _email,
-            enabled: !_busy,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            decoration: InputDecoration(labelText: t.editionInviteEmail),
-            onFieldSubmitted: (_) => _submit(),
-            validator: (value) =>
-                RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                    .hasMatch((value ?? '').trim())
-                ? null
-                : t.authEmailInvalid,
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Text(t.editionInvitePreview, style: text.titleSmall),
-              Text(
-                preview ?? t.editionInvitePreviewEmpty,
-                key: const Key('edition-preview'),
-                style: preview == null ? null : text.titleLarge,
-              ),
-              Text(t.editionInvitePreviewHint, style: text.bodySmall),
-            ],
+          EditionInviteFields(
+            edition: widget.edition,
+            nameController: _name,
+            emailController: _email,
+            busy: _busy,
+            onChanged: () => setState(() {}),
+            onSubmitted: _submit,
           ),
           if (_error != null)
             LuminaErrorText(_error!, key: const Key('edition-error')),
