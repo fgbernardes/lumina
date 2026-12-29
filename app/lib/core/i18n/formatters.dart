@@ -4,6 +4,7 @@ import '../../domain/models/enums.dart';
 import '../../domain/models/luma.dart';
 import '../../domain/models/task.dart';
 import 'gen/app_localizations.dart';
+import 'gen/app_localizations_pt.dart';
 
 final _euros = NumberFormat.currency(
   locale: 'pt_PT',
@@ -87,9 +88,28 @@ String formatIsoDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}';
 
 /// Interpreta `YYYY-MM-DD` como data local (evita atrasar um dia em UTC+).
+/// Uma data inválida lança `FormatException`, sem incluir o valor recebido.
 DateTime parseIsoDate(String raw) {
-  final p = raw.split('-');
-  return DateTime(int.parse(p[0]), int.parse(p[1]), int.parse(p[2]));
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw);
+  if (match == null) {
+    throw FormatException(AppLocalizationsPtPt().errorInvalidData);
+  }
+  final year = int.parse(match.group(1)!);
+  final month = int.parse(match.group(2)!);
+  final day = int.parse(match.group(3)!);
+  if (year < 1 ||
+      year > 9999 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31) {
+    throw FormatException(AppLocalizationsPtPt().errorInvalidData);
+  }
+  final dt = DateTime(year, month, day);
+  if (dt.year != year || dt.month != month || dt.day != day) {
+    throw FormatException(AppLocalizationsPtPt().errorInvalidData);
+  }
+  return dt;
 }
 
 /// Teto de despesas e acertos em cêntimos (1 000 000 EUR, decisão 17 / V1).
@@ -101,13 +121,42 @@ final _shareWeightRe = RegExp(r'^\d{1,6}([.,]\d{1,2})?$');
 /// Devolve null se estiver vazio, não for um número, tiver mais de duas
 /// casas decimais, não for maior que zero ou ultrapassar 1 000 000 EUR (V1).
 int? parseEurosToCents(String raw) {
-  var s = raw.trim().replaceAll(RegExp(r'[\s\u00A0\u202F]'), '');
+  var s = raw.trim();
+  if (s.isEmpty) return null;
+  final euroCount = '€'.allMatches(s).length;
+  if (euroCount > 1) return null;
+  if (euroCount == 1) {
+    if (!s.endsWith('€')) return null;
+    s = s.substring(0, s.length - 1).trimRight();
+  }
+  s = s.replaceAll(RegExp(r'[\s\u00A0\u202F]'), '');
   if (s.isEmpty) return null;
   if (s.contains(',') && s.contains('.')) {
-    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
-      s = s.replaceAll('.', '').replaceAll(',', '.');
+    final lastComma = s.lastIndexOf(',');
+    final lastDot = s.lastIndexOf('.');
+    final decimalSep = lastComma > lastDot ? ',' : '.';
+    final thousandSep = decimalSep == ',' ? '.' : ',';
+    final decimalIndex = s.lastIndexOf(decimalSep);
+    final integerPart = s.substring(0, decimalIndex);
+    final fracPart = s.substring(decimalIndex + 1);
+    if (!RegExp(r'^\d{0,2}$').hasMatch(fracPart)) return null;
+    if (integerPart.isEmpty ||
+        integerPart.startsWith(thousandSep) ||
+        integerPart.endsWith(thousandSep) ||
+        integerPart.contains('$thousandSep$thousandSep')) {
+      return null;
+    }
+    final groups = integerPart.split(thousandSep);
+    if (groups.isEmpty || !RegExp(r'^\d{1,3}$').hasMatch(groups.first)) {
+      return null;
+    }
+    for (var i = 1; i < groups.length; i++) {
+      if (!RegExp(r'^\d{3}$').hasMatch(groups[i])) return null;
+    }
+    if (decimalSep == ',') {
+      s = '${integerPart.replaceAll('.', '')}.$fracPart';
     } else {
-      s = s.replaceAll(',', '');
+      s = '${integerPart.replaceAll(',', '')}.$fracPart';
     }
   } else if (s.contains(',')) {
     s = s.replaceAll(',', '.');
@@ -120,7 +169,9 @@ int? parseEurosToCents(String raw) {
   if (whole.isEmpty || !RegExp(r'^\d+$').hasMatch(whole)) return null;
   if (frac.isNotEmpty && !RegExp(r'^\d+$').hasMatch(frac)) return null;
   final wholeVal = int.tryParse(whole);
-  if (wholeVal == null || wholeVal > maxExpenseAmountCents ~/ 100) return null;
+  if (wholeVal == null || wholeVal > maxExpenseAmountCents ~/ 100) {
+    return null;
+  }
   final cents = wholeVal * 100 + int.parse(frac.padRight(2, '0'));
   if (cents <= 0 || cents > maxExpenseAmountCents) return null;
   return cents;
