@@ -17,6 +17,15 @@ const _tones = [
 /// Serve para o desenho em código e para as imagens ilustradas: quem chama é
 /// que recorta à terra que se vê.
 void paintPebbles(Canvas canvas, Rect area, double size) {
+  if (!size.isFinite || size <= 0) return;
+  if (!area.left.isFinite ||
+      !area.top.isFinite ||
+      !area.right.isFinite ||
+      !area.bottom.isFinite) {
+    return;
+  }
+  if (area.width <= 0 || area.height <= 0) return;
+
   final random = math.Random(65);
   final shade = Paint()
     ..color = LuminaTokens.azulPetroleo.withValues(alpha: 0.34);
