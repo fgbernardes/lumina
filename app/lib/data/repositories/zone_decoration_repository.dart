@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/models/plant.dart';
 import '../../domain/models/zone_decoration.dart';
 import '../supabase_client.dart';
+import 'dynamic_decor_catalog_repository.dart';
 
 /// Decoração das divisões da planta (0039 a 0041).
 abstract class ZoneDecorationRepository {
@@ -20,7 +21,18 @@ abstract class ZoneDecorationRepository {
   Future<void> care(String objectId, PlantAction action);
 }
 
-class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
+class SupabaseZoneDecorationRepository
+    implements ZoneDecorationRepository, DynamicDecorCatalogRepository {
+  @override
+  Future<Catalog> catalog() => loadCatalog(
+    (columns) => _client
+        .from('decor_catalog')
+        .select(columns)
+        .eq('kind', 'object')
+        .order('sort_order')
+        .order('key'),
+  ).timeout(const Duration(seconds: 5), onTimeout: () => const {});
+
   SupabaseZoneDecorationRepository(this._client, this._rpc);
   final SupabaseClient _client;
   final RpcClient _rpc;
@@ -33,10 +45,14 @@ class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
       'pebbles, updated_at, zone_plants(size, watered_at))';
 
   @override
-  Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async =>
-      decorationsFromRows(
-        await _client.from('zones').select(_cols).eq('space_id', spaceId),
-      );
+  Future<Map<String, ZoneDecoration>> listForSpace(String spaceId) async {
+    final pieces = catalog();
+    final rows = await _client
+        .from('zones')
+        .select(_cols)
+        .eq('space_id', spaceId);
+    return decorationsFromRows(rows, catalog: await pieces);
+  }
 
   @override
   Future<String> save(String zoneId, ZoneDecoration decoration) async =>
@@ -57,10 +73,15 @@ class SupabaseZoneDecorationRepository implements ZoneDecorationRepository {
 
 Map<String, ZoneDecoration> decorationsFromRows(
   List<Map<String, dynamic>> rows, {
+  Catalog catalog = const {},
   DateTime? now,
 }) => {
   for (final row in rows)
-    row['id'] as String: ?_decorationFromRow(row, now ?? DateTime.now()),
+    row['id'] as String: ?_decorationFromRow(
+      row,
+      catalog,
+      now ?? DateTime.now(),
+    ),
 };
 
 /// O PostgREST devolve um objeto numa ligação de um para um e uma lista nas
@@ -81,7 +102,11 @@ PlantState? _plantFromRow(Map<String, dynamic>? row, DateTime now) =>
         wateredAt: DateTime.parse(row['watered_at'] as String),
       );
 
-ZoneDecoration? _decorationFromRow(Map<String, dynamic> row, DateTime now) {
+ZoneDecoration? _decorationFromRow(
+  Map<String, dynamic> row,
+  Catalog catalog,
+  DateTime now,
+) {
   final style = _related(row, 'zone_styles').firstOrNull;
   final objects = _related(row, 'zone_objects')
     ..sort((a, b) => _int(a['sort_order']).compareTo(_int(b['sort_order'])));
@@ -93,6 +118,7 @@ ZoneDecoration? _decorationFromRow(Map<String, dynamic> row, DateTime now) {
       for (final o in objects)
         DecorObject(
           id: o['id'] as String,
+          metadata: catalog[o['catalog_key']],
           catalogKey: o['catalog_key'] as String,
           x: _int(o['x']),
           y: _int(o['y']),

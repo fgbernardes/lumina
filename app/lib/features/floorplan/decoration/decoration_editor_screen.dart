@@ -14,6 +14,7 @@ import '../../../core/router/exit_guard.dart';
 import '../../../core/theme/lumina_tokens.dart';
 import '../../../core/theme/lumina_widgets.dart';
 import '../../../data/repositories/providers.dart';
+import '../../../data/repositories/dynamic_decor_catalog_repository.dart';
 import '../../../data/repositories/zone_decoration_repository.dart';
 import '../../../domain/models/decor_access.dart';
 import '../../../domain/models/enums.dart';
@@ -316,6 +317,17 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
   }
 
   void _add() {
+    final choice = _draft.choice;
+    if (choice == null ||
+        (choice.isReward && !_access.unlocked.contains(choice.key))) {
+      return;
+    }
+    if (!_access.canUse(choice.key)) {
+      final t = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t.decorPremiumLocked)));
+      return;
+    }
     // O foco passa para a planta, para as setas moverem logo o objeto.
     if (!_draft.add()) return;
     _stage.requestFocus();
@@ -343,6 +355,7 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    _access = _readAccess();
     final width = MediaQuery.sizeOf(context).width;
     // Enquanto grava não se mexe em nada.
     final body = AbsorbPointer(
@@ -747,6 +760,7 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
     ),
     2 => DecorWallChoices(draft: _draft, premium: _premium),
     _ => DecorCatalog(
+      extra: _catalog.values,
       access: _access,
       premium: _premium,
       draft: _draft,
@@ -757,10 +771,25 @@ class _DecorationEditorState extends ConsumerState<_DecorationEditor>
     ),
   };
 
-  /// Sem resposta do servidor, decora-se na mesma, sem símbolos.
-  DecorAccess get _access =>
-      ref.watch(decorAccessForSpaceProvider(widget.spaceId)).value ??
-      DecorAccess.none;
+  Catalog get _catalog => ref.watch(dynamicCatalogProvider).value ?? const {};
+
+  late DecorAccess _access;
+
+  DecorAccess _readAccess() {
+    final access =
+        ref.watch(decorAccessForSpaceProvider(widget.spaceId)).value ??
+        DecorAccess.none;
+    return DecorAccess(
+      premium: {
+        ...access.premium,
+        for (final piece in _catalog.values)
+          if (piece.premium) piece.key,
+      },
+      unlocked: access.unlocked,
+      editionAccess: access.editionAccess,
+      personUnlocked: access.personUnlocked,
+    );
+  }
 
   DecorPremium get _premium => DecorPremium(
     keys: _access.premium,

@@ -53,7 +53,7 @@ class _DecorationStageState extends State<DecorationStage> {
     );
     DecorObject? best;
     var bestDistance = double.infinity;
-    for (final object in _draft.current.known) {
+    for (final object in _draft.current.drawable) {
       final rect = _rectOf(object);
       final area = Rect.fromCenter(
         center: rect.center,
@@ -145,8 +145,7 @@ class _DecorationStageState extends State<DecorationStage> {
                 selected: selected,
                 selectedName: selected == null
                     ? null
-                    : AppLocalizations.of(context)
-                          .decorItemName(selected.catalogKey),
+                    : pieceName(AppLocalizations.of(context), selected.piece!),
                 nameStyle: Theme.of(context).textTheme.labelSmall!,
                 nameScaler: MediaQuery.textScalerOf(context)
                     .clamp(maxScaleFactor: 1.3),

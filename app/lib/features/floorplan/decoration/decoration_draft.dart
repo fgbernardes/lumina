@@ -46,7 +46,7 @@ class DecorationDraft extends ChangeNotifier {
   ZoneDecoration? _beforeMove;
   bool _moving = false;
   String? _selectedId;
-  DecorItem? _choice;
+  DecorPiece? _choice;
   DecorNotice? _notice;
   int _noticeCount = 0;
 
@@ -63,7 +63,7 @@ class DecorationDraft extends ChangeNotifier {
   int get noticeCount => _noticeCount;
 
   DecorObject? get selected => _current.objects
-      .where((o) => o.id == _selectedId && o.item != null)
+      .where((o) => o.id == _selectedId && o.piece != null)
       .firstOrNull;
 
   bool get _movedSoFar =>
@@ -71,7 +71,7 @@ class DecorationDraft extends ChangeNotifier {
 
   /// Objetos que deixaram de caber ou que ficaram por cima de outros.
   bool get hasMisfits =>
-      _current.known.any((o) => room.issueOf(o, _current.objects) != null);
+      _current.drawable.any((o) => room.issueOf(o, _current.objects) != null);
 
   bool isMisfit(DecorObject object) =>
       room.issueOf(object, _current.objects) != null;
@@ -84,12 +84,18 @@ class DecorationDraft extends ChangeNotifier {
 
   /// Objeto escolhido no catálogo e onde ficaria. Um que não cabe aparece ao
   /// meio da divisão, com aviso.
-  DecorItem? get choice => _choice;
+  DecorPiece? get choice => _choice;
 
   ({DecorObject object, DecorPlacing placing})? get ghost {
     final item = _choice;
     if (item == null || limit != null) return null;
-    final centred = DecorObject(id: '', catalogKey: item.key, x: 500, y: 500);
+    final centred = DecorObject(
+      id: '',
+      catalogKey: item.key,
+      metadata: item is DecorItem ? null : item,
+      x: 500,
+      y: 500,
+    );
     if (!room.canHold(item)) {
       return (object: centred, placing: DecorPlacing.tooBig);
     }
@@ -99,7 +105,7 @@ class DecorationDraft extends ChangeNotifier {
         : (object: free, placing: DecorPlacing.ready);
   }
 
-  void choose(DecorItem? item) {
+  void choose(DecorPiece? item) {
     _settleMove();
     _choice = item;
     _selectedId = null;
@@ -118,6 +124,7 @@ class DecorationDraft extends ChangeNotifier {
         DecorObject(
           id: id,
           catalogKey: placed.catalogKey,
+          metadata: placed.metadata,
           x: placed.x,
           y: placed.y,
           rotation: placed.rotation,
@@ -161,7 +168,9 @@ class DecorationDraft extends ChangeNotifier {
   /// Põe ou tira as pedras brancas da planta selecionada (ADR-065).
   void setPebbles(bool pebbles) {
     final object = selected;
-    if (object == null || !object.item!.isPlant || object.pebbles == pebbles) {
+    if (object == null ||
+        object.item?.isPlant != true ||
+        object.pebbles == pebbles) {
       return;
     }
     _change(_withObject(object.copyWith(pebbles: pebbles)));

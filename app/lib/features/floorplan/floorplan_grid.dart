@@ -189,7 +189,7 @@ class FloorplanGrid extends StatelessWidget {
       );
     }
     final touch = _touchRect(visible, inner);
-    final count = decoration.known.length;
+    final count = decoration.drawable.length;
     return Positioned.fromRect(
       rect: touch,
       child: Semantics(
@@ -304,7 +304,7 @@ class _FloorplanZoneCell extends StatelessWidget {
             painter: floor == null
                 ? ZoneFloorPainter(kind: zone.kind, isDark: onDark)
                 : DecorFloorPainter(floor),
-            child: decoration.known.isEmpty
+            child: decoration.drawable.isEmpty
                 ? _lit(onDark)
                 : CustomPaint(
                     key: Key('floorplan-zone-objects-${zone.id}'),
@@ -340,7 +340,9 @@ class _FloorplanZoneCell extends StatelessWidget {
     final ground = context.groundPalette(dark: onDark);
     // Com objetos colocados o móvel automático sai da frente.
     final furnished =
-        decoration.known.isNotEmpty || !showFurniture || look == _ZoneLook.name;
+        decoration.drawable.isNotEmpty ||
+        !showFurniture ||
+        look == _ZoneLook.name;
     final width = box.maxWidth;
     final height = box.maxHeight;
     // Uma divisão com uma só linha tem 18 dp de altura num telemóvel: o nome
@@ -497,7 +499,7 @@ class _FloorplanZoneCell extends StatelessWidget {
         (decoration.floor != null ||
             Theme.of(context).brightness == Brightness.dark &&
                 !_onDark(context));
-    if (decoration.known.isEmpty && !faded) return name;
+    if (decoration.drawable.isEmpty && !faded) return name;
     final color = _floorColor(context);
     return CustomPaint(
       painter: _NamePlatePainter(namePlateColor(color)),

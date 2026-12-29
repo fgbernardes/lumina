@@ -21,9 +21,18 @@ enum DecorCategory {
   warehouse,
 }
 
+abstract interface class DecorPiece {
+  String get key;
+  DecorCategory get category;
+  int get width;
+  int get height;
+  bool get isRug;
+  bool get isReward;
+}
+
 /// Catálogo fechado de objetos. As chaves são as da base de dados (0040) e o
 /// tamanho é em células da planta, na rotação 0.
-enum DecorItem implements CustomizationItem {
+enum DecorItem implements CustomizationItem, DecorPiece {
   sofa('sofa_2', DecorCategory.living, 3, 1),
   armchair('armchair', DecorCategory.living, 1, 1),
   coffeeTable('coffee_table', DecorCategory.living, 2, 1),
@@ -91,9 +100,13 @@ enum DecorItem implements CustomizationItem {
     this.unlockKey,
   });
 
+  @override
   final String key;
+  @override
   final DecorCategory category;
+  @override
   final int width;
+  @override
   final int height;
   @override
   final int? priceCents;
@@ -101,9 +114,11 @@ enum DecorItem implements CustomizationItem {
   final String? unlockKey;
 
   /// Os tapetes ficam no chão, por baixo dos outros objetos.
+  @override
   bool get isRug => this == rugRound;
 
   /// Só se ganha com um objetivo em conjunto. Nunca se vende.
+  @override
   bool get isReward => switch (this) {
     daisy || wateringCan || toolBoard || fruitBasket => true,
     _ => false,
@@ -224,6 +239,7 @@ class DecorObject {
     this.colors = const {},
     this.pebbles = false,
     this.plant,
+    this.metadata,
   });
 
   final String id;
@@ -245,6 +261,9 @@ class DecorObject {
 
   /// Como está a planta. Nulo nos outros objetos e numa planta por guardar.
   final PlantState? plant;
+
+  final DecorPiece? metadata;
+  DecorPiece? get piece => item ?? metadata;
 
   DecorItem? get item => DecorItem.fromKey(catalogKey);
 
@@ -278,6 +297,7 @@ class DecorObject {
     colors: colors ?? this.colors,
     pebbles: pebbles ?? this.pebbles,
     plant: plant,
+    metadata: metadata,
   );
 
   @override
@@ -333,11 +353,14 @@ class ZoneDecoration {
   DecorFloor? get floor => DecorFloor.fromKey(floorKey);
   DecorWall? get wall => DecorWall.fromKey(wallColorKey);
 
-  /// Só os objetos que esta versão da app sabe desenhar.
+  /// Só os objetos do enum local.
   List<DecorObject> get known => [
     for (final o in objects)
       if (o.item != null) o,
   ];
+
+  List<DecorObject> get drawable =>
+      objects.where((o) => o.piece != null).toList();
 
   /// Só as plantas.
   List<DecorObject> get plants => [
@@ -428,18 +451,18 @@ class DecorRoom {
   /// células na maior grelha).
   static const _half = 0.53;
 
-  static ({int width, int height}) _span(DecorItem item, int rotation) =>
+  static ({int width, int height}) _span(DecorPiece item, int rotation) =>
       rotation % 180 == 0
       ? (width: item.width, height: item.height)
       : (width: item.height, height: item.width);
 
-  bool _spanFits(DecorItem item, int rotation) {
+  bool _spanFits(DecorPiece item, int rotation) {
     final span = _span(item, rotation);
     return span.width <= width && span.height <= height;
   }
 
   /// Verdade se o objeto cabe na divisão vazia, direito ou rodado.
-  bool canHold(DecorItem item) => _spanFits(item, 0) || _spanFits(item, 90);
+  bool canHold(DecorPiece item) => _spanFits(item, 0) || _spanFits(item, 90);
 
   /// Primeira célula de um lado, a partir do centro guardado. A meio caminho
   /// de duas fica na primeira, e nunca sai da divisão se lá couber.
@@ -449,7 +472,7 @@ class DecorRoom {
   }
 
   DecorSpot spotOf(DecorObject object) {
-    final span = _span(object.item!, object.rotation);
+    final span = _span(object.piece!, object.rotation);
     return DecorSpot(
       _snap(object.x, span.width, width),
       _snap(object.y, span.height, height),
@@ -460,7 +483,7 @@ class DecorRoom {
 
   /// O objeto com a célula de cima à esquerda em [column] e [row].
   DecorObject moveTo(DecorObject object, int column, int row) {
-    final span = _span(object.item!, object.rotation);
+    final span = _span(object.piece!, object.rotation);
     return object.copyWith(
       x: ((column + span.width / 2) / width * 1000).round().clamp(0, 1000),
       y: ((row + span.height / 2) / height * 1000).round().clamp(0, 1000),
@@ -474,7 +497,7 @@ class DecorRoom {
     int row,
     Iterable<DecorObject> others,
   ) {
-    final item = object.item!;
+    final item = object.piece!;
     final span = _span(item, object.rotation);
     if (column < 0 ||
         row < 0 ||
@@ -484,7 +507,7 @@ class DecorRoom {
     }
     final spot = DecorSpot(column, row, span.width, span.height);
     for (final other in others) {
-      final otherItem = other.item;
+      final otherItem = other.piece;
       if (otherItem == null ||
           other.id == object.id ||
           otherItem.isRug != item.isRug) {
@@ -505,13 +528,13 @@ class DecorRoom {
   /// O objeto rodado 90 graus à volta do centro, ou nulo se não há espaço.
   DecorObject? rotate(DecorObject object, Iterable<DecorObject> others) {
     final turned = object.copyWith(rotation: (object.rotation + 90) % 360);
-    final span = _span(turned.item!, turned.rotation);
+    final span = _span(turned.piece!, turned.rotation);
     bool inside(int centre, int span, int room) {
       final first = centre / 1000 * room - span / 2;
       return first >= -_half && first + span <= room + _half;
     }
 
-    if (!_spanFits(turned.item!, turned.rotation) ||
+    if (!_spanFits(turned.piece!, turned.rotation) ||
         !inside(turned.x, span.width, width) ||
         !inside(turned.y, span.height, height) ||
         issueOf(turned, others) != null) {
@@ -525,7 +548,7 @@ class DecorRoom {
   DecorObject? firstFree(DecorObject object, Iterable<DecorObject> others) {
     for (final rotation in const [0, 90]) {
       final candidate = object.copyWith(rotation: rotation);
-      final span = _span(candidate.item!, rotation);
+      final span = _span(candidate.piece!, rotation);
       final spots =
           [
             for (var row = 0; row <= height - span.height; row++)
