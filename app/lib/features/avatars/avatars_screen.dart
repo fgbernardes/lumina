@@ -20,6 +20,7 @@ import '../../shared/widgets/lumina_dialogs.dart';
 import '../../shared/widgets/lumina_item_menu.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import 'avatar_editor.dart';
+import 'avatar_premium_scope.dart';
 
 /// O meu avatar e os meus animais.
 class AvatarsScreen extends ConsumerWidget {
@@ -446,8 +447,9 @@ class _AvatarEditorScreenState extends ConsumerState<AvatarEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
+    ref.listen(currentUserIdProvider, (_, _) => _initial = null);
     final avatars = ref.watch(avatarsProvider);
-    final all = avatars.value;
+    final all = avatars.asData?.value;
     if (all == null && _initial == null) {
       return _frame(
         t,
@@ -475,13 +477,16 @@ class _AvatarEditorScreenState extends ConsumerState<AvatarEditorScreen> {
       );
     }
     return Scaffold(
-      body: LuminaAvatarEditor(
-        key: _editor,
-        initialRecipe: _initial!,
-        isNew: _isNew,
-        title: _name == null ? null : t.avatarsOf(_name!),
-        onSave: _save,
-        onCancel: _leave,
+      body: AvatarPremiumScope.wrap(
+        ref,
+        child: LuminaAvatarEditor(
+          key: _editor,
+          initialRecipe: _initial!,
+          isNew: _isNew,
+          title: _name == null ? null : t.avatarsOf(_name!),
+          onSave: _save,
+          onCancel: _leave,
+        ),
       ),
     );
   }

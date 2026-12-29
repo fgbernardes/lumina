@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/gen/app_localizations.dart';
 import '../../core/theme/lumina_tokens.dart';
+import '../../shared/widgets/premium_badge.dart';
 
 /// Cartão de uma escolha: nome sempre visível, visto e estado selecionado.
 class AvatarChoiceCard extends StatelessWidget {
@@ -11,6 +13,7 @@ class AvatarChoiceCard extends StatelessWidget {
     required this.onPressed,
     this.color,
     this.icon = Icons.circle_outlined,
+    this.premium = false,
     this.enabled = true,
     this.disabledReason,
   });
@@ -20,6 +23,7 @@ class AvatarChoiceCard extends StatelessWidget {
   final VoidCallback? onPressed;
   final Color? color;
   final IconData icon;
+  final bool premium;
   final bool enabled;
   final String? disabledReason;
 
@@ -36,7 +40,9 @@ class AvatarChoiceCard extends StatelessWidget {
         button: true,
         selected: selected,
         enabled: enabled,
-        label: spoken,
+        label: premium
+            ? '$spoken. ${PremiumBadge.labelFor(AppLocalizations.of(context))}'
+            : spoken,
         child: OutlinedButton(
           onPressed: enabled ? onPressed : null,
           style:
@@ -66,6 +72,14 @@ class AvatarChoiceCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (premium)
+                  Wrap(
+                    children: [
+                      const PremiumBadge.compact(),
+                      if (!enabled)
+                        Icon(Icons.lock_outline, color: scheme.onSurface),
+                    ],
+                  ),
                 if (color != null)
                   Container(
                     width: 36,

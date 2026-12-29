@@ -11,6 +11,7 @@ import '../../domain/models/child_profile.dart';
 import '../../domain/models/space_animal.dart';
 import '../../shared/widgets/lumina_page_list.dart';
 import '../avatars/avatar_editor.dart';
+import '../avatars/avatar_premium_scope.dart';
 import 'space_page.dart';
 
 /// De quem é o avatar que se está a desenhar.
@@ -40,7 +41,7 @@ class _SpaceAvatarScreenState extends ConsumerState<SpaceAvatarScreen> {
   late final ExitGuard _guard;
 
   /// Com que o editor abriu. Guardar não o muda, para o editor não recomeçar.
-  ({String name, AvatarRecipe recipe})? _opened;
+  ({String name, AvatarRecipe recipe, bool initialSaved})? _opened;
 
   bool get _isAnimal => widget.kind == SpaceAvatarKind.animal;
 
@@ -76,15 +77,17 @@ class _SpaceAvatarScreenState extends ConsumerState<SpaceAvatarScreen> {
     }
   }
 
-  ({String name, AvatarRecipe recipe})? _find(List<Object> all) {
+  ({String name, AvatarRecipe recipe, bool initialSaved})? _find(
+    List<Object> all,
+  ) {
     for (final one in all) {
       if (one case SpaceAnimal(:final id, :final name, :final look)
           when id == widget.id) {
-        return (name: name, recipe: look);
+        return (name: name, recipe: look, initialSaved: one.recipe != null);
       }
       if (one case ChildProfile(:final id, :final name, :final look)
           when id == widget.id) {
-        return (name: name, recipe: look);
+        return (name: name, recipe: look, initialSaved: one.recipe != null);
       }
     }
     return null;
@@ -97,12 +100,16 @@ class _SpaceAvatarScreenState extends ConsumerState<SpaceAvatarScreen> {
     final opened = _opened;
     if (spaceId != null && opened != null) {
       return Scaffold(
-        body: LuminaAvatarEditor(
-          key: _editor,
-          initialRecipe: opened.recipe,
-          title: t.avatarsOf(opened.name),
-          onSave: (recipe) => _save(spaceId, recipe),
-          onCancel: _leave,
+        body: AvatarPremiumScope.wrap(
+          ref,
+          initialSaved: opened.initialSaved,
+          child: LuminaAvatarEditor(
+            key: _editor,
+            initialRecipe: opened.recipe,
+            title: t.avatarsOf(opened.name),
+            onSave: (recipe) => _save(spaceId, recipe),
+            onCancel: _leave,
+          ),
         ),
       );
     }
