@@ -19,45 +19,60 @@ class LuminaErrorScreen extends StatelessWidget {
         'Ocorreu um erro inesperado. Tenta outra vez.';
     final retryLabel = t?.retry ?? 'Tentar outra vez';
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Center(
-        // Desloca-se quando o erro aparece num espaço baixo ou com letra grande.
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(LuminaSpacing.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: theme.colorScheme.error,
+    final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
+
+    return Directionality(
+      textDirection: direction,
+      child: Material(
+        color: theme.colorScheme.surface,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(LuminaSpacing.lg),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.error_outline,
+                        size: 48,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(
+                        title,
+                        key: const Key('lumina-error-title'),
+                        style: theme.textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        body,
+                        key: const Key('lumina-error-body'),
+                        style: theme.textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    if (onRetry != null) ...[
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        key: const Key('lumina-error-retry'),
+                        onPressed: onRetry,
+                        child: Text(retryLabel),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  key: const Key('lumina-error-title'),
-                  style: theme.textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  body,
-                  key: const Key('lumina-error-body'),
-                  style: theme.textTheme.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-                if (onRetry != null) ...[
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    key: const Key('lumina-error-retry'),
-                    onPressed: onRetry,
-                    child: Text(retryLabel),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
