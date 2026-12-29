@@ -63,7 +63,13 @@ bool isPendingTask({required String status, required bool verified}) =>
 const pendingTasksFilter =
     'status.in.(todo,in_progress),and(status.eq.done,verified_at.is.null)';
 
-class SupabaseTasksRepository implements TasksRepository {
+enum TaskAction { start, complete, reopen, cancel, verify }
+
+abstract interface class VersionedTasks {
+  Future<void> apply(String id, TaskAction action, String? version);
+}
+
+class SupabaseTasksRepository implements TasksRepository, VersionedTasks {
   SupabaseTasksRepository(this._client);
   final SupabaseClient _client;
 
@@ -73,7 +79,7 @@ class SupabaseTasksRepository implements TasksRepository {
   static const _columns =
       'id, space_id, title, status, points, created_at, completed_at, '
       'zone_id, due_at, executed_by, verified_at, created_by, assignee_id, '
-      'conceived_by, planned_by, rule_id';
+      'conceived_by, planned_by, rule_id, updated_at';
 
   @override
   Future<List<Task>> listForSpace(
@@ -180,43 +186,57 @@ class SupabaseTasksRepository implements TasksRepository {
   }
 
   @override
-  Future<void> startTask(String taskId) async {
-    final rows = await _client
-        .from('tasks')
-        .update(startTaskPayload())
-        .eq('id', taskId)
-        .select('id');
-    ensureRowUpdated(rows);
-  }
+  Future<void> startTask(String taskId) =>
+      apply(taskId, TaskAction.start, null);
 
   @override
-  Future<void> markDone(String taskId) async {
-    final rows = await _client
-        .from('tasks')
-        .update(markDonePayload())
-        .eq('id', taskId)
-        .select('id');
-    ensureRowUpdated(rows);
-  }
+  Future<void> markDone(String taskId) =>
+      apply(taskId, TaskAction.complete, null);
 
   @override
-  Future<void> reopen(String taskId) async {
-    final rows = await _client
-        .from('tasks')
-        .update(reopenPayload())
-        .eq('id', taskId)
-        .select('id');
-    ensureRowUpdated(rows);
-  }
+  Future<void> reopen(String taskId) => apply(taskId, TaskAction.reopen, null);
 
   @override
-  Future<void> cancelTask(String taskId) async {
-    final rows = await _client
-        .from('tasks')
-        .update(cancelTaskPayload())
-        .eq('id', taskId)
-        .select('id');
-    ensureRowUpdated(rows);
+  Future<void> cancelTask(String taskId) =>
+      apply(taskId, TaskAction.cancel, null);
+
+  @override
+  Future<void> verifyTask(String taskId) =>
+      apply(taskId, TaskAction.verify, null);
+
+  @override
+  Future<void> apply(String id, TaskAction action, String? version) async {
+    final payload = switch (action) {
+      TaskAction.start => startTaskPayload(),
+      TaskAction.complete => markDonePayload(),
+      TaskAction.reopen => reopenPayload(),
+      TaskAction.cancel => cancelTaskPayload(),
+      TaskAction.verify => null,
+    };
+    try {
+      await _client.rpc(
+        payload == null ? 'verify_task_if_current' : 'set_task_status',
+        params: {
+          'p_task': id,
+          'p_expected_updated_at': version,
+          if (payload != null) 'p_status': payload['status'],
+        },
+      );
+    } on PostgrestException catch (e) {
+      if (e.code == 'PT409') throw const TaskConflict();
+      if (e.code != 'PGRST202') rethrow;
+      if (payload == null) {
+        // A função antiga não permite conferir a versão de forma atómica.
+        if (version != null) rethrow;
+        await _client.rpc('verify_task', params: verifyTaskParams(id));
+        return;
+      }
+      var query = _client.from('tasks').update(payload).eq('id', id);
+      if (version != null) query = query.eq('updated_at', version);
+      final rows = await query.select('id');
+      if (rows.isEmpty && version != null) throw const TaskConflict();
+      ensureRowUpdated(rows);
+    }
   }
 
   @override
@@ -228,10 +248,6 @@ class SupabaseTasksRepository implements TasksRepository {
         .select('id');
     ensureRowUpdated(rows);
   }
-
-  @override
-  Future<void> verifyTask(String taskId) =>
-      _client.rpc('verify_task', params: verifyTaskParams(taskId));
 
   @override
   Future<void> setMyRanking(String spaceId, {required bool show}) => _client
@@ -306,6 +322,7 @@ Task taskFromRow(Map<String, dynamic> row) => Task(
   spaceId: row['space_id'] as String,
   title: row['title'] as String,
   status: fromDbEnum(TaskStatus.values, row['status'] as String),
+  updatedAt: row['updated_at'] as String?,
   createdAt: DateTime.parse(row['created_at'] as String),
   completedAt: row['completed_at'] == null
       ? null

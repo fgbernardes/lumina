@@ -4,6 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../i18n/gen/app_localizations.dart';
 
+class TaskConflict implements Exception {
+  const TaskConflict();
+}
+
 /// Lançada quando um update/delete não afeta nenhuma linha (M4).
 class NoRowUpdatedException implements Exception {
   const NoRowUpdatedException();
@@ -88,6 +92,9 @@ String friendlyErrorMessage(
   String? fallback,
   bool creating = false,
 }) {
+  if (error is TaskConflict) {
+    return 'Esta tarefa foi alterada por outra pessoa. Atualiza e tenta outra vez.';
+  }
   if (error is PartialRuleSaveException) {
     return friendlyErrorMessage(t, error.cause, fallback: fallback);
   }

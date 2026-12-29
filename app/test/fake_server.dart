@@ -22,6 +22,7 @@ class FakeServer {
     'chave',
     httpClient: MockClient((request) async {
       asked.add(request);
+      if (replies[_name(request)] case final Exception error) throw error;
       final name = _name(request);
       http.Response reply(int status, Object? body) => http.Response(
         jsonEncode(body),
