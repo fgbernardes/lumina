@@ -94,13 +94,15 @@ Map<String, dynamic> createInvitePayload({
 const String kWebBaseUrl = String.fromEnvironment('WEB_BASE_URL');
 
 /// Valida e normaliza a URL base Web para convites http(s) (R-48).
-/// Aceita apenas `https://` ou `http://localhost` / `http://127.0.0.1`,
-/// removendo barras finais redundantes.
+/// Aceita apenas https:// ou http://localhost / http://127.0.0.1 (com porta e
+/// subpastas), sem ?, #, credenciais ou espaços no meio. Remove barras finais.
 String? normalizeWebBaseUrl(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
+  if (RegExp(r'\s').hasMatch(trimmed)) return null;
   final uri = Uri.tryParse(trimmed);
   if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+  if (uri.hasQuery || uri.hasFragment || uri.userInfo.isNotEmpty) return null;
   final scheme = uri.scheme.toLowerCase();
   final host = uri.host.toLowerCase();
   final isLocal = host == 'localhost' || host == '127.0.0.1';
@@ -109,8 +111,8 @@ String? normalizeWebBaseUrl(String raw) {
   return cleaned;
 }
 
-/// Constrói a ligação Web `https://<host>/invite/<código>` quando [baseUrl]
-/// está configurado e é válido; caso contrário devolve null (R-48).
+/// Constrói a ligação Web `https://<host>[/sub]/invite/<código>` quando
+/// [baseUrl] está configurado e é válido; caso contrário devolve null (R-48).
 String? inviteHttpLink(String token, {String baseUrl = kWebBaseUrl}) {
   final base = normalizeWebBaseUrl(baseUrl);
   final cleanToken = normalizeInviteToken(token);
@@ -118,26 +120,58 @@ String? inviteHttpLink(String token, {String baseUrl = kWebBaseUrl}) {
   return '$base/invite/${Uri.encodeComponent(cleanToken)}';
 }
 
-/// Ligação para partilhar o código: usa `WEB_BASE_URL` quando definido (R-48),
-/// ou o esquema da app por omissão.
-String inviteShareLink(String token, {String baseUrl = kWebBaseUrl}) =>
-    inviteHttpLink(token, baseUrl: baseUrl) ??
-    '$kAppId://invite/${Uri.encodeComponent(token)}';
+/// Ligação para partilhar o código: usa WEB_BASE_URL quando definido e válido
+/// (R-48), ou o esquema da app. Código normalizado em ambos os casos.
+String inviteShareLink(String token, {String baseUrl = kWebBaseUrl}) {
+  final http = inviteHttpLink(token, baseUrl: baseUrl);
+  if (http != null) return http;
+  final clean = normalizeInviteToken(token);
+  if (clean.isEmpty) return '';
+  return '$kAppId://invite/${Uri.encodeComponent(clean)}';
+}
 
-/// Converte `pt.indole.lumina://invite/codigo` (ou o path
-/// interno `/invite/<código>`) na rota da app. Devolve null se não for convite.
+String? _tokenFromDecodedSegment(String segment) {
+  final decoded = segment.trim();
+  if (decoded.isEmpty || RegExp(r'\s').hasMatch(decoded)) return null;
+  // Os segmentos . e .. mudam o caminho quando a rota volta a ser lida.
+  if (decoded == '.' || decoded == '..') return null;
+  return decoded;
+}
+
+/// Converte ligações de convite válidas na rota interna `/invite/<código>`.
+/// Aceita só o esquema da app (host invite, um segmento), caminhos internos
+/// `/invite/<código>` (exatamente dois segmentos) e http(s) com host (dois
+/// últimos segmentos invite e código, zero ou mais antes). Ignora query e
+/// fragmento. Remove uma barra final. Recusa esquemas outros, //host, códigos
+/// vazios ou com espaços, e percentagens inválidas.
 String? inviteRouteFromUri(Uri uri) {
-  if (uri.host == 'invite') {
-    final token = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
-    if (token.isEmpty) return null;
-    return '/invite/${Uri.encodeComponent(token)}';
+  try {
+    final scheme = uri.scheme.toLowerCase();
+    final segments = List<String>.of(uri.pathSegments);
+    if (uri.path.endsWith('/') && segments.isNotEmpty) {
+      segments.removeLast();
+    }
+
+    String? token;
+    if (scheme == kAppId) {
+      if (uri.host != 'invite' || segments.length != 1) return null;
+      token = _tokenFromDecodedSegment(segments[0]);
+    } else if (scheme == 'http' || scheme == 'https') {
+      if (uri.host.isEmpty || segments.length < 2) return null;
+      if (segments[segments.length - 2] != 'invite') return null;
+      token = _tokenFromDecodedSegment(segments.last);
+    } else if (scheme.isEmpty && !uri.hasAuthority) {
+      if (!uri.path.startsWith('/invite/')) return null;
+      if (segments.length != 2 || segments[0] != 'invite') return null;
+      token = _tokenFromDecodedSegment(segments[1]);
+    }
+    if (token == null) return null;
+    // Normaliza a codificação para a rota coincidir com o caminho que o
+    // router lê numa segunda passagem.
+    return Uri.parse('/invite/${Uri.encodeComponent(token)}').path;
+  } on FormatException {
+    return null;
   }
-  if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'invite') {
-    final token = uri.pathSegments[1];
-    if (token.isEmpty) return null;
-    return '/invite/${Uri.encodeComponent(token)}';
-  }
-  return null;
 }
 
 /// Rota do convite em [location] (o `?from=` da entrada), ou null se não for
@@ -160,16 +194,14 @@ String normalizeInviteToken(String raw) {
     final scheme = uri.scheme.toLowerCase();
     const allowed = {'http', 'https', kAppId};
     if (!allowed.contains(scheme)) return '';
-    final route = inviteRouteFromUri(uri);
-    if (route == null) return '';
-    final segments = Uri.parse(route).pathSegments;
-    return segments.isEmpty ? '' : segments.last.trim();
   }
   final route = inviteRouteFromUri(uri);
   if (route != null) {
     final segments = Uri.parse(route).pathSegments;
     return segments.isEmpty ? '' : segments.last.trim();
   }
+  // Uma ligação inválida nunca pode passar como código simples.
+  if (uri.hasScheme) return '';
   if (RegExp(r'\s').hasMatch(trimmed) || trimmed.contains('/')) return '';
   return trimmed;
 }
