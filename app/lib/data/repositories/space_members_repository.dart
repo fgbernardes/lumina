@@ -41,6 +41,7 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
         )
         .eq('space_id', spaceId)
         .order('role')
+        .order('user_id', ascending: true)
         .limit(defaultListLimit);
     final ids = [for (final row in rows) row['user_id'] as String];
     final names = <String, String>{};
@@ -141,12 +142,25 @@ class SupabaseSpaceMembersRepository implements SpaceMembersRepository {
   }
 }
 
-/// Por nome de apresentação, estável.
+/// Por nome de apresentação normalizado, estável. Mantém a ordem original
+/// em empates e coloca nomes vazios no fim.
 List<SpaceMember> sortMembers(List<SpaceMember> items) {
-  items.sort(
-    (a, b) =>
-        a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
-  );
+  final indexed = [
+    for (var i = 0; i < items.length; i++)
+      (i, items[i], _normalizeForSort(items[i].displayName)),
+  ];
+  indexed.sort((a, b) {
+    final na = a.$3;
+    final nb = b.$3;
+    if (na.isEmpty != nb.isEmpty) return na.isEmpty ? 1 : -1;
+    final cmp = na.compareTo(nb);
+    if (cmp != 0) return cmp;
+    return a.$1.compareTo(b.$1);
+  });
+  // Não muda o tamanho da lista, que também pode ser de tamanho fixo.
+  for (var i = 0; i < indexed.length; i++) {
+    items[i] = indexed[i].$2;
+  }
   return items;
 }
 
@@ -155,7 +169,9 @@ String memberDisplayName(SpaceMember m, String fallback) {
   return n.isEmpty ? fallback : n;
 }
 
-bool _flag(Object? value) => value != false;
+/// Aceita true e false. Null ou ausente fica true (predefinição da base).
+/// Qualquer outro valor fica false. Não lança erro.
+bool _permissionFlag(Object? value) => value == null || value == true;
 
 SpaceMember spaceMemberFromRow(
   Map<String, dynamic> row, {
@@ -166,8 +182,8 @@ SpaceMember spaceMemberFromRow(
   displayName: displayName,
   relationship: (row['relationship'] as String?) ?? 'resident',
   showInRanking: row['show_in_ranking'] == true,
-  canSeeExpenses: _flag(row['can_see_expenses']),
-  canSeeOthersTasks: _flag(row['can_see_others_tasks']),
+  canSeeExpenses: _permissionFlag(row['can_see_expenses']),
+  canSeeOthersTasks: _permissionFlag(row['can_see_others_tasks']),
 );
 
 Map<String, dynamic> setMyRankingParams({
@@ -187,3 +203,18 @@ Map<String, dynamic> setVisibilityPayload({
   'can_see_expenses': ?canSeeExpenses,
   'can_see_others_tasks': ?canSeeOthersTasks,
 };
+
+/// Compara sem espaços nas pontas, em minúsculas e sem acentos.
+/// Não altera o nome original.
+String _normalizeForSort(String name) {
+  const accented = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const plain = 'aaaaaeeeeiiiiooooouuuucn';
+  final buffer = StringBuffer();
+  for (final code in name.trim().toLowerCase().runes) {
+    if (code >= 0x0300 && code <= 0x036F) continue;
+    final char = String.fromCharCode(code);
+    final index = accented.indexOf(char);
+    buffer.write(index < 0 ? char : plain[index]);
+  }
+  return buffer.toString().trim();
+}
