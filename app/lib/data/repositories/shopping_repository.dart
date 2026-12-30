@@ -28,6 +28,12 @@ abstract class ShoppingRepository {
 /// Itens que nunca podem faltar na lista.
 const pendingShoppingStatuses = ['needed'];
 
+/// Artigo mudou de estado (ou deixou de estar por comprar) enquanto o ecrã
+/// estava desatualizado. Não indica falta de permissão.
+class ShoppingItemChangedException implements Exception {
+  const ShoppingItemChangedException();
+}
+
 class SupabaseShoppingRepository implements ShoppingRepository {
   SupabaseShoppingRepository(this._client);
   final SupabaseClient _client;
@@ -36,7 +42,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
   static const int defaultListLimit = 200;
 
   static const _columns =
-      'id, space_id, name, quantity, unit, status, source_task_id, bought_at, added_by, created_at, tasks!source_task_id(title)';
+      'id, space_id, name, quantity, unit, status, source_task_id, '
+      'bought_at, added_by, created_at, tasks!source_task_id(title)';
 
   @override
   Future<List<ShoppingItem>> listForSpace(
@@ -44,7 +51,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     int historyLimit = defaultListLimit,
   }) async {
     final results = await Future.wait([
-      // Por comprar: todos, em páginas, porque o servidor também limita as linhas.
+      // Por comprar: todos, em páginas, porque o servidor também limita as
+      // linhas.
       fetchAllById(defaultListLimit, (afterId) {
         var query = _client
             .from('shopping_items')
@@ -54,7 +62,8 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         if (afterId != null) query = query.gt('id', afterId);
         return query.order('id', ascending: true).limit(defaultListLimit);
       }),
-      // Comprados: pela data da compra, não pela data em que entraram na lista.
+      // Comprados: pela data da compra, não pela data em que entraram na
+      // lista.
       for (final (status, date) in const [
         ('bought', 'bought_at'),
         ('cancelled', 'created_at'),
@@ -83,17 +92,26 @@ class SupabaseShoppingRepository implements ShoppingRepository {
     num quantity = 1,
     String? unit,
   }) async {
+    if (!isShoppingNameValid(name)) {
+      return Future.error(ArgumentError('Nome inválido.'));
+    }
+    if (!_isValidShoppingQuantity(quantity)) {
+      return Future.error(ArgumentError('Quantidade inválida.'));
+    }
+    final payload = createShoppingPayload(
+      spaceId: spaceId,
+      name: name,
+      quantity: quantity,
+      unit: unit,
+      addedBy: _client.auth.currentUser?.id,
+    );
+    final unitValue = payload['unit'];
+    if (unitValue is String && unitValue.runes.length > 20) {
+      return Future.error(ArgumentError('Unidade inválida.'));
+    }
     final row = await _client
         .from('shopping_items')
-        .insert(
-          createShoppingPayload(
-            spaceId: spaceId,
-            name: name,
-            quantity: quantity,
-            unit: unit,
-            addedBy: _client.auth.currentUser?.id,
-          ),
-        )
+        .insert(payload)
         .select(_columns)
         .single();
     return shoppingFromRow(row);
@@ -105,18 +123,25 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         .from('shopping_items')
         .update(markBoughtPayload())
         .eq('id', itemId)
+        .eq('status', 'needed')
         .select('id');
-    ensureRowUpdated(rows);
+    if (rows.isNotEmpty) return;
+    await _resolveStaleUpdate(itemId, idempotentStatus: 'bought');
   }
 
   @override
   Future<void> updateQuantity(String itemId, {required num quantity}) async {
+    if (!_isValidShoppingQuantity(quantity)) {
+      return Future.error(ArgumentError('Quantidade inválida.'));
+    }
     final rows = await _client
         .from('shopping_items')
         .update(updateShoppingQuantityPayload(quantity))
         .eq('id', itemId)
+        .eq('status', 'needed')
         .select('id');
-    ensureRowUpdated(rows);
+    if (rows.isNotEmpty) return;
+    await _resolveStaleUpdate(itemId);
   }
 
   @override
@@ -125,8 +150,10 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         .from('shopping_items')
         .update(cancelShoppingPayload())
         .eq('id', itemId)
+        .eq('status', 'needed')
         .select('id');
-    ensureRowUpdated(rows);
+    if (rows.isNotEmpty) return;
+    await _resolveStaleUpdate(itemId, idempotentStatus: 'cancelled');
   }
 
   @override
@@ -138,17 +165,48 @@ class SupabaseShoppingRepository implements ShoppingRepository {
         .select('id');
     ensureRowUpdated(rows);
   }
+
+  /// Quando o update não tocou em nenhuma linha: lê o estado atual uma vez.
+  /// Se o artigo já está no estado pretendido (compra ou cancelamento),
+  /// considera sucesso. Caso contrário lança [ShoppingItemChangedException].
+  /// Se não existir, lança [NoRowUpdatedException].
+  Future<void> _resolveStaleUpdate(
+    String itemId, {
+    String? idempotentStatus,
+  }) async {
+    final statusRows = await _client
+        .from('shopping_items')
+        .select('id, status')
+        .eq('id', itemId);
+    if (statusRows.isEmpty) {
+      ensureRowUpdated(statusRows);
+    }
+    final status = statusRows.first['status'] as String?;
+    if (idempotentStatus != null && status == idempotentStatus) return;
+    throw const ShoppingItemChangedException();
+  }
 }
 
-/// Nome aceite pela check da tabela (1 a 80 depois do trim).
+/// Nome aceite pela check da tabela (1 a 80 pontos de código depois do trim).
 bool isShoppingNameValid(String raw) {
-  final n = raw.trim().length;
+  final n = raw.trim().runes.length;
   return n >= 1 && n <= 80;
 }
 
 num shoppingQuantityFrom(Object? value) {
-  if (value is num) return value;
-  return num.parse(value! as String);
+  if (value == null) {
+    throw const FormatException('A quantidade do artigo é inválida.');
+  }
+  num? parsed;
+  if (value is num) {
+    parsed = value;
+  } else if (value is String) {
+    parsed = num.tryParse(value);
+  }
+  if (parsed == null || !parsed.isFinite || parsed <= 0) {
+    throw const FormatException('A quantidade do artigo é inválida.');
+  }
+  return parsed;
 }
 
 ShoppingItem shoppingFromRow(Map<String, dynamic> row) => ShoppingItem(
@@ -169,20 +227,24 @@ ShoppingItem shoppingFromRow(Map<String, dynamic> row) => ShoppingItem(
 
 /// Por comprar (`needed`, `created_at` asc), comprados (`bought_at` desc,
 /// senão `created_at`), e cancelados no fim (`created_at` desc).
+/// Em empate de estado e data, desempata por id ascendente.
 List<ShoppingItem> sortShopping(List<ShoppingItem> items) {
   final sorted = [...items];
   sorted.sort((a, b) {
     final rank = _rank(a.status).compareTo(_rank(b.status));
     if (rank != 0) return rank;
+    int dateCmp;
     if (a.status == ShoppingStatus.bought) {
       final ad = a.boughtAt ?? a.createdAt;
       final bd = b.boughtAt ?? b.createdAt;
-      return bd.compareTo(ad);
+      dateCmp = bd.compareTo(ad);
+    } else if (a.status == ShoppingStatus.cancelled) {
+      dateCmp = b.createdAt.compareTo(a.createdAt);
+    } else {
+      dateCmp = a.createdAt.compareTo(b.createdAt);
     }
-    if (a.status == ShoppingStatus.cancelled) {
-      return b.createdAt.compareTo(a.createdAt);
-    }
-    return a.createdAt.compareTo(b.createdAt);
+    if (dateCmp != 0) return dateCmp;
+    return a.id.compareTo(b.id);
   });
   return sorted;
 }
@@ -194,20 +256,23 @@ int _rank(ShoppingStatus status) => switch (status) {
 };
 
 /// Insert directo. Não manda `status` (o default da tabela é `needed`) nem a
-/// quantidade de sempre, que é 1.
+/// quantidade de sempre, que é 1. Omite `unit` se for null ou vazio após trim.
 Map<String, dynamic> createShoppingPayload({
   required String spaceId,
   required String name,
   String? addedBy,
   num quantity = 1,
   String? unit,
-}) => {
-  'space_id': spaceId,
-  'name': name.trim(),
-  if (quantity != 1) 'quantity': quantity,
-  'unit': ?unit,
-  'added_by': ?addedBy,
-};
+}) {
+  final trimmedUnit = unit?.trim();
+  return {
+    'space_id': spaceId,
+    'name': name.trim(),
+    if (quantity != 1) 'quantity': quantity,
+    if (trimmedUnit != null && trimmedUnit.isNotEmpty) 'unit': trimmedUnit,
+    'added_by': ?addedBy,
+  };
+}
 
 Map<String, dynamic> markBoughtPayload() => {'status': 'bought'};
 
@@ -220,7 +285,8 @@ num? parseShoppingQuantity(String raw) {
   return n == n.roundToDouble() ? n.toInt() : n;
 }
 
-/// Subtítulo de quantidade e unidade quando não é 1 sem unidade (decisão 22 / R-10).
+/// Subtítulo de quantidade e unidade quando não é 1 sem unidade (decisão 22 /
+/// R-10).
 String? shoppingQuantityLabel(num quantity, String? unit) {
   final u = unit?.trim() ?? '';
   if (quantity == 1 && u.isEmpty) return null;
@@ -248,4 +314,10 @@ String? taskTitleFromEmbed(Object? value) {
     }
   }
   return null;
+}
+
+bool _isValidShoppingQuantity(num quantity) {
+  if (!quantity.isFinite || quantity < 1 || quantity > 999) return false;
+  final scaled = quantity * 100;
+  return (scaled - scaled.round()).abs() < 0.000001;
 }
