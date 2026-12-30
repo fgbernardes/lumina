@@ -40,15 +40,41 @@ class DecorArt extends ChangeNotifier {
   /// não se conseguiu ler.
   final _images = <String, ui.Image?>{};
 
+  /// Número do pedido de [load] mais recente. Só esse pode publicar.
+  int _loadRequest = 0;
+
+  /// Geração publicada. Aumenta sempre que um [load] é publicado.
+  int _generation = 0;
+
+  /// Identificador da preparação mais recente de cada id.
+  final _prepTokens = <String, Object>{};
+
   /// Vê que imagens vêm com a app.
   Future<void> load([AssetBundle? bundle]) async {
-    _bundle = bundle ?? rootBundle;
-    final manifest = await AssetManifest.loadFromAssetBundle(_bundle);
-    _files = {
-      for (final asset in manifest.listAssets())
-        if (asset.startsWith(folder)) asset,
-    };
+    final request = ++_loadRequest;
+    final asked = bundle ?? rootBundle;
+    final Set<String> files;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(asked);
+      files = {
+        for (final asset in manifest.listAssets())
+          if (asset.startsWith(folder)) asset,
+      };
+    } catch (_) {
+      // Só propaga o erro se for o pedido mais recente. Mantém o estado
+      // anterior intacto.
+      if (request == _loadRequest) rethrow;
+      return;
+    }
+    // Só o pedido mais recente pode publicar o novo estado.
+    if (request != _loadRequest) return;
+    _bundle = asked;
+    _files = files;
+    // Limpa a memória sem eliminar as imagens já prontas (widgets podem
+    // ainda estar a usá-las).
     _images.clear();
+    _prepTokens.clear();
+    _generation++;
     notifyListeners();
   }
 
@@ -83,9 +109,20 @@ class DecorArt extends ChangeNotifier {
       // Volta para o fim da fila.
       return _images[id] = _images.remove(id);
     }
+    // Nova preparação com token próprio.
+    final token = Object();
+    _prepTokens[id] = token;
     _images[id] = null;
-    if (_images.length > _maxImages) _images.remove(_images.keys.first);
-    unawaited(_prepare(id, file, masks, soil));
+    if (_images.length > _maxImages) {
+      final oldest = _images.keys.first;
+      _images.remove(oldest);
+      _prepTokens.remove(oldest);
+      // Não elimina a imagem se já estava pronta. Se estava a preparar,
+      // o token antigo trata da eliminação quando chegar.
+    }
+    final generation = _generation;
+    final bundle = _bundle;
+    unawaited(_prepare(id, file, masks, soil, bundle, generation, token));
     return null;
   }
 
@@ -94,48 +131,74 @@ class DecorArt extends ChangeNotifier {
     String file,
     Map<String, int> masks,
     String? soil,
+    AssetBundle bundle,
+    int generation,
+    Object token,
   ) async {
     try {
-      var image = await loadRecolored(_bundle, file, parts: masks);
-      if (soil != null) image = await _withPebbles(image, soil);
-      if (!_images.containsKey(id)) return;
+      var image = await loadRecolored(bundle, file, parts: masks);
+      if (soil != null) {
+        image = await _withPebbles(image, soil, bundle);
+      }
+      // Só aceita o resultado se for a preparação e a geração atuais e se
+      // o pedido ainda estiver em memória.
+      if (_prepTokens[id] != token || generation != _generation) {
+        image.dispose();
+        return;
+      }
       _images[id] = image;
       notifyListeners();
     } catch (_) {
-      // Um ficheiro estragado fica nulo: vê-se o desenho em código.
+      // Uma preparação antiga que falhe não altera a geração nova.
+      // Se ainda for a atual, deixa nulo (desenho em código).
     }
   }
 
   /// A mesma imagem com pedras brancas, só onde a máscara mostra terra.
-  Future<ui.Image> _withPebbles(ui.Image plant, String soil) async {
-    final mask = await loadRecolored(_bundle, soil);
-    final box = Offset.zero & Size(plant.width + 0.0, plant.height + 0.0);
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder)
-      ..drawImage(plant, Offset.zero, ui.Paint())
-      ..saveLayer(box, ui.Paint());
-    paintPebbles(canvas, box, box.shortestSide / 17);
-    canvas
-      ..drawImageRect(
-        mask,
-        Offset.zero & Size(mask.width + 0.0, mask.height + 0.0),
-        box,
-        ui.Paint()
-          ..blendMode = BlendMode.dstIn
-          // O branco da máscara passa a opaco e o preto a transparente.
-          ..colorFilter = const ColorFilter.matrix([
-            ...[0, 0, 0, 0, 0],
-            ...[0, 0, 0, 0, 0],
-            ...[0, 0, 0, 0, 0],
-            ...[1, 0, 0, 0, 0],
-          ]),
-      )
-      ..restore();
-    final picture = recorder.endRecording();
-    final done = await picture.toImage(plant.width, plant.height);
-    picture.dispose();
-    mask.dispose();
-    plant.dispose();
-    return done;
+  Future<ui.Image> _withPebbles(
+    ui.Image plant,
+    String soil,
+    AssetBundle bundle,
+  ) async {
+    ui.Image? mask;
+    ui.PictureRecorder? recorder;
+    ui.Picture? picture;
+    try {
+      mask = await loadRecolored(bundle, soil);
+      final box = Offset.zero & Size(plant.width + 0.0, plant.height + 0.0);
+      recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)
+        ..drawImage(plant, Offset.zero, ui.Paint())
+        ..saveLayer(box, ui.Paint());
+      paintPebbles(canvas, box, box.shortestSide / 17);
+      canvas
+        ..drawImageRect(
+          mask,
+          Offset.zero & Size(mask.width + 0.0, mask.height + 0.0),
+          box,
+          ui.Paint()
+            ..blendMode = BlendMode.dstIn
+            // O branco da máscara passa a opaco e o preto a transparente.
+            ..colorFilter = const ColorFilter.matrix([
+              ...[0, 0, 0, 0, 0],
+              ...[0, 0, 0, 0, 0],
+              ...[0, 0, 0, 0, 0],
+              ...[1, 0, 0, 0, 0],
+            ]),
+        )
+        ..restore();
+      picture = recorder.endRecording();
+      final done = await picture.toImage(plant.width, plant.height);
+      return done;
+    } finally {
+      // Elimina sempre a planta, a máscara e a picture, mesmo se falhar.
+      // Não elimina a imagem final que é devolvida.
+      plant.dispose();
+      mask?.dispose();
+      if (picture == null && recorder != null) {
+        picture = recorder.endRecording();
+      }
+      picture?.dispose();
+    }
   }
 }
