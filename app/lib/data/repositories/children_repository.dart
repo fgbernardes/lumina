@@ -33,18 +33,31 @@ class SupabaseChildrenRepository implements ChildrenRepository {
         .eq('space_id', spaceId)
         .order('created_at')
         .order('id')
-        .order('created_at', referencedTable: 'child_tasks', ascending: true);
+        .order('created_at', referencedTable: 'child_tasks', ascending: true)
+        .order('id', referencedTable: 'child_tasks', ascending: true);
     return [for (final row in rows) childFromRow(row)];
   }
 
   @override
-  Future<void> add(String spaceId, String name) => _client
-      .from('child_profiles')
-      .insert({'space_id': spaceId, 'name': name.trim()});
+  Future<void> add(String spaceId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.runes.length > kMaxProfileNameLength) {
+      throw ArgumentError('O nome da criança não é válido.');
+    }
+    await _client.from('child_profiles').insert({
+      'space_id': spaceId,
+      'name': trimmed,
+    });
+  }
 
   @override
-  Future<void> rename(String id, String name) =>
-      _update('child_profiles', id, {'name': name.trim()});
+  Future<void> rename(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.runes.length > kMaxProfileNameLength) {
+      throw ArgumentError('O nome da criança não é válido.');
+    }
+    await _update('child_profiles', id, {'name': trimmed});
+  }
 
   @override
   Future<void> saveRecipe(String id, PersonAvatarRecipe recipe) =>
@@ -54,9 +67,16 @@ class SupabaseChildrenRepository implements ChildrenRepository {
   Future<void> remove(String id) => _delete('child_profiles', id);
 
   @override
-  Future<void> addTask(String childId, String title) => _client
-      .from('child_tasks')
-      .insert({'child_id': childId, 'title': title.trim()});
+  Future<void> addTask(String childId, String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty || trimmed.runes.length > kMaxChildTaskLength) {
+      throw ArgumentError('O título da tarefa não é válido.');
+    }
+    await _client.from('child_tasks').insert({
+      'child_id': childId,
+      'title': trimmed,
+    });
+  }
 
   @override
   Future<void> setTaskStatus(String taskId, ChildTaskStatus status) =>
@@ -78,18 +98,45 @@ class SupabaseChildrenRepository implements ChildrenRepository {
   );
 }
 
-ChildProfile childFromRow(Map<String, dynamic> row) => ChildProfile(
-  id: row['id'] as String,
-  name: row['name'] as String,
-  recipe: recipeOrNull<PersonAvatarRecipe>(row['recipe']),
-  tasks: [
-    for (final task in (row['child_tasks'] as List<dynamic>? ?? const []))
-      ChildTask(
-        id: (task as Map)['id'] as String,
-        title: task['title'] as String,
-        status:
-            ChildTaskStatus.values.asNameMap()[task['status']] ??
-            ChildTaskStatus.todo,
-      ),
-  ],
-);
+ChildProfile childFromRow(Map<String, dynamic> row) {
+  PersonAvatarRecipe? recipe;
+  final raw = row['recipe'];
+  if (raw is Map &&
+      raw.keys.every((key) => key is String) &&
+      raw['type'] == 'pessoa') {
+    recipe = recipeOrNull<PersonAvatarRecipe>(raw);
+  }
+
+  final rawTasks = row['child_tasks'];
+  if (rawTasks != null && rawTasks is! List) {
+    throw const FormatException('Os dados da criança são inválidos.');
+  }
+  final tasks = <ChildTask>[];
+  if (rawTasks is List) {
+    for (final item in rawTasks) {
+      if (item is! Map ||
+          !item.keys.every((key) => key is String) ||
+          item['id'] is! String ||
+          item['title'] is! String) {
+        throw const FormatException('Os dados da criança são inválidos.');
+      }
+      final status =
+          ChildTaskStatus.values.asNameMap()[item['status']] ??
+          ChildTaskStatus.todo;
+      tasks.add(
+        ChildTask(
+          id: item['id'] as String,
+          title: item['title'] as String,
+          status: status,
+        ),
+      );
+    }
+  }
+
+  return ChildProfile(
+    id: row['id'] as String,
+    name: row['name'] as String,
+    recipe: recipe,
+    tasks: tasks,
+  );
+}
