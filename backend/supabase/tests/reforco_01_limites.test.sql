@@ -7,7 +7,7 @@
 -- a penúltima asserção falha enquanto houver uma por experimentar.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(231);
+select plan(234);
 
 -- Tenta um comando e desfaz tudo: devolve «aceite» ou o nome da restrição que
 -- o travou. Usa o nome, e não a mensagem, que muda com a língua do servidor.
@@ -128,6 +128,9 @@ insert into modelos values
   ('acerto.para',       $$insert into settlements (space_id, from_user, amount_cents, to_user) values ('00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', 100, %s)$$),
   ('despesa.pedido',    $$insert into expenses (space_id, title, amount_cents, paid_by, created_by, request_id) select '00000000-0000-0000-0000-000000005101', 'Gás', 100, '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051a1', %s from generate_series(1, 2) n$$),
   ('acerto.pedido',     $$insert into settlements (space_id, from_user, to_user, amount_cents, created_by, request_id) select '00000000-0000-0000-0000-000000005101', '00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000051b1', 100, '00000000-0000-0000-0000-0000000051b1', %s from generate_series(1, 2) n$$);
+
+insert into modelos values
+  ('catálogo.nome', $$update decor_catalog set name_pt = %s where key = 'chair'$$);
 
 create temp table limites (
   n int generated always as identity, alvo text references modelos, valor text,
@@ -292,6 +295,10 @@ insert into limites (alvo, valor, esperado, descricao) values
   ('catálogo.preço',  'true, null',                      'aceite',                      'catálogo: premium ainda sem preço'),
   ('catálogo.preço',  'true, 0',                         'decor_catalog_price_check',   'catálogo: premium a zero'),
   ('catálogo.preço',  'false, 50',                       'decor_catalog_price_check',   'catálogo: com preço mas sem o símbolo premium'),
+  -- Nomes do catálogo dinâmico (0055)
+  ('catálogo.nome', $$null$$,                  'aceite',                     'catálogo: peça sem nome'),
+  ('catálogo.nome', $$repeat('a', 60)$$,       'aceite',                     'catálogo: nome com 60 letras'),
+  ('catálogo.nome', $$repeat('a', 61)$$,       'decor_catalog_name_pt_check','catálogo: nome com 61 letras'),
   -- Objetivos (0047)
   ('peça.recompensa', 'false, null', 'aceite',                         'recompensa: sem preço'),
   ('peça.recompensa', 'true, null',  'decor_catalog_reward_check',     'recompensa: com o símbolo premium'),

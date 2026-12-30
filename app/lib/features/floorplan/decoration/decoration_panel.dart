@@ -184,10 +184,12 @@ class DecorCatalog extends StatefulWidget {
     required this.suggested,
     required this.wrapCategories,
     required this.showCategories,
+    this.extra = const [],
     this.access = DecorAccess.none,
     this.premium = const DecorPremium(),
   });
 
+  final Iterable<DecorPiece> extra;
   final DecorAccess access;
   final DecorPremium premium;
 
@@ -220,10 +222,10 @@ class _DecorCatalogState extends State<DecorCatalog> {
     final t = AppLocalizations.of(context);
     final wanted = searchable(_search.text);
     final found = [
-      for (final item in DecorItem.values)
-        if (widget.access.offers(item) &&
+      for (final item in <DecorPiece>[...DecorItem.values, ...widget.extra])
+        if ((!item.isReward || widget.access.unlocked.contains(item.key)) &&
             (_category == null || item.category == _category) &&
-            searchable(t.decorItemName(item.key)).contains(wanted))
+            searchable(pieceName(t, item)).contains(wanted))
           item,
     ];
     return Column(
@@ -311,13 +313,16 @@ class _DecorCatalogState extends State<DecorCatalog> {
     ],
   );
 
-  Widget _cards(AppLocalizations t, List<DecorItem> items) => LayoutBuilder(
+  Widget _cards(AppLocalizations t, List<DecorPiece> items) => LayoutBuilder(
     builder: (context, box) {
       final columns = _columnsFor(
         context,
         width: box.maxWidth,
         // Pelo catálogo todo, para as colunas não mudarem ao procurar.
-        names: DecorItem.values.map((i) => t.decorItemName(i.key)),
+        names: <DecorPiece>[
+          ...DecorItem.values,
+          ...widget.extra,
+        ].map((i) => pieceName(t, i)),
         style: Theme.of(context).textTheme.labelMedium,
         most: 3,
         chrome: 10,
@@ -329,11 +334,11 @@ class _DecorCatalogState extends State<DecorCatalog> {
     },
   );
 
-  Widget _card(AppLocalizations t, DecorItem item, {required bool single}) {
+  Widget _card(AppLocalizations t, DecorPiece item, {required bool single}) {
     final theme = Theme.of(context);
-    final name = t.decorItemName(item.key);
+    final name = pieceName(t, item);
     final fits = widget.draft.room.canHold(item);
-    final selected = widget.draft.choice == item;
+    final selected = widget.draft.choice?.key == item.key;
     final texts = [
       Text(
         name,
@@ -369,7 +374,14 @@ class _DecorCatalogState extends State<DecorCatalog> {
         if (!fits) t.decorTooBigCard,
         ?widget.premium.labelOf(t, item.key),
       ].join(', '),
-      onTap: () => widget.draft.choose(selected ? null : item),
+      onTap: () {
+        if (!widget.access.canUse(item.key)) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(t.decorPremiumLocked)));
+          return;
+        }
+        widget.draft.choose(selected ? null : item);
+      },
       minHeight: single ? 80 : 112,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: single ? 8 : 4, vertical: 8),
@@ -635,14 +647,15 @@ class DecorObjectBar extends StatelessWidget {
         t.decorRotate,
         draft.rotate,
       ),
-      _button(
-        context,
-        'decor-color',
-        Icons.palette_outlined,
-        t.decorColorShort,
-        () => openDecorColors(context, draft),
-        spoken: t.decorColor,
-      ),
+      if (draft.selected?.item != null)
+        _button(
+          context,
+          'decor-color',
+          Icons.palette_outlined,
+          t.decorColorShort,
+          () => openDecorColors(context, draft),
+          spoken: t.decorColor,
+        ),
       _button(
         context,
         'decor-remove',
@@ -666,6 +679,7 @@ class DecorObjectBar extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             final needs = _needs(context);
+            if (draft.selected?.item == null) needs.removeAt(2);
             if (!fitsOneRow(context, box.maxWidth)) {
               return _CardRows(
                 columns: MediaQuery.textScalerOf(context).scale(1) > 1.3
@@ -941,7 +955,7 @@ class DecorObjectList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final objects = draft.current.known;
+    final objects = draft.current.drawable;
     if (objects.isEmpty) {
       return Text(t.decorListEmpty, key: const Key('decor-list-empty'));
     }
@@ -966,7 +980,7 @@ class DecorObjectList extends StatelessWidget {
       if (object.plant case final plant?) describePlant(t, plant),
       if (misfit) t.decorDoesNotFit,
     ].join(', ');
-    final name = t.decorItemName(object.catalogKey);
+    final name = pieceName(t, object.piece!);
     return Semantics(
       container: true,
       button: true,
@@ -1022,7 +1036,7 @@ String describeDecorObject(
   DecorRoom room,
   DecorObject object,
 ) =>
-    '${t.decorItemName(object.catalogKey)}, '
+    '${pieceName(t, object.piece!)}, '
     '${describeDecorPosition(t, room, object)}';
 
 /// «coluna 2, linha 3, rodado 90 graus», pela célula de cima à esquerda.
