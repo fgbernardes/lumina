@@ -6,11 +6,13 @@ import 'package:lumina/core/i18n/formatters.dart';
 import 'package:lumina/data/repositories/auth_repository.dart';
 import 'package:lumina/data/repositories/providers.dart';
 import 'package:lumina/data/repositories/space_members_repository.dart';
+import 'package:lumina/data/repositories/tasks_repository.dart';
 import 'package:lumina/domain/models/enums.dart';
 import 'package:lumina/domain/models/space_member.dart';
 import 'package:lumina/domain/models/task.dart';
 import 'package:lumina/features/tasks/tasks_screen.dart';
 
+import 'fake_server.dart';
 import 'fakes.dart';
 
 Task _task(
@@ -48,7 +50,7 @@ Task _task(
 
 Future<void> _pump(
   WidgetTester tester,
-  FakeTasks tasks, {
+  TasksRepository tasks, {
   String? space = 's1',
   FakeFloorplan? floorplan,
   AuthRepository? auth,
@@ -79,6 +81,58 @@ Future<void> _pump(
 }
 
 void main() {
+  for (final (button, status) in [
+    ('check-t1', 'done'),
+    ('reopen', 'todo'),
+    ('verify', null),
+  ]) {
+    testWidgets('conflito em $button usa a versão visível e atualiza', (
+      tester,
+    ) async {
+      const version = '2026-12-01T10:00:00.123456+00:00';
+      final row = {
+        'id': 't1',
+        'space_id': 's1',
+        'title': 'Varrer',
+        'created_at': version,
+        'updated_at': version,
+        'created_by': 'u1',
+        'status': status == 'done' ? 'todo' : 'done',
+        'executed_by': status == null ? 'u2' : 'u1',
+      };
+      final server = FakeServer({
+        'tasks': [row],
+        'task_supplies': [],
+      });
+      final rpc = status == null ? 'verify_task_if_current' : 'set_task_status';
+      server.refusals[rpc] = 'PT409';
+      await _pump(
+        tester,
+        SupabaseTasksRepository(server.client),
+        auth: FakeAuth(signedIn: true),
+      );
+      await tester.pumpAndSettle();
+      if (status != 'done') {
+        await tester.tap(find.byKey(const Key('task-tile-t1')));
+        await tester.pumpAndSettle();
+      }
+      row['updated_at'] = '2026-12-02T10:00:00Z';
+      server.asked.clear();
+      await tester.tap(find.byKey(Key('task-$button')));
+      await tester.pumpAndSettle();
+      server.client.auth.dispose();
+      expect(server.names.first, rpc);
+      expect(server.names.where((n) => n == rpc), hasLength(1));
+      expect(server.bodyOf(rpc), {
+        'p_task': 't1',
+        'p_expected_updated_at': version,
+        'p_status': ?status,
+      });
+      expect(server.names, contains('tasks'));
+      expect(find.textContaining('Esta tarefa foi alterada'), findsOneWidget);
+    });
+  }
+
   testWidgets('sem espaço pede para escolher um', (tester) async {
     await _pump(tester, FakeTasks(), space: null);
     expect(find.text('Ainda não escolheste um espaço.'), findsOneWidget);

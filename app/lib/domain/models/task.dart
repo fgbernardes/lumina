@@ -8,6 +8,7 @@ class Task {
     required this.title,
     required this.status,
     required this.createdAt,
+    this.updatedAt,
     this.completedAt,
     this.zoneId,
     this.dueAt,
@@ -26,6 +27,8 @@ class Task {
   final String title;
   final TaskStatus status;
   final DateTime createdAt;
+  // Mantém os microssegundos também na Web.
+  final String? updatedAt;
   final DateTime? completedAt;
   final String? zoneId;
   final DateTime? dueAt;
@@ -68,6 +71,7 @@ class Task {
     title: title,
     status: status ?? this.status,
     createdAt: createdAt,
+    updatedAt: updatedAt,
     completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
     zoneId: clearZone ? null : (zoneId ?? this.zoneId),
     dueAt: clearDue ? null : (dueAt ?? this.dueAt),

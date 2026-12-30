@@ -185,11 +185,8 @@ class _TaskListState extends ConsumerState<_TaskList> {
     setState(() {});
     final t = AppLocalizations.of(context);
     try {
-      await container.read(tasksRepositoryProvider).markDone(task.id);
+      await container.changeTask(task, TaskAction.complete);
       container.read(feedbackProvider).play(LuminaCue.done);
-      container.invalidate(tasksForSpaceProvider(widget.spaceId));
-      container.invalidate(myDashboardProvider(widget.spaceId));
-      container.invalidate(spaceDashboardProvider(widget.spaceId));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

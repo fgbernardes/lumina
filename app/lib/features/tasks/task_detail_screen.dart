@@ -19,6 +19,35 @@ import '../expenses/expenses_screen.dart';
 import 'task_placement.dart';
 import 'task_status_badge.dart';
 
+extension TaskChanges on ProviderContainer {
+  Future<void> changeTask(Task task, TaskAction action) async {
+    final repo = read(tasksRepositoryProvider);
+    void refresh() {
+      invalidate(tasksForSpaceProvider(task.spaceId));
+      invalidate(myDashboardProvider(task.spaceId));
+      invalidate(spaceDashboardProvider(task.spaceId));
+    }
+
+    try {
+      if (repo case VersionedTasks versioned) {
+        await versioned.apply(task.id, action, task.updatedAt);
+      } else {
+        await switch (action) {
+          TaskAction.start => repo.startTask(task.id),
+          TaskAction.complete => repo.markDone(task.id),
+          TaskAction.reopen => repo.reopen(task.id),
+          TaskAction.cancel => repo.cancelTask(task.id),
+          TaskAction.verify => repo.verifyTask(task.id),
+        };
+      }
+    } on TaskConflict {
+      refresh();
+      rethrow;
+    }
+    refresh();
+  }
+}
+
 /// Materiais de uma tarefa: acrescentar e marcar «em falta» (vai para compras).
 class TaskDetailScreen extends ConsumerWidget {
   const TaskDetailScreen({super.key, required this.task});
@@ -627,16 +656,13 @@ class _DoneActions extends ConsumerStatefulWidget {
 class _DoneActionsState extends ConsumerState<_DoneActions> {
   var _busy = false;
 
-  Future<void> _run(Future<void> Function() action, String error) async {
+  Future<void> _run(TaskAction action, String error) async {
     final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     final t = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      await action();
-      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      container.invalidate(myDashboardProvider(widget.task.spaceId));
-      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.changeTask(widget.task, action);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -680,12 +706,7 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
                 key: const Key('task-verify'),
                 onPressed: _busy
                     ? null
-                    : () => _run(
-                        () => ref
-                            .read(tasksRepositoryProvider)
-                            .verifyTask(task.id),
-                        t.tasksVerifyError,
-                      ),
+                    : () => _run(TaskAction.verify, t.tasksVerifyError),
                 child: Text(t.tasksVerify),
               ),
             ),
@@ -697,10 +718,7 @@ class _DoneActionsState extends ConsumerState<_DoneActions> {
                 key: const Key('task-reopen'),
                 onPressed: _busy
                     ? null
-                    : () => _run(
-                        () => ref.read(tasksRepositoryProvider).reopen(task.id),
-                        t.tasksReopenError,
-                      ),
+                    : () => _run(TaskAction.reopen, t.tasksReopenError),
                 child: Text(t.tasksReopen),
               ),
             ),
@@ -725,6 +743,7 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
   Future<void> _confirmCancel() async {
     final container = ProviderScope.containerOf(context, listen: false);
     final t = AppLocalizations.of(context);
+    final task = widget.task;
     final ok = await confirmAction(
       context,
       title: t.tasksCancelConfirmTitle,
@@ -735,10 +754,7 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
     if (!ok || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
-      await container.read(tasksRepositoryProvider).cancelTask(widget.task.id);
-      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      container.invalidate(myDashboardProvider(widget.task.spaceId));
-      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.changeTask(task, TaskAction.cancel);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -754,16 +770,13 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
     }
   }
 
-  Future<void> _setStatus(Future<void> Function() action) async {
+  Future<void> _setStatus(TaskAction action) async {
     final container = ProviderScope.containerOf(context, listen: false);
     if (_busy) return;
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await action();
-      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      container.invalidate(myDashboardProvider(widget.task.spaceId));
-      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.changeTask(widget.task, action);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -792,26 +805,14 @@ class _OpenActionsState extends ConsumerState<_OpenActions> {
           if (!inProgress)
             FilledButton.tonalIcon(
               key: const Key('task-start'),
-              onPressed: _busy
-                  ? null
-                  : () => _setStatus(
-                      () => ref
-                          .read(tasksRepositoryProvider)
-                          .startTask(widget.task.id),
-                    ),
+              onPressed: _busy ? null : () => _setStatus(TaskAction.start),
               icon: const Icon(Icons.play_arrow),
               label: Text(t.tasksStart),
             )
           else
             OutlinedButton.icon(
               key: const Key('task-back-to-todo'),
-              onPressed: _busy
-                  ? null
-                  : () => _setStatus(
-                      () => ref
-                          .read(tasksRepositoryProvider)
-                          .reopen(widget.task.id),
-                    ),
+              onPressed: _busy ? null : () => _setStatus(TaskAction.reopen),
               icon: const Icon(Icons.undo),
               label: Text(t.tasksBackToTodo),
             ),
@@ -850,10 +851,7 @@ class _CancelledActionsState extends ConsumerState<_CancelledActions> {
     setState(() => _busy = true);
     final t = AppLocalizations.of(context);
     try {
-      await container.read(tasksRepositoryProvider).reopen(widget.task.id);
-      container.invalidate(tasksForSpaceProvider(widget.task.spaceId));
-      container.invalidate(myDashboardProvider(widget.task.spaceId));
-      container.invalidate(spaceDashboardProvider(widget.task.spaceId));
+      await container.changeTask(widget.task, TaskAction.reopen);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

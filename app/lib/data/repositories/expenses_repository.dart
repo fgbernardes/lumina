@@ -7,6 +7,7 @@ import '../../domain/models/expense.dart';
 import '../../domain/models/settlement.dart';
 import '../supabase_client.dart';
 import 'paged_rows.dart';
+import 'request_guard.dart';
 
 /// Lista, cria e lê o saldo das despesas do espaço.
 abstract class ExpenseStore {
@@ -54,6 +55,7 @@ class SupabaseExpenseStore implements ExpenseStore {
 
   late final ExpensesRepository _rpc = ExpensesRepository(
     SupabaseRpcClient(_client),
+    userId: () => _client.auth.currentUser?.id,
   );
 
   @override
@@ -137,21 +139,47 @@ class SupabaseExpenseStore implements ExpenseStore {
     if (uid == null) {
       throw StateError('Sessão inválida');
     }
-    final row = await _client
-        .from('settlements')
-        .insert(
-          createSettlementPayload(
-            spaceId: spaceId,
-            fromUser: fromUser,
-            toUser: toUser,
-            amountCents: amountCents,
-            createdBy: uid,
-          ),
-        )
-        .select(_settlementColumns)
-        .single();
-    return settlementFromRow(row);
+    final params = {
+      'p_space': spaceId,
+      'p_from': fromUser,
+      'p_to': toUser,
+      'p_amount': amountCents,
+    };
+    return _settlements.run(
+      () => _client.auth.currentUser?.id,
+      params,
+      (id) async => await _client.rpc(
+        'create_settlement_once',
+        params: {...params, 'p_request_id': id},
+      ) as String,
+      (id) async {
+        final row = await _client
+            .from('settlements')
+            .select(_settlementColumns)
+            .eq('id', id)
+            .single();
+        return settlementFromRow(row);
+      },
+      () async {
+        final row = await _client
+            .from('settlements')
+            .insert(
+              createSettlementPayload(
+                spaceId: spaceId,
+                fromUser: fromUser,
+                toUser: toUser,
+                amountCents: amountCents,
+                createdBy: uid,
+              ),
+            )
+            .select(_settlementColumns)
+            .single();
+        return settlementFromRow(row);
+      },
+    );
   }
+
+  final _settlements = RequestGuard<Settlement>();
 
   @override
   Future<void> deleteExpense(String expenseId) async {
@@ -175,7 +203,15 @@ class SupabaseExpenseStore implements ExpenseStore {
 }
 
 class ExpensesRepository {
-  ExpensesRepository(this._rpc);
+  ExpensesRepository(this._rpc, {this.userId});
+  final String? Function()? userId;
+  final _expenses = RequestGuard<String>();
+
+  String? _account() => userId != null
+      ? userId!()
+      : _rpc is SupabaseRpcClient
+      ? Supabase.instance.client.auth.currentUser?.id
+      : null;
   final RpcClient _rpc;
 
   /// Valores sempre em cêntimos.
@@ -189,9 +225,8 @@ class ExpensesRepository {
     DateTime? spentAt,
     String? shoppingItemId,
     String? taskId,
-  }) async => await _rpc.rpc(
-    'create_expense',
-    params: createExpenseParams(
+  }) {
+    final params = createExpenseParams(
       spaceId: spaceId,
       title: title,
       amountCents: amountCents,
@@ -201,8 +236,18 @@ class ExpensesRepository {
       spentAt: spentAt,
       shoppingItemId: shoppingItemId,
       taskId: taskId,
-    ),
-  ) as String;
+    );
+    return _expenses.run(
+      _account,
+      params,
+      (id) async => await _rpc.rpc(
+        'create_expense_once',
+        params: {...params, 'p_request_id': id},
+      ) as String,
+      (id) async => id,
+      () async => await _rpc.rpc('create_expense', params: params) as String,
+    );
+  }
 
   /// `my_balance` devolve nulo a quem já não é membro do espaço.
   Future<int> myBalance(String spaceId) async {

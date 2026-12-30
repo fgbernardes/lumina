@@ -59,7 +59,7 @@ void main() {
       spentAt: DateTime(2026, 11, 3),
     );
     expect(id, 'exp-1');
-    expect(rpc.fn, 'create_expense');
+    expect(rpc.fn, 'create_expense_once');
     expect(rpc.params!['p_split'], 'shares');
     expect(rpc.params!['p_amount'], 4500);
     expect(rpc.params!['p_spent_at'], '2026-11-03');
