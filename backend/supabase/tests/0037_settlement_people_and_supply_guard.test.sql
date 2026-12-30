@@ -240,20 +240,23 @@ select is(
   'K2: cancelar o artigo continua a tirar o Em falta numa tarefa confirmada'
 );
 
--- Admin continua a poder acrescentar, alterar e apagar materiais numa tarefa confirmada
+-- Desde a 0054, um admin também não mexe: primeiro reabre a tarefa
 select pg_temp.sou('01');
-select lives_ok(
-  $$insert into task_supplies (id, task_id, space_id, name, is_missing)
-    values ('00000000-0000-0000-0000-00000036b020', '00000000-0000-0000-0000-00000036a101', '00000000-0000-0000-0000-00000036000a', 'Lixivia', false)$$,
-  'K2: admin continua a poder acrescentar material numa tarefa confirmada'
+select throws_ok(
+  $$insert into task_supplies (task_id, space_id, name, is_missing)
+    values ('00000000-0000-0000-0000-00000036a101', '00000000-0000-0000-0000-00000036000a', 'Lixivia', false)$$,
+  '42501', null,
+  'K2: um admin também não acrescenta material numa tarefa confirmada'
 );
-select lives_ok(
-  $$update task_supplies set quantity = 2 where id = '00000000-0000-0000-0000-00000036b020'$$,
-  'K2: admin continua a poder alterar material numa tarefa confirmada'
+select throws_ok(
+  $$update task_supplies set quantity = 2 where id = '00000000-0000-0000-0000-00000036b003'$$,
+  '42501', null,
+  'K2: um admin também não altera material numa tarefa confirmada'
 );
-select lives_ok(
-  $$delete from task_supplies where id = '00000000-0000-0000-0000-00000036b020'$$,
-  'K2: admin continua a poder apagar material numa tarefa confirmada'
+select throws_ok(
+  $$delete from task_supplies where id = '00000000-0000-0000-0000-00000036b003'$$,
+  '42501', null,
+  'K2: um admin também não apaga material numa tarefa confirmada'
 );
 
 -- Cascata ao apagar tarefa confirmada e ao apagar espaco com tarefa confirmada e materiais
