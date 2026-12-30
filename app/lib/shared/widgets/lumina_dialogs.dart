@@ -99,14 +99,35 @@ class LuminaDialogTitle extends StatelessWidget {
   final LuminaBadgeTone tone;
 
   @override
-  Widget build(BuildContext context) => Row(
-    spacing: 12,
-    children: [
-      if (MediaQuery.textScalerOf(context).scale(1) <= 1.3)
-        LuminaIconTile(icon, tone: tone),
-      Expanded(child: Text(title)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final showIcon = scale <= 1.3;
+    // O diálogo mede o conteúdo antes de o desenhar, e aí não se pode usar o
+    // LuminaFitText. Em telemóvel a largura é a do ecrã, menos as margens de
+    // fora e as de dentro, que o AlertDialog encolhe de 24 até 8 dp.
+    final inner = 24 * (1 - 2 / 3 * (scale.clamp(1, 2) - 1));
+    final room =
+        MediaQuery.sizeOf(context).width - 2 * (LuminaSpacing.md + inner);
+    return Row(
+      spacing: 12,
+      children: [
+        if (showIcon) LuminaIconTile(icon, tone: tone),
+        Expanded(
+          child: Text(
+            title,
+            textScaler: showIcon
+                ? null
+                : luminaFitScaler(
+                    context,
+                    title.split(' '),
+                    DefaultTextStyle.of(context).style,
+                    room,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Pergunta de confirmação da app: título, consequência e dois botões. O foco

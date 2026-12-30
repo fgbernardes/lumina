@@ -156,7 +156,11 @@ class _SuggestionCardState extends ConsumerState<_SuggestionCard> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           // Com um botão, o Flutter deixava-a aberta até alguém a fechar.
-          SnackBar(content: Text(text), action: action, persist: false),
+          SnackBar(
+            content: LuminaFitText(text),
+            action: action,
+            persist: false,
+          ),
         );
     }
 

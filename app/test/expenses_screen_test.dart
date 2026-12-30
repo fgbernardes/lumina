@@ -53,7 +53,19 @@ Future<void> _pump(
           'by_zone': <dynamic>[],
           'points_total': 0,
           'ranking': <dynamic>[],
-          'balances': <dynamic>[],
+          // Como no servidor: o que eu devo é o que a outra pessoa tem a haver.
+          'balances': <dynamic>[
+            {
+              'user_id': 'u1',
+              'display_name': 'Filipe',
+              'balance_cents': expenses?.balance ?? 0,
+            },
+            {
+              'user_id': 'u2',
+              'display_name': 'Ana',
+              'balance_cents': -(expenses?.balance ?? 0),
+            },
+          ],
         });
   await tester.pumpWidget(
     scoped(
@@ -696,19 +708,158 @@ void main() {
     expect(amount.controller?.text, '');
   });
 
+  group('K1: não sugere a pessoa errada', () {
+    const asMember = [
+      SpaceMember(userId: 'u1', role: SpaceRole.member, displayName: 'Filipe'),
+      SpaceMember(userId: 'u2', role: SpaceRole.admin, displayName: 'Ana'),
+    ];
+
+    void expectNoSuggestion(WidgetTester tester, {String? to}) {
+      String? chosen(String key) => tester
+          .widget<DropdownButtonFormField<String>>(find.byKey(Key(key)))
+          .initialValue;
+      expect(chosen('expenses-settle-from'), isNull);
+      expect(chosen('expenses-settle-to'), to);
+      final amount = tester.widget<TextFormField>(
+        find.byKey(const Key('expenses-settle-amount')),
+      );
+      expect(amount.controller?.text, isEmpty);
+    }
+
+    testWidgets('um ex-membro com saldo entra na lista e nada é sugerido', (
+      tester,
+    ) async {
+      final rpc = FakeDashRpc()
+        ..responses['space_dashboard'] = spaceWithBalances([
+          {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1500},
+          {'user_id': 'u3', 'display_name': 'Rui', 'balance_cents': -1500},
+        ]);
+      await pumpWithRpc(
+        tester,
+        expenses: FakeExpenseStore(balance: 1500),
+        members: FakeSpaceMembers(_members),
+        rpc: rpc,
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      expectNoSuggestion(tester);
+      await tester.tap(find.byKey(const Key('expenses-settle-from')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rui').hitTestable(), findsWidgets);
+    });
+
+    // O painel que ficou guardado ainda não sabe que o Rui deve dinheiro. Só
+    // sobra a Ana na lista, mas não é ela que deve.
+    for (final (who, members, to) in [
+      ('um admin', _members, null),
+      ('um membro', asMember, 'u1'),
+    ]) {
+      testWidgets('com um painel desatualizado, $who não vê sugestão', (
+        tester,
+      ) async {
+        final rpc = FakeDashRpc()
+          ..responses['space_dashboard'] = spaceWithBalances([
+            {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 0},
+            {'user_id': 'u2', 'display_name': 'Ana', 'balance_cents': 0},
+          ]);
+        await pumpWithRpc(
+          tester,
+          expenses: FakeExpenseStore(balance: 1500),
+          members: FakeSpaceMembers(members),
+          rpc: rpc,
+        );
+        await tester.tap(find.byKey(const Key('expenses-settle')));
+        await tester.pumpAndSettle();
+        expectNoSuggestion(tester, to: to);
+      });
+    }
+
+    testWidgets('sem saldos nem lista de quem saiu, avisa e deixa repetir', (
+      tester,
+    ) async {
+      final expenses = FakeExpenseStore(
+        balance: 1500,
+        settlementPeople: const [
+          SettlementPerson(id: 'u3', displayName: 'Rui'),
+        ],
+      )..settlePeopleError = StateError('falha');
+      final rpc = FakeDashRpc()
+        ..responses['space_dashboard'] = spaceWithBalances(null);
+      await pumpWithRpc(
+        tester,
+        expenses: expenses,
+        members: FakeSpaceMembers(asMember),
+        rpc: rpc,
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      final warning = find.byKey(const Key('expenses-settle-people-error'));
+      expect(warning, findsOneWidget);
+      expectNoSuggestion(tester);
+
+      expenses.settlePeopleError = null;
+      await tester.tap(
+        find.descendant(of: warning, matching: find.byType(TextButton)),
+      );
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+      await tester.tap(find.byKey(const Key('expenses-settle-from')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rui').hitTestable(), findsWidgets);
+    });
+
+    testWidgets('sem conseguir ler o meu saldo, ainda dá para registar', (
+      tester,
+    ) async {
+      final expenses = FakeExpenseStore()..balanceError = StateError('falha');
+      final rpc = FakeDashRpc()
+        ..responses['space_dashboard'] = spaceWithBalances([]);
+      await pumpWithRpc(
+        tester,
+        expenses: expenses,
+        members: FakeSpaceMembers(asMember),
+        rpc: rpc,
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle')));
+      await tester.pumpAndSettle();
+      expectNoSuggestion(tester, to: 'u1');
+      await tester.tap(find.byKey(const Key('expenses-settle-from')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ana').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('expenses-settle-amount')),
+        '15,00',
+      );
+      await tester.tap(find.byKey(const Key('expenses-settle-submit')));
+      await tester.pumpAndSettle();
+      expect(expenses.calls, contains('settle:u2:u1:1500'));
+    });
+  });
+
   testWidgets('W10: não pré-preenche saldo antigo enquanto recarrega', (
     tester,
   ) async {
     final expenses = FakeExpenseStore(balance: 3000);
-    await _pump(tester, expenses: expenses);
+    final rpc = FakeDashRpc()
+      ..responses['space_dashboard'] = spaceWithBalances([
+        {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 3000},
+        {'user_id': 'u2', 'display_name': 'Ana', 'balance_cents': -3000},
+      ]);
+    await _pump(tester, expenses: expenses, rpc: rpc);
     await tester.pumpAndSettle();
     final gate = Completer<void>();
     expenses.gate = gate;
     expenses.balance = 1200;
+    rpc.responses['space_dashboard'] = spaceWithBalances([
+      {'user_id': 'u1', 'display_name': 'Filipe', 'balance_cents': 1200},
+      {'user_id': 'u2', 'display_name': 'Ana', 'balance_cents': -1200},
+    ]);
     final c = ProviderScope.containerOf(
       tester.element(find.byType(ExpensesScreen)),
     );
     c.invalidate(myBalanceProvider('s1'));
+    c.invalidate(spaceDashboardProvider('s1'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('expenses-settle')));
     await tester.pump();

@@ -563,7 +563,7 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm>
       busy: busy,
       error: error,
       errorKey: const Key('maintenance-error'),
-      submitLabel: t.accountSave,
+      submitLabel: t.lumaRuleSave,
       submitKey: const Key('maintenance-save'),
       onSubmit: _submit,
       children: [

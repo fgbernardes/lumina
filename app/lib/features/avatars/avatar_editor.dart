@@ -5,6 +5,7 @@ import 'avatar_editor_panel.dart';
 import 'avatar_editor_strings.dart';
 import '../../core/theme/lumina_palette.dart';
 import '../../core/theme/lumina_tokens.dart';
+import '../../core/theme/lumina_widgets.dart';
 import '../../domain/models/avatar_recipe.dart';
 import '../../shared/avatars/avatar_view.dart';
 import '../../shared/widgets/lumina_dialogs.dart';
@@ -200,13 +201,15 @@ class LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
               final wide = _useWide(constraints, scale);
               return Column(
                 children: [
-                  _header(context),
+                  _header(context, title: wide || scale <= 1.5),
                   Expanded(
                     child: Center(
                       child: SizedBox(
                         width: LuminaTokens.contentMaxWidth,
                         height: double.infinity,
-                        child: wide ? _wide(context) : _column(context),
+                        child: wide
+                            ? _wide(context)
+                            : _column(context, title: scale > 1.5),
                       ),
                     ),
                   ),
@@ -220,7 +223,12 @@ class LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _titleText(BuildContext context) =>
+      LuminaFitText(_title, style: Theme.of(context).textTheme.titleLarge);
+
+  /// Com letra muito grande o título desloca-se com o resto ([title] falso):
+  /// preso em cima, um nome comprido quase não deixava ver o avatar.
+  Widget _header(BuildContext context, {required bool title}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
       child: Row(
@@ -232,25 +240,20 @@ class LuminaAvatarEditorState extends State<LuminaAvatarEditor> {
             icon: const Icon(Icons.arrow_back_rounded),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
-          Expanded(
-            child: Text(
-              _title,
-              style: Theme.of(context).textTheme.titleLarge,
-              softWrap: true,
-            ),
-          ),
+          if (title) Expanded(child: _titleText(context)),
         ],
       ),
     );
   }
 
-  Widget _column(BuildContext context) {
+  Widget _column(BuildContext context, {required bool title}) {
     return SingleChildScrollView(
       key: AvatarEditorKeys.layoutColumn,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (title) ...[_titleText(context), const SizedBox(height: 12)],
           Center(child: _preview(context, 200)),
           const SizedBox(height: 12),
           _viewSwitch(),

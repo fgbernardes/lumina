@@ -98,6 +98,22 @@ void main() {
       expect(issues, isEmpty, reason: issues.join('\n'));
     });
 
+    test('não há travessões nos ARB nem em lib/, comentários incluídos', () {
+      final dash = RegExp(r'[\u2013\u2014]|\\u201[34]');
+      final files = [
+        for (final entity in Directory('l10n').listSync())
+          if (entity is File && entity.path.endsWith('.arb'))
+            (path: entity.path, source: entity.readAsStringSync()),
+        ...libSources(),
+      ];
+      expect(files.length, greaterThan(100));
+      expect([
+        for (final (:path, :source) in files)
+          for (final match in dash.allMatches(source))
+            '$path:${lineAt(source, match.start)}',
+      ], isEmpty);
+    });
+
     test('datas e moedas formatam em pt-PT', () async {
       await initializeDateFormatting('pt_PT');
       final formatted = DateFormat.yMMMMd('pt_PT')

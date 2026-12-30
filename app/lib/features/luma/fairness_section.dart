@@ -99,7 +99,7 @@ class _AvailabilityCard extends StatelessWidget {
                     _AvailabilityDialog(spaceId: spaceId, mine: mine),
               ),
               icon: const Icon(Icons.event_available_outlined),
-              label: Text(t.fairnessChange),
+              label: LuminaFitText(t.fairnessChange),
             ),
           ),
         ],
