@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/gen/app_localizations.dart';
+import '../../domain/models/avatar_access.dart';
 import '../../domain/models/avatar_catalog.dart';
 import 'avatar_editor_cards.dart';
 import 'avatar_editor_controller.dart';
 import 'avatar_editor_strings.dart';
+import 'avatar_premium_scope.dart';
 import '../../shared/avatars/avatar_palette.dart';
 import '../../domain/models/avatar_recipe.dart';
 
@@ -20,10 +23,22 @@ class AvatarEditorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _AvatarEditorChoices(
+    final scope = AvatarPremiumScope.maybeOf(context);
+    controller.access = scope?.access ?? const AvatarAccess();
+    controller.initialSaved = scope?.initialSaved ?? true;
+    final t = AppLocalizations.of(context);
+    final choices = _AvatarEditorChoices(
       controller: controller,
       category: category,
       s: AvatarEditorStrings.of(context),
+    );
+    if (scope == null || !scope.access.incomplete) return choices;
+    return Column(
+      children: [
+        Text(t.errorGeneric),
+        TextButton(onPressed: scope.retry, child: Text(t.retry)),
+        choices,
+      ],
     );
   }
 }
@@ -608,6 +623,9 @@ class _AvatarEditorChoices extends StatelessWidget {
           children: [
             _piece(
               id: 'coat-unicolor',
+              values: AvatarAccess.values(
+                recipe.withCoatKind('unicolor').coat.toJson(),
+              ),
               label: s.coatUni,
               selected: recipe.coat.kind == 'unicolor',
               icon: Icons.circle_rounded,
@@ -615,6 +633,9 @@ class _AvatarEditorChoices extends StatelessWidget {
             ),
             _piece(
               id: 'coat-bicolor',
+              values: AvatarAccess.values(
+                recipe.withCoatKind('bicolor').coat.toJson(),
+              ),
               label: s.coatBi,
               selected: recipe.coat.kind == 'bicolor',
               icon: Icons.contrast_rounded,
@@ -622,6 +643,9 @@ class _AvatarEditorChoices extends StatelessWidget {
             ),
             _piece(
               id: 'coat-tricolor',
+              values: AvatarAccess.values(
+                recipe.withCoatKind('tricolor').coat.toJson(),
+              ),
               label: s.coatTri,
               selected: recipe.coat.kind == 'tricolor',
               icon: Icons.palette_rounded,
@@ -645,6 +669,7 @@ class _AvatarEditorChoices extends StatelessWidget {
           for (final id in AvatarCatalog.bicolorSeconds)
             _piece(
               id: 'bicolor-$id',
+              values: [id],
               label: s.coatPair(id),
               selected: second == id,
               color: AvatarPalette.coatOf(id),
@@ -666,6 +691,7 @@ class _AvatarEditorChoices extends StatelessWidget {
           for (final pair in pairs)
             _piece(
               id: 'tricolor-${pair.$1}-${pair.$2}',
+              values: [pair.$1, pair.$2],
               label: s.coatTrio(pair.$1, pair.$2),
               selected:
                   recipe.coat.colors.contains(pair.$1) &&
@@ -831,6 +857,7 @@ class _AvatarEditorChoices extends StatelessWidget {
         for (final id in colors)
           _piece(
             id: '$prefix-$id',
+            values: [id],
             label: s.piece(id),
             selected: selected == id,
             color: swatch(id),
@@ -844,21 +871,26 @@ class _AvatarEditorChoices extends StatelessWidget {
     required String id,
     required bool selected,
     required VoidCallback onPressed,
+    Iterable<String>? values,
     String? label,
     IconData icon = Icons.interests_rounded,
     Color? color,
     bool enabled = true,
     String? disabledReason,
   }) {
+    final keys = values ?? [id];
+    final locked =
+        keys.any(controller.isLocked) || controller.choiceAddsLocked(onPressed);
     return AvatarChoiceCard(
+      premium: keys.any(controller.access.prices.containsKey),
       key: ValueKey('avatar-editor-option-$id'),
       label: label ?? s.piece(id),
       selected: selected,
       onPressed: onPressed,
       icon: icon,
       color: color,
-      enabled: enabled,
-      disabledReason: disabledReason,
+      enabled: enabled && !locked,
+      disabledReason: locked ? s.t.decorPremiumLocked : disabledReason,
     );
   }
 
@@ -870,6 +902,7 @@ class _AvatarEditorChoices extends StatelessWidget {
   }) {
     return _piece(
       id: id,
+      values: const [],
       label: label,
       selected: selected,
       icon: Icons.block_rounded,
