@@ -1,3 +1,5 @@
+import '../../core/i18n/gen/app_localizations_pt.dart';
+
 /// Resultado de `my_dashboard(p_space)`.
 class MyDashboard {
   const MyDashboard({
@@ -17,12 +19,12 @@ class MyDashboard {
   final int myShoppingNeeded;
 
   factory MyDashboard.fromJson(Map<String, dynamic> j) => MyDashboard(
-    openTasks: _int(j['open_tasks']),
-    dueSoon: _int(j['due_soon']),
-    overdue: _int(j['overdue']),
+    openTasks: _count(j['open_tasks']),
+    dueSoon: _count(j['due_soon']),
+    overdue: _count(j['overdue']),
     balanceCents: _int(j['balance_cents']),
     points: _int(j['points']),
-    myShoppingNeeded: _int(j['my_shopping_needed']),
+    myShoppingNeeded: _count(j['my_shopping_needed']),
   );
 }
 
@@ -44,10 +46,10 @@ class ZoneSummary {
   factory ZoneSummary.fromJson(Map<String, dynamic> j) => ZoneSummary(
     j['zone_id'] as String?,
     j['name'] as String?,
-    _int(j['todo']),
-    _int(j['in_progress']),
-    _int(j['done']),
-    _int(j['cancelled']),
+    _count(j['todo']),
+    _count(j['in_progress']),
+    _count(j['done']),
+    _count(j['cancelled']),
   );
 }
 
@@ -87,7 +89,7 @@ class SpaceDashboard {
 
   factory SpaceDashboard.fromJson(Map<String, dynamic> j) => SpaceDashboard(
     zones: _list(j['zones']).map(ZoneSummary.fromJson).toList(),
-    shoppingNeeded: _int(j['shopping_needed']),
+    shoppingNeeded: _count(j['shopping_needed']),
     pointsTotal: j['points_total'] == null ? null : _int(j['points_total']),
     ranking: _list(j['ranking'])
         .map(
@@ -112,7 +114,46 @@ class SpaceDashboard {
   );
 }
 
-int _int(Object? v) => v == null ? 0 : (v as num).toInt();
+final _msg = AppLocalizationsPtPt().dashLoadError;
 
-List<Map<String, dynamic>> _list(Object? v) =>
-    v == null ? const [] : (v as List).cast<Map<String, dynamic>>();
+int _int(Object? v) {
+  if (v == null) return 0;
+  if (v is int) return v;
+  if (v is double && v.isFinite && v == v.truncateToDouble()) {
+    // Fora deste intervalo, o Android converteria o valor noutro número.
+    if (v < -9223372036854775808.0 || v >= 9223372036854775808.0) {
+      throw FormatException(_msg);
+    }
+    return v.toInt();
+  }
+  throw FormatException(_msg);
+}
+
+int _count(Object? v) {
+  final n = _int(v);
+  if (n < 0) throw FormatException(_msg);
+  return n;
+}
+
+List<Map<String, dynamic>> _list(Object? v) {
+  if (v == null) return const [];
+  if (v is! List) throw FormatException(_msg);
+  final out = <Map<String, dynamic>>[];
+  for (final e in v) {
+    if (e is! Map) throw FormatException(_msg);
+    for (final k in e.keys) {
+      if (k is! String) throw FormatException(_msg);
+    }
+    out.add(Map<String, dynamic>.from(e));
+  }
+  return out;
+}
+
+/// Converte a resposta da RPC num mapa com chaves de texto ou lança uma exceção.
+Map<String, dynamic> asStringKeyedMap(Object? v) {
+  if (v is! Map) throw FormatException(_msg);
+  for (final k in v.keys) {
+    if (k is! String) throw FormatException(_msg);
+  }
+  return Map<String, dynamic>.from(v);
+}
